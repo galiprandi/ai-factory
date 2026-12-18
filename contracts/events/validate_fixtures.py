@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""MP-02 fixture-only event contract validation harness.
+"""Event contract fixture validation harness.
 
 This executable harness proves the local contract artifacts against the local
-fixture corpus. It is intentionally scoped to MP-02 fixtures: it is not a
+fixture corpus, including MP-05 pitch.approved payload fixtures. It is not a
 reusable runtime validation library, not a public validation API, and not part
-of the future event SDK. It performs no Kafka, broker, or network operations.
+of the event SDK. It performs no Kafka, broker, or network operations.
 """
 
 from __future__ import annotations
@@ -167,11 +167,13 @@ class Issue:
 
 @dataclass(frozen=True)
 class RegistryEntry:
-    """Parsed local fixture registry entry used only by this harness."""
+    """Parsed local registry entry used only by this harness."""
 
     event_type: str
     dataschema: str
     payload_schema_file: str
+    operational: bool
+    status: str
     payload_schema: dict[str, Any]
     payload_validator: Draft202012Validator
 
@@ -328,6 +330,72 @@ def extension_value_is_valid(value: Any) -> bool:
     return False
 
 
+def first_unpaired_surrogate_index(value: str) -> int | None:
+    """Return the index of the first unpaired surrogate code point, or None.
+
+    Mirrors the SDK validation layer exactly: a high surrogate immediately
+    followed by the matching low surrogate encodes a legitimate astral scalar
+    value; every other surrogate code point occurrence is unpaired and invalid
+    anywhere in a factory event document.
+    """
+
+    index = 0
+    length = len(value)
+    while index < length:
+        codepoint = ord(value[index])
+        if 0xD800 <= codepoint <= 0xDBFF:
+            if index + 1 < length and 0xDC00 <= ord(value[index + 1]) <= 0xDFFF:
+                index += 2
+                continue
+            return index
+        if 0xDC00 <= codepoint <= 0xDFFF:
+            return index
+        index += 1
+    return None
+
+
+def unpaired_surrogate_issues(document: Any) -> list[Issue]:
+    """Return a coded failure for every unpaired surrogate in the document.
+
+    Mirrors the SDK validation layer exactly: unpaired surrogate code points
+    are invalid in every string value at any depth, including payload strings,
+    and in every string object member name. Control characters and Unicode
+    noncharacters remain valid in payload data strings.
+    """
+
+    issues: list[Issue] = []
+
+    def child_path(parent_path: str, key: str) -> str:
+        return f"{parent_path}[{json.dumps(key, ensure_ascii=True)}]"
+
+    def scan_string(value: str, object_path: str, role: str) -> None:
+        index = first_unpaired_surrogate_index(value)
+        if index is not None:
+            issues.append(
+                Issue(
+                    "document-string-unpaired-surrogate",
+                    f"{role} at object path {object_path} contains an unpaired surrogate code point at character index {index}; unpaired surrogates are invalid anywhere in a factory event document",
+                )
+            )
+
+    def visit(value: Any, object_path: str) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if isinstance(key, str):
+                    scan_string(key, object_path, "object member name")
+                    visit(child, child_path(object_path, key))
+                else:
+                    visit(child, f"{object_path}[<non-string-name>]")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                visit(child, f"{object_path}[{index}]")
+        elif isinstance(value, str):
+            scan_string(value, object_path, "string value")
+
+    visit(document, "$")
+    return issues
+
+
 def validate_registry_schema_file(
     entry: dict[str, Any],
     index: int,
@@ -374,11 +442,22 @@ def validate_registry_schema_file(
                 f"{label} maps {event_type} to {dataschema}, but exact derivation requires {derived_dataschema(event_type)}",
             )
         )
-    if entry["operational"] is not False or entry["status"] != "fixture-only":
+    operational = entry["operational"]
+    status = entry["status"]
+    if not isinstance(operational, bool) or not isinstance(status, str):
         issues.append(
             Issue(
-                "registry-entry-operational",
-                f"{label} is not explicitly marked operational=false and status=fixture-only",
+                "registry-entry-status-inconsistent",
+                f"{label} must declare operational as a boolean and status as a string",
+            )
+        )
+        return None
+    expected_status = "operational" if operational else "fixture-only"
+    if status != expected_status:
+        issues.append(
+            Issue(
+                "registry-entry-status-inconsistent",
+                f"{label} declares operational={operational} but status={status!r}; expected status={expected_status!r}",
             )
         )
     if not isinstance(payload_schema_file, str) or not payload_schema_file:
@@ -433,6 +512,8 @@ def validate_registry_schema_file(
         event_type=event_type,
         dataschema=dataschema,
         payload_schema_file=payload_schema_file,
+        operational=operational,
+        status=status,
         payload_schema=schema,
         payload_validator=Draft202012Validator(schema),
     )
@@ -524,12 +605,13 @@ def load_contract_artifacts() -> ContractArtifacts:
             Issue("registry-invalid", f"{REGISTRY_PATH} must contain an entries array")
         )
         raise ArtifactLoadFailure(issues)
-    if registry.get("fixture_only") is not True:
+    fixture_only = registry.get("fixture_only")
+    if not isinstance(fixture_only, bool):
         issues.append(
-            Issue("registry-invalid", f"{REGISTRY_PATH} must declare fixture_only=true")
+            Issue("registry-invalid", f"{REGISTRY_PATH} must declare fixture_only as a boolean")
         )
     if not registry["entries"]:
-        issues.append(Issue("registry-empty", "the local fixture registry contains no entries"))
+        issues.append(Issue("registry-empty", "the local event-type registry contains no entries"))
 
     entries: dict[str, RegistryEntry] = {}
     seen_dataschemas: set[str] = set()
@@ -569,6 +651,22 @@ def load_contract_artifacts() -> ContractArtifacts:
         entries[parsed.event_type] = parsed
         seen_dataschemas.add(parsed.dataschema)
         seen_schema_files.add(parsed.payload_schema_file)
+
+    operational_entries = [entry for entry in entries.values() if entry.operational]
+    if fixture_only is True and operational_entries:
+        issues.append(
+            Issue(
+                "registry-invalid",
+                "registry declares fixture_only=true but contains operational entries",
+            )
+        )
+    if fixture_only is False and not operational_entries:
+        issues.append(
+            Issue(
+                "registry-invalid",
+                "registry declares fixture_only=false but contains no operational entries",
+            )
+        )
 
     registered_payload_schema_files = {entry.payload_schema_file for entry in entries.values()}
     payload_schema_dir = CONTRACT_ROOT / "schemas" / "payloads"
@@ -812,7 +910,7 @@ def add_type_registry_and_payload_issues(
             issues.append(
                 Issue(
                     "unregistered-event-type",
-                    f"event type {event_type} is not registered in the local fixture registry",
+                    f"event type {event_type} is not registered in the local event-type registry",
                 )
             )
 
@@ -876,6 +974,7 @@ def validate_fixture_event(event: Any, artifacts: ContractArtifacts) -> list[Iss
 
     issues: list[Issue] = []
     issues.extend(duplicate_member_issues(event))
+    issues.extend(unpaired_surrogate_issues(event))
     add_extension_issues(event, issues)
     add_required_and_format_issues(event, artifacts, issues)
     add_causality_issues(event, artifacts, issues)
@@ -927,7 +1026,7 @@ def print_issues(issues: list[Issue], indent: str = "    ") -> None:
 
 
 def main() -> int:
-    print("MP-02 fixture-only event contract validation")
+    print("Event contract fixture validation")
     print(f"Contract root: {CONTRACT_ROOT}")
     print("Kafka/network use: none (local files only)")
 

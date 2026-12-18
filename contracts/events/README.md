@@ -1,14 +1,14 @@
 # AI Factory event contract v1
 
-This directory contains the MP-02 base event contract for the AI factory. It defines how future SDK, CLI, API, and actor implementations must represent immutable factory facts as CloudEvents before those implementations exist.
+This directory contains the base event contract and versioned payload contracts for the AI factory. It defines how SDK, CLI, API, and actor implementations must represent immutable factory facts as CloudEvents.
 
-MP-02 is contract plus local fixture validation only. The executable harness in this directory proves the contract against fixture files. It is not the future reusable SDK validation layer, is not a public validation API, does not publish or consume Kafka messages, and does not require a broker or network access.
+MP-02 established the contract plus local fixture validation. MP-05 adds the first operational payload contract, `pitch.approved` v1. The executable harness in this directory proves the contract artifacts against fixture files. It is not the reusable SDK validation layer, is not a public validation API, does not publish or consume Kafka messages, and does not require a broker or network access.
 
 ## Contract status and versioning
 
-The base envelope and fixture payload contracts in this directory are version `v1` contract artifacts.
+The base envelope and payload contracts in this directory are version `v1` contract artifacts.
 
-A published contract version is immutable. Changing a published envelope rule, event type meaning, or payload shape requires a new contract version, such as `v2`, or a new versioned event type. A version must never be silently mutated after publication. MP-02 contains only fixture-only payload contracts; it does not publish a real domain event contract.
+A published contract version is immutable. Changing a published envelope rule, event type meaning, or payload shape requires a new contract version, such as `v2`, or a new versioned event type. A version must never be silently mutated after publication. The local registry distinguishes non-operational fixture-only entries from operational entries; MP-05 adds `pitch.approved` v1 as the first operational entry.
 
 ## Event semantics
 
@@ -39,13 +39,21 @@ In this syntax:
 - `<fact>` must be a past-tense fact name by contract review, even though past tense cannot be enforced mechanically by the regular expression;
 - the type must not encode a command or target actor.
 
-The only MP-02 registered event type is the deliberately non-operational fixture type:
+The deliberately non-operational fixture type remains:
 
 ```text
 ai_factory.contract_fixture.recorded.v1
 ```
 
-This type exists solely to prove validation mechanics. It must never be treated as an operational factory fact.
+This type exists solely to prove validation mechanics. It must never be treated as an operational factory fact and must never be written to the operational events topic.
+
+MP-05 registers the first operational event type:
+
+```text
+ai_factory.pitch.approved.v1
+```
+
+Its schema URN is exactly `urn:ai-factory:schema:pitch.approved.v1`.
 
 ## Required envelope attributes
 
@@ -115,13 +123,15 @@ urn:ai-factory:schema:<domain>.<fact>.v<major>
 
 The `ai_factory.` event-type prefix is not repeated in the schema URN. Validation must reject any mismatch, including a syntactically valid schema URN for a different fact or version.
 
-The local machine-readable registry is [`registry/event-types.v1.json`](registry/event-types.v1.json). For each fixture event type it records the exact `type`, exact `dataschema`, and local payload schema file. The validation harness checks registry internal consistency, confirms that each payload schema file declares the same `$id` as the registered `dataschema`, and rejects events whose type is not registered.
+The local machine-readable registry is [`registry/event-types.v1.json`](registry/event-types.v1.json). For each registered event type it records the exact `type`, exact `dataschema`, local payload schema file, and explicit operational/fixture-only status. The top-level `fixture_only` flag accurately describes whether the registry contains only fixture entries; after MP-05 it is `false` because the registry is mixed. The validation harness checks registry internal consistency, confirms that each payload schema file declares the same `$id` as the registered `dataschema`, and rejects events whose type is not registered.
 
 ## Payload strictness
 
 Payload schemas use JSON Schema Draft 2020-12. Payload objects are strict: unknown payload fields are invalid. Adding a payload field to a published event type requires a new payload contract version rather than silent mutation.
 
-The only MP-02 payload schema is the clearly non-operational fixture schema [`schemas/payloads/contract_fixture.recorded.v1.schema.json`](schemas/payloads/contract_fixture.recorded.v1.schema.json). It exists only to prove that payload validation, registry lookup, and strict unknown-field rejection work. MP-02 intentionally defines no real domain payload schema. In particular, `pitch.approved` is not defined here.
+The clearly non-operational fixture schema [`schemas/payloads/contract_fixture.recorded.v1.schema.json`](schemas/payloads/contract_fixture.recorded.v1.schema.json) exists only to prove that payload validation, registry lookup, and strict unknown-field rejection work.
+
+The first operational payload schema is [`schemas/payloads/pitch.approved.v1.schema.json`](schemas/payloads/pitch.approved.v1.schema.json). The `pitch.approved` v1 payload is strict and has exactly two required fields: `title` and `pitch_text`, both non-empty strings. `pitch_text` embeds the complete approved pitch text; `additionalProperties` is `false`.
 
 ## Optional envelope attributes
 
@@ -139,6 +149,14 @@ Every CloudEvents String-typed context attribute in a factory event, including `
 - no surrogate code points U+D800–U+DFFF unless properly paired.
 
 Most other core attributes are already constrained to strict ASCII syntax patterns that exclude these characters mechanically; `subject` is the realistic hole this rule closes, and validation rejects a violating `subject` with the machine-readable failure code `subject-invalid-characters`. Unknown CloudEvents extension attribute values already enforce the same character rules for strings.
+
+## Document-wide surrogate rejection
+
+Unpaired surrogate code points (U+D800–U+DFFF not properly paired) are invalid **anywhere** in a factory event document: in every string value at any depth — including payload strings inside `data` — and in every string object member name. Validation rejects any document containing an unpaired surrogate with the machine-readable failure code `document-string-unpaired-surrogate`, which locates the offending string by object path. This rule is independent of the CloudEvents context-attribute character rules above: it applies to the whole document, not only to context attributes.
+
+Properly paired JSON escape sequences decode to legitimate astral scalar characters (for example emoji) and remain valid everywhere; they are not surrogate code points in the parsed document and are never rejected by this rule.
+
+Unlike CloudEvents String-typed context attributes, control characters and Unicode noncharacters remain **valid** in payload data strings. Newlines and tabs in markdown payload text such as `pitch_text` are legitimate content, and payload data is user content rather than a CloudEvents context attribute, so the context-attribute character restrictions never apply inside `data`. Only unpaired surrogates are rejected there.
 
 ## Correlation and causality
 
@@ -225,8 +243,9 @@ contracts/events/
     payloads/
       contract_fixture.recorded.v1.schema.json
                                                non-operational fixture payload schema
+      pitch.approved.v1.schema.json            operational pitch approval payload schema
   registry/
-    event-types.v1.json                      local fixture event-type registry
+    event-types.v1.json                      local event-type registry
   fixtures/
     invalid-expectations.json                explicit invalid-fixture failure expectations
     payloads/                                companion fixture payload objects
@@ -235,4 +254,4 @@ contracts/events/
       invalid/                               invalid fixture events
 ```
 
-All fixture types and payloads are artificial laboratory fixtures. They are not operational factory domain facts.
+All fixture-only types and payload examples are artificial laboratory fixtures. They are not operational factory domain facts. The operational `pitch.approved` contract is real factory contract surface; its fixture files are validation examples, not published facts.

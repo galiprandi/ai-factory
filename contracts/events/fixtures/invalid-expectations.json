@@ -1,6 +1,6 @@
 {
   "expectation_version": 1,
-  "description": "Expected semantic failure codes for every MP-02 invalid fixture event. Directory membership already requires rejection; required_codes make the expected rejection class explicit.",
+  "description": "Expected semantic failure codes for every invalid fixture event. Directory membership already requires rejection; required_codes make the expected rejection class explicit.",
   "expectations": {
     "missing-required-specversion.json": {
       "covers": "missing required CloudEvents attribute",
@@ -186,6 +186,67 @@
       "covers": "subject containing an escaped unpaired surrogate disallowed for CloudEvents String-typed context attributes",
       "required_codes": [
         "subject-invalid-characters"
+      ]
+    },
+    "pitch-approved-missing-title.json": {
+      "covers": "pitch.approved payload missing required title",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-missing-pitch-text.json": {
+      "covers": "pitch.approved payload missing required pitch_text",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-empty-title.json": {
+      "covers": "pitch.approved payload with empty title",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-empty-pitch-text.json": {
+      "covers": "pitch.approved payload with empty pitch_text",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-extra-field.json": {
+      "covers": "pitch.approved payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "pitch-approved-wrong-type-title.json": {
+      "covers": "pitch.approved payload with non-string title",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-wrong-type-pitch-text.json": {
+      "covers": "pitch.approved payload with non-string pitch_text",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-title-unpaired-surrogate.json": {
+      "covers": "pitch.approved payload title containing an escaped unpaired surrogate, invalid anywhere in the event document",
+      "required_codes": [
+        "document-string-unpaired-surrogate"
+      ]
+    },
+    "pitch-approved-pitch-text-unpaired-surrogate.json": {
+      "covers": "pitch.approved payload pitch_text containing an escaped unpaired low surrogate, invalid anywhere in the event document",
+      "required_codes": [
+        "document-string-unpaired-surrogate"
+      ]
+    },
+    "pitch-approved-member-name-unpaired-surrogate.json": {
+      "covers": "pitch.approved payload object member name containing an escaped unpaired surrogate, invalid anywhere in the event document",
+      "required_codes": [
+        "document-string-unpaired-surrogate",
+        "payload-unknown-field"
       ]
     }
   }

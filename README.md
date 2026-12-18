@@ -8,6 +8,257 @@ MP-03 adds the reusable Python event SDK in `ai_factory_events/`. The SDK constr
 
 MP-04 adds the domain-agnostic event CLI in `scripts/events/event_cli.py`. The CLI validates complete event documents offline, publishes either constructed events or complete pre-built documents through the validating SDK publisher, and inspects finite tails of approved factory topics. Its read path is CLI-local display tooling only; it is not a reusable SDK consumer API.
 
+MP-05 adds the first operational event contract, `pitch.approved` v1, and the minimal local HTTP ingestion API in `scripts/events/ingestion_api.py`. The API is deliberately limited to pitch approval ingestion, uses only standard-library HTTP machinery, and validates/publishes through the SDK. It is not a generic event ingestion endpoint and MP-05 deliberately does not add a CLI ingest command.
+
+## MP-05 pitch approval ingestion API
+
+### Contract
+
+`pitch.approved` v1 is registered as operational event type:
+
+```text
+ai_factory.pitch.approved.v1
+```
+
+with dataschema:
+
+```text
+urn:ai-factory:schema:pitch.approved.v1
+```
+
+The payload is strict and contains exactly two required non-empty string fields:
+
+- `title`: human-readable pitch title;
+- `pitch_text`: the complete approved pitch text.
+
+Unknown payload fields are invalid. The non-operational fixture event type remains fixture-only and must never be written to the operational events topic.
+
+### Server operation
+
+Run the API from the repository root with the repository Python environment:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/ingestion_api.py \
+    --host 127.0.0.1 \
+    --port 18080
+```
+
+The server is a simple single-threaded standard-library HTTP server. It binds `127.0.0.1:18080` by default; `--host` and `--port` are configurable (`--port 0` selects an ephemeral port and the startup line prints the actual port). There is deliberately no authentication or TLS in the v1 local laboratory posture. Declared actor identity is not cryptographically verified.
+
+The publish target is configured at startup with `--topic` and defaults to the operational topic:
+
+```text
+ai-factory.events.v1
+```
+
+The only other accepted target is `ai-factory.smoke.v1`. Repeatable mechanical evidence must always select smoke explicitly:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/ingestion_api.py \
+    --host 127.0.0.1 --port 0 \
+    --topic ai-factory.smoke.v1
+```
+
+`--delivery-timeout-ms` defaults to `5000` and is passed to the SDK publisher. Broker bootstrap configuration remains explicit through `AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS`; there is no default broker URL. The server can start without that variable, but a valid ingestion request then fails clearly with a 5xx configuration response. Invalid requests fail before publisher construction and do not require broker configuration.
+
+### Ingestion request
+
+The only operation is:
+
+```text
+POST /v1/pitch-approvals
+Content-Type: application/json
+```
+
+`application/json; charset=utf-8` is also accepted. The request body is one JSON object with exactly these fields:
+
+```json
+{
+  "actor": "human.german",
+  "title": "MP-05 — Ingestion API and pitch.approved",
+  "pitch_text": "# Approved pitch: ..."
+}
+```
+
+`actor` is only the suffix after `urn:ai-factory:actor:`; do not pass the full URN. The API composes the full actor URN. The API producer identity is:
+
+```text
+urn:ai-factory:producer:ingestion-api
+```
+
+The maximum request body size is 1 MiB (1,048,576 bytes). Malformed JSON, duplicate object members, non-object JSON, unknown request fields, missing/non-string/full-URN actor values, invalid actor suffixes, missing/empty/wrong-typed payload fields, missing or wrong content types, missing/invalid length headers, and oversized input all fail closed.
+
+### Successful response
+
+Success is HTTP `201` after broker acknowledgment. The response contains the published event id, correlation id, and delivery metadata, for example:
+
+```json
+{
+  "status": "published",
+  "published": true,
+  "event": {
+    "id": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+    "correlationid": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+    "type": "ai_factory.pitch.approved.v1",
+    "source": "urn:ai-factory:producer:ingestion-api",
+    "actor": "urn:ai-factory:actor:human.german"
+  },
+  "delivery": {
+    "topic": "ai-factory.events.v1",
+    "partition": 0,
+    "offset": 0
+  }
+}
+```
+
+The constructed event is a root event: `correlationid` equals `id`, and `causationid` is absent.
+
+### Failure modes
+
+Failures are machine-readable JSON and never silently report success. Request/input failures use this shape:
+
+```json
+{
+  "status": "error",
+  "published": false,
+  "error": {
+    "code": "request-json-malformed",
+    "message": "request body is not valid JSON ..."
+  }
+}
+```
+
+SDK contract validation failures use HTTP `422` and preserve the SDK machine-readable codes:
+
+```json
+{
+  "status": "invalid",
+  "published": false,
+  "validation": {
+    "status": "invalid",
+    "failureCodes": ["payload-schema-violation"],
+    "failures": [
+      {"code": "payload-schema-violation", "message": "..."}
+    ]
+  }
+}
+```
+
+Principal statuses and codes are:
+
+| HTTP | Code or location | Meaning |
+| ---: | --- | --- |
+| 400 | `request-json-malformed` | malformed JSON, invalid UTF-8, or non-standard JSON constant |
+| 400 | `request-duplicate-member` | duplicate JSON object member |
+| 400 | `request-json-not-object` | top-level JSON value is not an object |
+| 400 | `request-unknown-field` | unknown ingestion request field |
+| 400 | `request-actor-missing` / `request-actor-invalid` | missing, non-string, or full-URN actor input |
+| 400 | `content-length-invalid` | malformed `Content-Length` value (non-ASCII-digit, signed, fractional, or otherwise not a non-negative ASCII decimal integer) |
+| 411 | `content-length-invalid` | missing or duplicated `Content-Length` header — exactly one is required |
+| 413 | `request-body-too-large` | body exceeds the 1 MiB limit (including absurd digit strings whose value necessarily exceeds any usable limit) |
+| 415 | `content-type-missing` / `content-type-unsupported` | missing or non-JSON content type |
+| 422 | `validation.failureCodes` | SDK contract validation failure such as `actor-malformed`, `payload-schema-violation`, or `payload-unknown-field` |
+| 500 | `broker-configuration-error` | required broker configuration missing/malformed or invalid publish target configuration |
+| 500 | `contract-configuration-error` | canonical contract artifacts cannot be loaded consistently |
+| 500 | `internal-error` | unexpected API failure |
+| 503 | `event-publish-failed` | broker delivery did not complete with acknowledgment |
+
+Validation failures occur before publisher construction and write nothing. Publish success is reported only after broker acknowledgment. If broker delivery fails or times out, the API returns a clear failure rather than silent success; operationally, an uncertain broker outcome must be inspected in the log before any manual retry because MP-05 intentionally has no deduplication or idempotent-ingestion machinery.
+
+### Repeatable mechanical evidence
+
+The repeatable integration harness is:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/ingestion_api_evidence.py
+```
+
+It starts the real API with `--topic ai-factory.smoke.v1`, writes exactly one clearly marked mechanical `pitch.approved` message to smoke per run, independently reads it through `event_cli.py tail`, runs the negative matrix with before/after watermark proof, and performs bounded broker-down evidence. The harness never selects `ai-factory.events.v1`.
+
+Mechanical payloads begin with `MECHANICAL EVIDENCE ONLY — NOT A REAL PITCH APPROVAL` and use actor suffix `machine.mp05-mechanical-evidence`. This marking is deliberate: repeated mechanical evidence can never be confused with the one-shot human approval write.
+
+### First real write procedure (one-shot only)
+
+The first operational write is deliberately not part of the repeatable harness. It must be executed exactly once, only while the events topic is empty, and it embeds the canonical artifact text byte-for-byte as a UTF-8 string. Do not retry blindly: if the outcome is uncertain, inspect the topic first because duplicate submissions create duplicate approval events.
+
+1. Confirm the pre-write watermark is zero:
+
+   ```sh
+   AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+   .venv/bin/python - <<'PY'
+   import uuid
+   from confluent_kafka import Consumer, TopicPartition
+   topic = "ai-factory.events.v1"
+   consumer = Consumer({
+       "bootstrap.servers": "lenovo.local:9092",
+       "group.id": f"mp05-first-write-watermark-{uuid.uuid4().hex}",
+       "enable.auto.commit": False,
+       "enable.auto.offset.store": False,
+       "allow.auto.create.topics": False,
+   })
+   try:
+       metadata = consumer.list_topics(topic=topic, timeout=10)
+       for partition in sorted(metadata.topics[topic].partitions):
+           low, high = consumer.get_watermark_offsets(TopicPartition(topic, partition), timeout=10)
+           print(f"partition={partition} low={low} high={high}")
+   finally:
+       consumer.close()
+   PY
+   ```
+
+2. Start the API against the operational topic (the default; passed explicitly here for clarity):
+
+   ```sh
+   AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+       .venv/bin/python scripts/events/ingestion_api.py \
+       --host 127.0.0.1 --port 18080 \
+       --topic ai-factory.events.v1
+   ```
+
+3. In a second shell, submit exactly one request. The Python snippet reads the canonical artifact itself; do not copy/paste the pitch text manually:
+
+   ```sh
+   .venv/bin/python - <<'PY'
+   import json
+   import urllib.request
+   from pathlib import Path
+
+   pitch_text = Path(".factory/pitches/mp05-ingestion-api.pitch.md").read_bytes().decode("utf-8")
+   body = json.dumps(
+       {
+           "actor": "human.german",
+           "title": "MP-05 — Ingestion API and pitch.approved",
+           "pitch_text": pitch_text,
+       },
+       ensure_ascii=False,
+   ).encode("utf-8")
+   request = urllib.request.Request(
+       "http://127.0.0.1:18080/v1/pitch-approvals",
+       data=body,
+       headers={"Content-Type": "application/json"},
+       method="POST",
+   )
+   with urllib.request.urlopen(request, timeout=20) as response:
+       print(response.status)
+       print(response.read().decode("utf-8"))
+   PY
+   ```
+
+4. Verify independently through the MP-04 CLI tail. Because the pre-write watermark was zero, exactly one visible message is the complete topic content:
+
+   ```sh
+   AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+       .venv/bin/python scripts/events/event_cli.py tail \
+       --count 1 ai-factory.events.v1
+   ```
+
+   The independent read must show a contract-valid message with type `ai_factory.pitch.approved.v1`, source `urn:ai-factory:producer:ingestion-api`, actor `urn:ai-factory:actor:human.german`, no `causationid`, `correlationid` equal to `id`, key equal to `correlationid`, title `MP-05 — Ingestion API and pitch.approved`, and `pitch_text` exactly equal to `.factory/pitches/mp05-ingestion-api.pitch.md`. Re-run the watermark probe: the high watermark must be exactly one higher than before (from zero to one on the single partition).
+
+This procedure is historical evidence, not a reusable ingestion workflow. The CLI ingest command remains deferred to MP-06.
+
 ## MP-04 event CLI
 
 Run the CLI from the repository root with the repository Python environment:

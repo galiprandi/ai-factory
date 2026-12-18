@@ -341,5 +341,124 @@ class EnvelopeSemanticsTest(unittest.TestCase):
             self.assertTrue(issue.message)
 
 
+class DocumentUnpairedSurrogateTest(unittest.TestCase):
+    """Unpaired surrogates are invalid anywhere in the event document."""
+
+    def test_unpaired_surrogate_in_payload_string_rejected(self):
+        event = valid_event_dict()
+        event["data"]["fixture_label"] = "fixture-bad\ud800label"
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_unpaired_low_surrogate_in_payload_string_rejected(self):
+        event = valid_event_dict()
+        event["data"]["fixture_label"] = "fixture-bad\udffflabel"
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_unpaired_surrogate_in_nested_payload_string_rejected(self):
+        event = valid_event_dict()
+        event["data"]["nested"] = {"deep": [{"deeper": "x\ud800y"}]}
+        codes = codes_of(event)
+        self.assertIn("document-string-unpaired-surrogate", codes)
+
+    def test_unpaired_surrogate_in_payload_member_name_rejected(self):
+        event = valid_event_dict()
+        event["data"]["bad\ud800key"] = "value"
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_unpaired_surrogate_in_envelope_string_rejected(self):
+        event = valid_event_dict()
+        event["subject"] = "contract-fixture/clean"
+        event["type"] = "ai_factory.contract_fixture.recorded.v1"
+        event["source"] = "urn:ai-factory:producer:sdk.test\ud800"
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_failure_message_is_machine_readable_and_locates_path(self):
+        event = valid_event_dict()
+        event["data"]["fixture_label"] = "fixture-bad\ud800label"
+        issue = next(
+            issue
+            for issue in validate_event(event)
+            if issue.code == "document-string-unpaired-surrogate"
+        )
+        self.assertIn('object path', issue.message)
+        self.assertIn("unpaired surrogate", issue.message)
+
+    def test_properly_paired_surrogate_escape_decodes_to_valid_astral_character(self):
+        # Python's JSON parser combines properly paired surrogate escapes into
+        # the astral scalar character itself, which is not a surrogate code
+        # point and must remain valid.
+        text = json.dumps(valid_event_dict()).replace(
+            "fixture-validation", "fixture-vali\U0001f600x"
+        )
+        # the astral character breaks the fixture_label pattern, but no
+        # surrogate failure may appear
+        self.assertNotIn("document-string-unpaired-surrogate", codes_of(text))
+
+    def test_programmatically_paired_surrogate_scalars_not_unpaired(self):
+        # A high surrogate immediately followed by the matching low surrogate
+        # in a programmatically built string encodes one astral scalar value
+        # and is not an unpaired surrogate occurrence.
+        event = valid_event_dict()
+        event["data"]["fixture_label"] = "fixture-x\ud83d\ude00y"
+        self.assertNotIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_high_surrogate_followed_by_non_low_surrogate_is_unpaired(self):
+        event = valid_event_dict()
+        event["data"]["fixture_label"] = "fixture-x\ud83dAy"
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_control_characters_valid_in_payload_strings(self):
+        # Control characters and noncharacters remain valid in payload data
+        # strings, unlike CloudEvents String-typed context attributes. Newlines
+        # in markdown pitch text are legitimate content.
+        event = construct_event(
+            type="ai_factory.pitch.approved.v1",
+            source="urn:ai-factory:producer:sdk.test",
+            actor="urn:ai-factory:actor:sdk.tester",
+            data={
+                "title": "pitch with control characters",
+                "pitch_text": "# markdown\n\nline two\twith tab and \x07 bell\n",
+            },
+        )
+        self.assertEqual(validate_event(event), [])
+
+    def test_noncharacters_valid_in_payload_strings(self):
+        event = construct_event(
+            type="ai_factory.pitch.approved.v1",
+            source="urn:ai-factory:producer:sdk.test",
+            actor="urn:ai-factory:actor:sdk.tester",
+            data={
+                "title": "pitch with noncharacters",
+                "pitch_text": "noncharacters \ufdd0 \ufffe \U0001fffe are valid payload data",
+            },
+        )
+        self.assertEqual(validate_event(event), [])
+
+    def test_unpaired_surrogate_in_pitch_text_rejected_as_validation_failure(self):
+        event = construct_event(
+            type="ai_factory.pitch.approved.v1",
+            source="urn:ai-factory:producer:sdk.test",
+            actor="urn:ai-factory:actor:sdk.tester",
+            data={"title": "valid title", "pitch_text": "bad \ud800 text"},
+        )
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_astral_pitch_text_from_paired_json_escape_valid(self):
+        document = (
+            '{"specversion":"1.0","id":"9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",'
+            '"source":"urn:ai-factory:producer:sdk.test",'
+            '"type":"ai_factory.pitch.approved.v1","time":"2026-01-02T03:04:05Z",'
+            '"datacontenttype":"application/json",'
+            '"dataschema":"urn:ai-factory:schema:pitch.approved.v1",'
+            '"actor":"urn:ai-factory:actor:sdk.tester",'
+            '"correlationid":"9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",'
+            '"data":{"title":"astral pitch","pitch_text":"emoji \\ud83d\\ude00 here"}}'
+        )
+        self.assertEqual(validate_event(document), [])
+
+    def test_valid_event_has_no_surrogate_issues(self):
+        self.assertEqual(validate_event(valid_event_dict()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

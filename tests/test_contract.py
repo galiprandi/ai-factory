@@ -43,7 +43,28 @@ class DefaultContractLoadingTest(unittest.TestCase):
     def test_default_contract_loads_and_validates(self):
         contract = Contract.load()
         self.assertIn("ai_factory.contract_fixture.recorded.v1", contract.registry_entries)
+        self.assertIn("ai_factory.pitch.approved.v1", contract.registry_entries)
         self.assertEqual(validate_event(valid_event_text()), [])
+
+    def test_registry_distinguishes_fixture_and_operational_entries(self):
+        registry = json.loads(
+            (CONTRACT_ROOT / "registry" / "event-types.v1.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertIs(registry["fixture_only"], False)
+        entries = {entry["type"]: entry for entry in registry["entries"]}
+        fixture = entries["ai_factory.contract_fixture.recorded.v1"]
+        operational = entries["ai_factory.pitch.approved.v1"]
+        self.assertEqual((fixture["operational"], fixture["status"]), (False, "fixture-only"))
+        self.assertEqual((operational["operational"], operational["status"]), (True, "operational"))
+        self.assertEqual(
+            operational["dataschema"], "urn:ai-factory:schema:pitch.approved.v1"
+        )
+        self.assertEqual(
+            operational["payload_schema_file"],
+            "schemas/payloads/pitch.approved.v1.schema.json",
+        )
 
     def test_validation_patterns_compiled_from_envelope_schema(self):
         contract = Contract.load()

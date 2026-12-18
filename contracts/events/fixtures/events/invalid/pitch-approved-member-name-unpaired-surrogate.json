@@ -1,0 +1,17 @@
+{
+  "specversion": "1.0",
+  "id": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.pitch.approved.v1",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "subject": "pitch/contract-fixture",
+  "data": {
+    "title": "Fixture pitch approval",
+    "pitch_text": "# Approved pitch: fixture\n\nThis fixture payload proves pitch.approved contract validation mechanics only.\n",
+    "extra\ud800key": "surrogate in member name"
+  }
+}

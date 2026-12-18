@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:pitch.approved.v1",
+  "title": "pitch.approved v1 payload",
+  "description": "Strict payload contract for the first operational factory event type. The payload embeds the complete approved pitch text and exactly one minimal human-readable title.",
+  "type": "object",
+  "required": [
+    "title",
+    "pitch_text"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pitch_text": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -1,8 +1,8 @@
-"""Offline SDK validation evidence against the MP-02 fixture corpus.
+"""Offline SDK validation evidence against the contract fixture corpus.
 
 This suite validates every fixture event in `contracts/events/fixtures/`
 through the reusable SDK validation layer and asserts outcomes identical to
-the MP-02 contract expectations:
+the explicit contract fixture expectations:
 
 - every valid fixture passes validation with zero issues;
 - every invalid fixture is rejected, and the machine-readable failure codes
@@ -52,8 +52,8 @@ class ValidFixtureCorpusTest(unittest.TestCase):
         )
         self.assertEqual(
             len(valid_files),
-            4,
-            "this evidence run expects exactly the 4 MP-02 valid fixtures",
+            5,
+            "this evidence run expects exactly 5 valid fixtures (4 MP-02 fixture-type fixtures plus the MP-05 pitch.approved fixture)",
         )
 
 
@@ -63,8 +63,8 @@ class InvalidFixtureCorpusTest(unittest.TestCase):
         invalid_files = sorted(INVALID_EVENTS_DIR.glob("*.json"))
         self.assertEqual(
             len(invalid_files),
-            31,
-            "this evidence run expects exactly 31 invalid fixtures (28 MP-02 plus year-zero plus two subject-character fixtures)",
+            41,
+            "this evidence run expects exactly 41 invalid fixtures (31 pre-MP-05 fixtures plus 10 pitch.approved payload fixtures)",
         )
         self.assertEqual(
             len(expectations),

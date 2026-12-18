@@ -257,6 +257,82 @@ def _extension_string_is_valid(value: str) -> bool:
     return True
 
 
+def _first_unpaired_surrogate_index(value: str) -> int | None:
+    """Return the index of the first unpaired surrogate code point, or None.
+
+    Properly paired JSON escape sequences decode to the astral scalar
+    character itself in Python strings, so surrogate code points in parsed
+    JSON strings are always unpaired. A programmatically constructed Python
+    string can nevertheless contain a high surrogate immediately followed by
+    the matching low surrogate; that pair encodes a legitimate astral scalar
+    value and is not an unpaired surrogate. Every other surrogate code point
+    occurrence is unpaired and invalid anywhere in a factory event document.
+    """
+
+    index = 0
+    length = len(value)
+    while index < length:
+        codepoint = ord(value[index])
+        if 0xD800 <= codepoint <= 0xDBFF:
+            if (
+                index + 1 < length
+                and 0xDC00 <= ord(value[index + 1]) <= 0xDFFF
+            ):
+                index += 2
+                continue
+            return index
+        if 0xDC00 <= codepoint <= 0xDFFF:
+            return index
+        index += 1
+    return None
+
+
+def unpaired_surrogate_issues(document: Any) -> list[ValidationIssue]:
+    """Return a coded failure for every unpaired surrogate in the document.
+
+    Unpaired surrogate code points (U+D800-U+DFFF not properly paired) are
+    invalid anywhere in a factory event document: in every string value at
+    any depth, including payload strings, and in every string object member
+    name. Control characters and Unicode noncharacters remain valid in
+    payload data strings — this scan covers only surrogates.
+    """
+
+    issues: list[ValidationIssue] = []
+
+    def child_path(parent_path: str, key: str) -> str:
+        return f"{parent_path}[{json.dumps(key, ensure_ascii=True)}]"
+
+    def report(object_path: str, index: int, role: str) -> None:
+        issues.append(
+            ValidationIssue(
+                "document-string-unpaired-surrogate",
+                f"{role} at object path {object_path} contains an unpaired surrogate code point at character index {index}; unpaired surrogates are invalid anywhere in a factory event document",
+            )
+        )
+
+    def scan_string(value: str, object_path: str, role: str) -> None:
+        index = _first_unpaired_surrogate_index(value)
+        if index is not None:
+            report(object_path, index, role)
+
+    def visit(value: Any, object_path: str) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if isinstance(key, str):
+                    scan_string(key, object_path, "object member name")
+                    visit(child, child_path(object_path, key))
+                else:
+                    visit(child, f"{object_path}[<non-string-name>]")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                visit(child, f"{object_path}[{index}]")
+        elif isinstance(value, str):
+            scan_string(value, object_path, "string value")
+
+    visit(document, "$")
+    return issues
+
+
 def _extension_value_is_valid(value: Any) -> bool:
     if isinstance(value, bool):
         return True
@@ -585,6 +661,7 @@ def validate_event_document(document: Any, contract: Contract) -> list[Validatio
 
     issues: list[ValidationIssue] = []
     issues.extend(duplicate_member_issues(document))
+    issues.extend(unpaired_surrogate_issues(document))
     _add_extension_issues(document, issues)
     _add_required_and_format_issues(document, contract, issues)
     _add_causality_issues(document, contract, issues)
