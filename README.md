@@ -4,6 +4,129 @@ This repository is the AI factory laboratory. MP-01 adds only repository-owned o
 
 MP-02 adds the local event contract artifacts under `contracts/events/` and a fixture-only validation harness. That harness is not a reusable runtime validation library or public validation API.
 
+MP-03 adds the reusable Python event SDK in `ai_factory_events/`. The SDK constructs, validates, and publishes factory events as structured CloudEvents JSON over the Kafka-compatible broker, conforming to the `contracts/events/` contract. It deliberately exposes no consumer, subscription, or deserialization API.
+
+## MP-03 event SDK
+
+The importable package `ai_factory_events` at the repository root covers exactly three capability groups: construct, validate, publish.
+
+### Construct
+
+```python
+from ai_factory_events import construct_event
+
+root_event = construct_event(
+    type="ai_factory.contract_fixture.recorded.v1",
+    source="urn:ai-factory:producer:example.producer",
+    actor="urn:ai-factory:actor:example.actor",
+    data={"fixture_label": "fixture-example", "sequence_number": 1},
+)
+
+caused_event = construct_event(
+    type="ai_factory.contract_fixture.recorded.v1",
+    source="urn:ai-factory:producer:example.producer",
+    actor="urn:ai-factory:actor:example.actor",
+    data={"fixture_label": "fixture-example", "sequence_number": 2},
+    caused_by=root_event,
+)
+```
+
+Construction generates `id` (UUID), `time` (canonical UTC `Z` form), and `specversion` (`"1.0"`) by default; each may be overridden explicitly for deterministic tests (`id=`, `time=`, `specversion=`). `datacontenttype` is fixed and `dataschema` is derived exactly from the event type. Correlation is always derived: a root event uses its own `id` as `correlationid`; a caused event (`caused_by=`) derives `correlationid` from the causing event's `correlationid` and sets `causationid` to the causing event's `id`.
+
+### Validate
+
+```python
+from ai_factory_events import validate_event
+
+issues = validate_event(event)
+# [] means valid; otherwise each issue carries a machine-readable
+# failure code and a human-readable reason
+for issue in issues:
+    print(issue.code, issue.message)
+```
+
+Validation enforces the MP-02 contract exactly: required envelope attributes, exact `type`/`dataschema` derivation, registry lookup, strict payload schemas, extension rules, duplicate JSON object member rejection anywhere in the document (pass raw JSON text as `str`/`bytes` for duplicate detection), RFC3339 canonical-UTC leap-second validation, and explicit rejection of year `0000` (the factory time profile accepts years `0001` through `9999` only).
+
+The SDK loads schemas and the event-type registry from `contracts/events/` at runtime through `Contract.load(root)`; the path defaults to the repository copy and is never duplicated into the SDK.
+
+### Deterministic serialization
+
+Publish transmits exactly the bytes produced by `serialize_event`. Serialization is deterministic and part of the documented SDK contract: object members are ordered lexicographically at every nesting level, separators are compact (no whitespace), and output is UTF-8 without ASCII escaping. The same input document always serializes to exactly the same bytes.
+
+### Publish
+
+```python
+from ai_factory_events import EventPublisher
+
+publisher = EventPublisher()  # defaults to topic ai-factory.events.v1
+metadata = publisher.publish(event)  # validates first, always
+print(metadata.topic, metadata.partition, metadata.offset)
+```
+
+Publish semantics:
+
+- publish always validates first; a validation failure raises `EventValidationError` (with machine-readable failure codes) before anything is written to any topic, and there is no bypass;
+- the Kafka mapping is structured CloudEvents JSON: the complete JSON document is the message value in UTF-8, the key is exactly the event `correlationid`, and the `content-type` header is exactly `application/cloudevents+json; charset=UTF-8`;
+- the producer is configured explicitly with `enable.idempotence=true`, `acks=all`, `allow.auto.create.topics=false`, and an explicit `delivery.timeout.ms` (default 120000, configurable per publisher); retries are client-level only inside the delivery timeout — there is no application-level retry loop and no Kafka transaction usage;
+- publish returns `DeliveryMetadata` (topic, partition, offset) only after broker acknowledgment; any other outcome raises `EventPublishError` — never a silent success;
+- the only publishable topics are the operational default `ai-factory.events.v1` and `ai-factory.smoke.v1`, the latter reserved for integration evidence.
+
+Broker bootstrap configuration is explicit through the environment variable below, with no default:
+
+```sh
+export AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092'
+```
+
+### MP-03 offline validation
+
+Run the offline test suite from the repository root. It requires no broker, no broker configuration, and no network access:
+
+```sh
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+This includes the fixture-corpus evidence: SDK validation of the MP-02 fixture corpus with outcomes identical to the contract expectations (all valid fixtures pass; every invalid fixture is rejected with its expected machine-readable failure codes).
+
+To prove the offline suite never uses network access, run it with Python-level network access hard-disabled:
+
+```sh
+.venv/bin/python tests/no_network_runner.py
+```
+
+Where bubblewrap is available, even stronger native-level evidence runs the same suite inside a network-isolated sandbox:
+
+```sh
+bwrap --unshare-net --ro-bind / / --proc /proc --tmpfs /tmp \
+    bash -c '.venv/bin/python -m unittest discover -s tests -t .'
+```
+
+### MP-03 integration evidence
+
+The integration harness proves the real transport end-to-end against the configured broker. It writes only to `ai-factory.smoke.v1`, consumes back as evidence, verifies byte-exact round-trip, key/header mapping, and delivery metadata, proves a validation-failing publish writes nothing, and proves `ai-factory.events.v1` and `ai-factory.deadletter.v1` watermarks are unchanged:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/integration_evidence.py
+```
+
+The harness prints a JSON evidence report and exits non-zero when any check fails.
+
+### MP-03 failure evidence
+
+Missing broker configuration fails clearly (exit non-zero):
+
+```sh
+env -u AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS \
+    .venv/bin/python scripts/events/integration_evidence.py
+```
+
+An unreachable explicitly configured broker fails clearly at publish time after the explicit delivery timeout — never a silent success. The probe exits zero only when the expected clear failure is observed:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='127.0.0.1:1' \
+    .venv/bin/python scripts/events/publish_timeout_probe.py --delivery-timeout-ms 3000
+```
+
 ## MP-02 event contract validation
 
 From a clean checkout, create the Python environment and install the pinned dependencies:

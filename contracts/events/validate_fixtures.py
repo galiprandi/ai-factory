@@ -730,6 +730,13 @@ def add_required_and_format_issues(event: dict[str, Any], artifacts: ContractArt
             issues.append(Issue("subject-invalid", "subject must be a string when present"))
         elif event["subject"] == "":
             issues.append(Issue("subject-empty", "subject must be non-empty when present"))
+        elif not extension_string_is_valid(event["subject"]):
+            issues.append(
+                Issue(
+                    "subject-invalid-characters",
+                    "subject contains characters disallowed for CloudEvents String-typed context attributes: control characters U+0000-U+001F or U+007F-U+009F, Unicode noncharacters, or unpaired surrogate code points",
+                )
+            )
 
     if "data" in event and not isinstance(event["data"], dict):
         issues.append(Issue("data-not-object", "data must be a JSON object"))

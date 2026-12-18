@@ -169,6 +169,24 @@
       "required_codes": [
         "unregistered-event-type"
       ]
+    },
+    "year-zero-time.json": {
+      "covers": "year 0000 rejected by the factory time profile",
+      "required_codes": [
+        "time-malformed"
+      ]
+    },
+    "subject-control-character.json": {
+      "covers": "subject containing a control character disallowed for CloudEvents String-typed context attributes",
+      "required_codes": [
+        "subject-invalid-characters"
+      ]
+    },
+    "subject-unpaired-surrogate.json": {
+      "covers": "subject containing an escaped unpaired surrogate disallowed for CloudEvents String-typed context attributes",
+      "required_codes": [
+        "subject-invalid-characters"
+      ]
     }
   }
 }

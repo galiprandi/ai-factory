@@ -1,0 +1,16 @@
+{
+  "specversion": "1.0",
+  "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.contract_fixture.recorded.v1",
+  "time": "0000-01-15T03:04:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:contract_fixture.recorded.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "subject": "contract-fixture/root",
+  "data": {
+    "fixture_label": "fixture-root",
+    "sequence_number": 1
+  }
+}

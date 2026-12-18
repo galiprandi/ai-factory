@@ -97,6 +97,8 @@ MP-02 validates identity shape only. It does not implement an actor catalog, ide
 
 RFC3339 positive leap-second representations are valid. A timestamp may use second `60` only as `23:59:60` on a UTC date when a positive leap second was actually inserted, such as `2016-12-31T23:59:60Z`. Second `60` at any other time or date is invalid. The fixture harness checks this against the complete positive leap-second date table through the most recent insertion, 2016-12-31.
 
+The factory time profile explicitly rejects year `0000`. Valid factory timestamps use years `0001` through `9999`. This is a deliberate factory profile narrowing of RFC3339 — whose year-zero semantics are contested across specifications and validator ecosystems — and not an accident of any implementation. A timestamp with year `0000` is invalid even when every other component is well-formed; it is rejected as malformed time.
+
 ## Payload schema linkage
 
 For event type:
@@ -129,6 +131,14 @@ When present, optional attributes have these rules:
 - `subject` must be a non-empty string.
 
 An absent optional attribute is valid. A present but empty `subject` is invalid.
+
+Every CloudEvents String-typed context attribute in a factory event, including `subject` when present, must conform to the CloudEvents `String` type character rules of the CloudEvents v1.0.2 specification:
+
+- no control characters U+0000–U+001F or U+007F–U+009F (inclusive);
+- no Unicode noncharacters;
+- no surrogate code points U+D800–U+DFFF unless properly paired.
+
+Most other core attributes are already constrained to strict ASCII syntax patterns that exclude these characters mechanically; `subject` is the realistic hole this rule closes, and validation rejects a violating `subject` with the machine-readable failure code `subject-invalid-characters`. Unknown CloudEvents extension attribute values already enforce the same character rules for strings.
 
 ## Correlation and causality
 
