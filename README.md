@@ -6,6 +6,267 @@ MP-02 adds the local event contract artifacts under `contracts/events/` and a fi
 
 MP-03 adds the reusable Python event SDK in `ai_factory_events/`. The SDK constructs, validates, and publishes factory events as structured CloudEvents JSON over the Kafka-compatible broker, conforming to the `contracts/events/` contract. It deliberately exposes no consumer, subscription, or deserialization API.
 
+MP-04 adds the domain-agnostic event CLI in `scripts/events/event_cli.py`. The CLI validates complete event documents offline, publishes either constructed events or complete pre-built documents through the validating SDK publisher, and inspects finite tails of approved factory topics. Its read path is CLI-local display tooling only; it is not a reusable SDK consumer API.
+
+## MP-04 event CLI
+
+Run the CLI from the repository root with the repository Python environment:
+
+```sh
+.venv/bin/python scripts/events/event_cli.py --help
+```
+
+The CLI is domain-agnostic. It contains no event-type-specific or fixture-specific logic; event types and payload rules are loaded from `contracts/events/` by the SDK. All command output on stdout is machine-readable JSON. `validate` and publish commands print one JSON document. `tail` prints JSON Lines: zero or more independent JSON objects, one per Kafka message. Error explanations for failed commands go to stderr.
+
+Exit statuses are:
+
+| Status | Meaning |
+| ---: | --- |
+| 0 | command succeeded (for `tail`, malformed or invalid messages may still be present as annotations) |
+| 1 | event contract validation failed |
+| 2 | command-line/input error, including missing actor identity, unreadable file, or disallowed topic |
+| 3 | required broker or contract configuration is missing/invalid |
+| 4 | broker interaction or broker delivery failed |
+| 70 | unexpected internal failure |
+| 130 | interrupted by the operator |
+
+### `validate <file>` — offline event validation
+
+Validate one complete event document without broker configuration or network access:
+
+```sh
+.venv/bin/python scripts/events/event_cli.py validate \
+    contracts/events/fixtures/events/valid/root.json
+```
+
+A valid document exits zero and prints output shaped like:
+
+```json
+{"command":"validate","status":"valid","target":"contracts/events/fixtures/events/valid/root.json","validation":{"failureCodes":[],"failures":[],"status":"valid"}}
+```
+
+An invalid document exits `1`, prints the same machine-readable shape with `validation.failureCodes` and detailed `validation.failures`, and prints a human-readable summary to stderr:
+
+```sh
+.venv/bin/python scripts/events/event_cli.py validate \
+    contracts/events/fixtures/events/invalid/year-zero-time.json
+```
+
+Expected relevant output includes the machine-readable code `time-malformed`.
+
+### `publish` — construct, validate, publish
+
+`publish` constructs an event from parts through `construct_event`, validates the result before any broker write, and then publishes through `EventPublisher` (which validates again internally; validation cannot be bypassed). The fixed technical producer identity is:
+
+```text
+urn:ai-factory:producer:event-cli
+```
+
+The accountable semantic actor is never defaulted. Supply only the actor suffix, either with `--actor` or in `AI_FACTORY_ACTOR`; the flag wins when both exist. The CLI composes the full `urn:ai-factory:actor:` URN. Do not pass the full URN as the suffix.
+
+```sh
+export AI_FACTORY_ACTOR='manual.operator'
+```
+
+Create an example payload object. The data file must contain exactly one JSON object; duplicate object members and non-standard JSON numeric constants are rejected before publication:
+
+```sh
+cat > /tmp/mp04-payload.json <<'JSON'
+{
+  "fixture_label": "fixture-cli-readme",
+  "sequence_number": 1
+}
+JSON
+```
+
+Publish it explicitly to the smoke topic (the correct target for non-operational CLI experiments):
+
+```sh
+AI_FACTORY_ACTOR='manual.operator' \
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/event_cli.py publish \
+    --type ai_factory.contract_fixture.recorded.v1 \
+    --data-file /tmp/mp04-payload.json \
+    --subject contract-fixture/cli-readme \
+    --topic ai-factory.smoke.v1
+```
+
+The equivalent explicit actor form is:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/event_cli.py publish \
+    --type ai_factory.contract_fixture.recorded.v1 \
+    --actor manual.operator \
+    --data-file /tmp/mp04-payload.json \
+    --topic ai-factory.smoke.v1
+```
+
+`--topic` defaults to the operational `ai-factory.events.v1` topic. The only other accepted publish target is `ai-factory.smoke.v1`, and it must be selected explicitly as shown. The dead-letter topic and unrelated topics are rejected. `--delivery-timeout-ms` defaults to `5000`; the SDK adds a short flush margin while waiting for broker acknowledgment.
+
+Optional deterministic construction overrides are available primarily for tests and evidence:
+
+```sh
+--id '018c2f95-8b63-7c9e-bf39-c9657f320001' \
+--time '2026-01-02T03:04:05Z'
+```
+
+Optional causality flags must be supplied together:
+
+```sh
+--correlation-id '<root-event-uuid>' \
+--causation-id '<direct-causing-event-uuid>'
+```
+
+The CLI interprets these as the causal coordinates of the direct causing event and passes them through the SDK's `caused_by` construction path: `correlationid` identifies the causal-chain root, while `causationid` identifies the direct cause. For a direct child of the root event, both values are the root event id. Supplying only one flag is a usage error because one value alone cannot derive both contract relationships. Invalid UUIDs or impossible causality relationships are rejected by contract validation before any write.
+
+There are deliberately no extension-attribute construction flags. CloudEvents extension attributes are expressible only through complete documents passed to `publish-file`.
+
+### `publish-file <file>` — validate and publish a complete document
+
+`publish-file` validates one complete pre-built event document and publishes it without constructing or modifying its envelope. It does not use `--actor` or `AI_FACTORY_ACTOR`; the document already carries its accountable actor. This is the only CLI mode that can carry CloudEvents extension attributes.
+
+A complete example document can be generated locally for smoke evidence:
+
+```sh
+.venv/bin/python - <<'PY'
+import json
+import uuid
+from ai_factory_events import construct_event
+
+event = construct_event(
+    type="ai_factory.contract_fixture.recorded.v1",
+    source="urn:ai-factory:producer:event-cli",
+    actor="urn:ai-factory:actor:manual.operator",
+    subject="contract-fixture/publish-file-readme",
+    data={"fixture_label": "fixture-cli-file", "sequence_number": 2},
+    id=str(uuid.uuid4()),
+)
+event["clievidence"] = "publish-file-readme"
+with open("/tmp/mp04-event.json", "w", encoding="utf-8") as output:
+    json.dump(event, output, indent=2)
+    output.write("\n")
+PY
+```
+
+Validate and publish that exact document to smoke:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/event_cli.py publish-file \
+    /tmp/mp04-event.json \
+    --topic ai-factory.smoke.v1
+```
+
+If validation fails, stdout contains machine-readable failure codes, stderr explains the failure, the exit status is `1`, and nothing is written to any topic.
+
+### `tail <topic>` — finite read-only inspection
+
+`tail` reads a finite newest-message sample from one approved factory topic and exits. It never follows or streams. Re-run the command to refresh the view. The default count is 10; use `-n`/`--count` to configure it:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/event_cli.py tail \
+    --count 10 ai-factory.smoke.v1
+```
+
+The readable topics are exactly:
+
+- `ai-factory.events.v1`
+- `ai-factory.deadletter.v1`
+- `ai-factory.smoke.v1`
+
+Any other topic is rejected before broker access. Reading is manual-partition-assignment only: the CLI never subscribes, never commits offsets, and never stores offsets. The underlying `confluent-kafka` client requires a `group.id` configuration value even for manual assignment, so the CLI supplies a fresh ephemeral value on every invocation; it is not used as a durable consumer group and no consumption position is created or mutated.
+
+Each output line is one JSON object with these principal fields:
+
+- `topic`, `partition`, `offset`, `timestamp`, `key`, `headers`: Kafka record metadata;
+- `validation.status`: `valid`, `invalid`, or `error`;
+- `validation.failureCodes` and `validation.failures`: machine-readable contract failures when invalid;
+- `decoded.document`: the decoded JSON document when JSON decoding succeeds;
+- `decoded.envelope`: every top-level member except `data`;
+- `decoded.data` and `decoded.dataPresent`: the payload member;
+- `decodeError`: decoding failure detail plus a safe raw fallback when the value is malformed.
+
+Output is ASCII-escaped JSON, so control characters, Unicode noncharacters, unpaired surrogates, and undecodable bytes cannot crash or corrupt inspection. Undecodable byte strings are represented exactly as hex. Raw non-JSON MP-01 smoke messages therefore appear as invalid messages with `event-json-malformed` and a `decodeError`, while `tail` itself still exits zero because inspection succeeded.
+
+The approved factory topics are currently single-partition, so the newest N records are exact log-order tails. The implementation also handles multiple partitions defensively by fetching at most N records per partition and merging by Kafka record timestamp; Kafka has no global ordering across partitions, so cross-partition ordering is necessarily an inspection approximation rather than a consumption-order contract.
+
+### MP-04 integration evidence
+
+The integration harness invokes the real CLI as an external process. It writes exactly two valid fixture events, both only to `ai-factory.smoke.v1`, then proves constructed-publish and publish-file round trips in `tail`, extension preservation, no-write behavior for invalid publish attempts, clear failure modes, raw MP-01 malformed-message survival, unchanged events/deadletter watermarks, and unchanged broker topic count:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/cli_integration_evidence.py
+```
+
+The harness prints a JSON evidence report and exits non-zero when any check fails. It uses the non-operational fixture type solely to prove CLI mechanics; this is evidence tooling, not factory workflow ingestion.
+
+### MP-04 offline and failure evidence
+
+The complete offline unit suite, including CLI validation of every valid and invalid contract fixture, requires no broker and no network:
+
+```sh
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+Run it with Python-level network access hard-disabled:
+
+```sh
+.venv/bin/python tests/no_network_runner.py
+```
+
+Where bubblewrap is available, run the same suite in a networkless namespace:
+
+```sh
+bwrap --unshare-net --ro-bind / / --proc /proc --tmpfs /tmp \
+    bash -c '.venv/bin/python -m unittest discover -s tests -t .'
+```
+
+Individual offline CLI behavior can also be demonstrated without broker configuration, for example:
+
+```sh
+env -u AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS \
+    .venv/bin/python scripts/events/event_cli.py validate \
+    contracts/events/fixtures/events/valid/root.json
+```
+
+Missing actor identity fails before any broker configuration or network use:
+
+```sh
+env -u AI_FACTORY_ACTOR -u AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS \
+    .venv/bin/python scripts/events/event_cli.py publish \
+    --type ai_factory.contract_fixture.recorded.v1 \
+    --data-file /tmp/mp04-payload.json \
+    --topic ai-factory.smoke.v1
+```
+
+Missing broker configuration fails clearly after offline validation but before client creation:
+
+```sh
+env -u AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS \
+    .venv/bin/python scripts/events/event_cli.py publish \
+    --type ai_factory.contract_fixture.recorded.v1 \
+    --actor manual.operator \
+    --data-file /tmp/mp04-payload.json \
+    --topic ai-factory.smoke.v1
+```
+
+An unreachable explicitly configured broker fails clearly with a non-zero exit:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='127.0.0.1:1' \
+    .venv/bin/python scripts/events/event_cli.py publish \
+    --type ai_factory.contract_fixture.recorded.v1 \
+    --actor manual.operator \
+    --data-file /tmp/mp04-payload.json \
+    --topic ai-factory.smoke.v1 \
+    --delivery-timeout-ms 500
+```
+
+The last three publish examples are expected to fail and must not write anything.
+
 ## MP-03 event SDK
 
 The importable package `ai_factory_events` at the repository root covers exactly three capability groups: construct, validate, publish.
