@@ -1,0 +1,228 @@
+# AI Factory event contract v1
+
+This directory contains the MP-02 base event contract for the AI factory. It defines how future SDK, CLI, API, and actor implementations must represent immutable factory facts as CloudEvents before those implementations exist.
+
+MP-02 is contract plus local fixture validation only. The executable harness in this directory proves the contract against fixture files. It is not the future reusable SDK validation layer, is not a public validation API, does not publish or consume Kafka messages, and does not require a broker or network access.
+
+## Contract status and versioning
+
+The base envelope and fixture payload contracts in this directory are version `v1` contract artifacts.
+
+A published contract version is immutable. Changing a published envelope rule, event type meaning, or payload shape requires a new contract version, such as `v2`, or a new versioned event type. A version must never be silently mutated after publication. MP-02 contains only fixture-only payload contracts; it does not publish a real domain event contract.
+
+## Event semantics
+
+Factory events are immutable domain facts expressed in the past tense. They describe something that already happened; they are not commands and must not request future work.
+
+Event types must not use command-style names such as `create`, `approve`, `run`, `delete`, or other imperative verbs. Event types must not encode a target actor, recipient, consumer, dispatcher, or routing destination. Routing and dispatch decisions are transport or consumer concerns, not part of the fact type.
+
+Events are semantically self-contained: the envelope plus its versioned JSON object payload must carry enough information for a consumer to interpret the fact without treating the event as a command envelope.
+
+## Event type naming
+
+Every event type must match:
+
+```text
+ai_factory.<domain>.<fact>.v<major>
+```
+
+The machine-enforced syntax is:
+
+```text
+^ai_factory\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*\.v[1-9][0-9]*$
+```
+
+In this syntax:
+
+- `<domain>` and `<fact>` are single dot-delimited semantic segments beginning with a lowercase ASCII letter and otherwise using lowercase ASCII letters, digits, `_`, or `-`;
+- `<major>` is a positive decimal integer without leading zeroes;
+- `<fact>` must be a past-tense fact name by contract review, even though past tense cannot be enforced mechanically by the regular expression;
+- the type must not encode a command or target actor.
+
+The only MP-02 registered event type is the deliberately non-operational fixture type:
+
+```text
+ai_factory.contract_fixture.recorded.v1
+```
+
+This type exists solely to prove validation mechanics. It must never be treated as an operational factory fact.
+
+## Required envelope attributes
+
+Every factory event must be a JSON object containing exactly these required top-level attributes in addition to any optional or valid extension attributes:
+
+| Attribute | Required value or syntax |
+| --- | --- |
+| `specversion` | exactly `"1.0"` |
+| `id` | UUID syntax (`8-4-4-4-12` hexadecimal groups); no specific UUID version is required |
+| `source` | begins with `urn:ai-factory:producer:` and ends in a valid identity suffix |
+| `type` | matches `ai_factory.<domain>.<fact>.v<major>` |
+| `time` | RFC3339 UTC timestamp in canonical uppercase `Z` form |
+| `datacontenttype` | exactly `"application/json"` |
+| `dataschema` | matches `urn:ai-factory:schema:<domain>.<fact>.v<major>` exactly derived from `type` |
+| `actor` | begins with `urn:ai-factory:actor:` and ends in a valid identity suffix |
+| `correlationid` | UUID syntax |
+| `data` | a JSON object |
+
+`data` is mandatory even when an event type has no additional payload content; such an event type may use the empty object `{}` if its payload schema permits it. Non-object `data` and missing `data` are invalid.
+
+The machine-readable base envelope schema is [`schemas/base-envelope.v1.schema.json`](schemas/base-envelope.v1.schema.json), using JSON Schema Draft 2020-12. The fixture validation harness also performs cross-field validations that JSON Schema cannot express, such as equality relationships between identifier fields and exact `type`/`dataschema` derivation.
+
+## JSON object member uniqueness
+
+Any duplicate JSON object member anywhere in the event document is invalid. This applies equally to top-level envelope attributes, nested objects, and payload objects. Duplicate members are invalid whether their duplicate values are equal or different. Validation must not rely on normal JSON parser overwrite behavior because silently keeping only the last value loses information and makes validation evidence untrustworthy.
+
+## Identity shape
+
+CloudEvents `source` identifies the technical producing component. The factory extension attribute `actor` identifies the accountable semantic actor. Both are required; they are different identity roles and one does not replace the other.
+
+The required prefixes are exactly:
+
+```text
+urn:ai-factory:producer:
+urn:ai-factory:actor:
+```
+
+The suffix after either prefix must be non-empty lowercase ASCII. Letters and digits form identity atoms; `.`, `_`, `-`, and `:` may be used only as separators between non-empty alphanumeric atoms. No whitespace is allowed. The machine-enforced suffix shape is:
+
+```text
+^[a-z0-9]+(?:[._:-][a-z0-9]+)*$
+```
+
+MP-02 validates identity shape only. It does not implement an actor catalog, identity enrollment, authentication, cryptographic identity, or a closed registry of producers or actors.
+
+## Time
+
+`time` is mandatory even though it is optional in the base CloudEvents specification. It must be an RFC3339 timestamp in UTC. The canonical factory form uses uppercase `T` as the date/time separator and uppercase `Z` as the UTC suffix. Numeric offsets, including `+00:00`, and lowercase `z` are not accepted by the factory contract because they are not the canonical factory form.
+
+RFC3339 positive leap-second representations are valid. A timestamp may use second `60` only as `23:59:60` on a UTC date when a positive leap second was actually inserted, such as `2016-12-31T23:59:60Z`. Second `60` at any other time or date is invalid. The fixture harness checks this against the complete positive leap-second date table through the most recent insertion, 2016-12-31.
+
+## Payload schema linkage
+
+For event type:
+
+```text
+ai_factory.<domain>.<fact>.v<major>
+```
+
+the required `dataschema` value is exactly:
+
+```text
+urn:ai-factory:schema:<domain>.<fact>.v<major>
+```
+
+The `ai_factory.` event-type prefix is not repeated in the schema URN. Validation must reject any mismatch, including a syntactically valid schema URN for a different fact or version.
+
+The local machine-readable registry is [`registry/event-types.v1.json`](registry/event-types.v1.json). For each fixture event type it records the exact `type`, exact `dataschema`, and local payload schema file. The validation harness checks registry internal consistency, confirms that each payload schema file declares the same `$id` as the registered `dataschema`, and rejects events whose type is not registered.
+
+## Payload strictness
+
+Payload schemas use JSON Schema Draft 2020-12. Payload objects are strict: unknown payload fields are invalid. Adding a payload field to a published event type requires a new payload contract version rather than silent mutation.
+
+The only MP-02 payload schema is the clearly non-operational fixture schema [`schemas/payloads/contract_fixture.recorded.v1.schema.json`](schemas/payloads/contract_fixture.recorded.v1.schema.json). It exists only to prove that payload validation, registry lookup, and strict unknown-field rejection work. MP-02 intentionally defines no real domain payload schema. In particular, `pitch.approved` is not defined here.
+
+## Optional envelope attributes
+
+When present, optional attributes have these rules:
+
+- `causationid` must have UUID syntax and must not equal the event `id`;
+- `subject` must be a non-empty string.
+
+An absent optional attribute is valid. A present but empty `subject` is invalid.
+
+## Correlation and causality
+
+`correlationid` identifies the root event of a causal chain. `causationid` identifies the direct causing event when one exists.
+
+For a root event:
+
+- `correlationid` equals the root event's own `id`;
+- `causationid` is absent.
+
+For a caused event:
+
+- `correlationid` is the `id` of the root event in the causal chain;
+- `causationid` is the `id` of the direct causing event;
+- `causationid` must not equal the caused event's own `id`;
+- because `correlationid` identifies the root rather than the caused event itself, a caused event cannot use its own `id` as `correlationid`.
+
+MP-02 validates identifier syntax and these fixture-visible semantics only. It does not verify the historical existence, ordering, or content of referenced events.
+
+## CloudEvents extension attributes
+
+The envelope is open to unknown CloudEvents extension attributes, but only within the CloudEvents attribute rules and this contract's strict value rules.
+
+An unknown extension attribute name is valid only when it consists entirely of lowercase ASCII letters or digits:
+
+```text
+^[a-z0-9]+$
+```
+
+CloudEvents additionally recommends that attribute names be descriptive and terse and not exceed 20 characters. Those recommendations are not mandatory rejection rules in MP-02 because the approved contract requires acceptance based on the mandatory lowercase-letter/digit name rule; names beginning with digits are therefore valid.
+
+Unknown extension attribute values must conform to the CloudEvents attribute type system as represented in JSON. Therefore they may be valid strings, booleans, or signed 32-bit integers. Strings must not contain disallowed Unicode control characters, noncharacters, or unpaired surrogates. JSON objects, JSON arrays, null, and non-integral numbers are not valid extension values.
+
+Unknown extension attributes are never required for validation success. Valid events may omit them entirely.
+
+`data_base64` is never valid in this factory contract. Factory events require `data` as a JSON object, so binary CloudEvents payload encoding and the mutually exclusive `data_base64` member are outside the contract.
+
+Known contract attributes are validated exactly according to their own rules; the open extension mechanism does not weaken those rules.
+
+## Kafka transport mapping for future publication
+
+MP-02 does not publish to Kafka. When MP-03 or later operational tooling publishes factory events, the mandatory Kafka mapping for factory events is structured CloudEvents JSON:
+
+- the complete structured CloudEvents JSON document is the Kafka message value, encoded as UTF-8 JSON;
+- the Kafka message key is exactly the event `correlationid`;
+- the Kafka `content-type` header is exactly `application/cloudevents+json; charset=UTF-8`.
+
+The primary factory event topic is `ai-factory.events.v1`, but MP-02 validation does not connect to it. CloudEvents binary mode and batch mode are not part of this contract.
+
+## Local validation boundary
+
+The fixture validation harness is [`validate_fixtures.py`](validate_fixtures.py). It exists solely to prove these contract artifacts against local fixture files. It is not a reusable runtime validation library or public validation API and must not be imported as the future SDK contract layer.
+
+Validation is completely local:
+
+1. no Kafka client is created;
+2. no broker access is required;
+3. no network access is used by the validation operation;
+4. validation reads only files under `contracts/events/` plus the installed local JSON Schema dependency.
+
+The operation succeeds only when:
+
+- the machine-readable schemas and local registry are internally consistent;
+- every valid fixture passes;
+- every invalid fixture is rejected with its explicitly expected failure code;
+- companion fixture payload files exactly match the `data` objects of their valid fixture events.
+
+Validation failures identify the fixture file, a failure code, and a human-readable reason sufficient to diagnose the failure.
+
+Run validation from the repository root after installing dependencies:
+
+```sh
+.venv/bin/python contracts/events/validate_fixtures.py
+```
+
+## Directory layout
+
+```text
+contracts/events/
+  README.md                                  this contract documentation
+  validate_fixtures.py                       fixture-only validation harness
+  schemas/
+    base-envelope.v1.schema.json             base CloudEvents envelope schema
+    payloads/
+      contract_fixture.recorded.v1.schema.json
+                                               non-operational fixture payload schema
+  registry/
+    event-types.v1.json                      local fixture event-type registry
+  fixtures/
+    invalid-expectations.json                explicit invalid-fixture failure expectations
+    payloads/                                companion fixture payload objects
+    events/
+      valid/                                 valid fixture events
+      invalid/                               invalid fixture events
+```
+
+All fixture types and payloads are artificial laboratory fixtures. They are not operational factory domain facts.

@@ -1,0 +1,16 @@
+{
+  "specversion": "1.0",
+  "id": "3f6b8f5e-83f5-4f76-a2c7-6dd9f4c2f003",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.contract_fixture.recorded.v1",
+  "time": "2016-12-31T23:59:60Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:contract_fixture.recorded.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "3f6b8f5e-83f5-4f76-a2c7-6dd9f4c2f003",
+  "subject": "contract-fixture/leap-second",
+  "data": {
+    "fixture_label": "fixture-leap-second",
+    "sequence_number": 4
+  }
+}

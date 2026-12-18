@@ -1,0 +1,174 @@
+{
+  "expectation_version": 1,
+  "description": "Expected semantic failure codes for every MP-02 invalid fixture event. Directory membership already requires rejection; required_codes make the expected rejection class explicit.",
+  "expectations": {
+    "missing-required-specversion.json": {
+      "covers": "missing required CloudEvents attribute",
+      "required_codes": [
+        "required-specversion-missing"
+      ]
+    },
+    "malformed-id.json": {
+      "covers": "malformed id",
+      "required_codes": [
+        "id-malformed"
+      ]
+    },
+    "malformed-source.json": {
+      "covers": "malformed source",
+      "required_codes": [
+        "source-malformed"
+      ]
+    },
+    "malformed-actor.json": {
+      "covers": "malformed actor",
+      "required_codes": [
+        "actor-malformed"
+      ]
+    },
+    "malformed-type.json": {
+      "covers": "malformed type",
+      "required_codes": [
+        "type-malformed"
+      ]
+    },
+    "missing-time.json": {
+      "covers": "missing time",
+      "required_codes": [
+        "required-time-missing"
+      ]
+    },
+    "malformed-time.json": {
+      "covers": "malformed time",
+      "required_codes": [
+        "time-malformed"
+      ]
+    },
+    "non-utc-time.json": {
+      "covers": "non-UTC or non-canonical time offset",
+      "required_codes": [
+        "time-not-canonical-utc"
+      ]
+    },
+    "non-leap-second.json": {
+      "covers": "time-second 60 on a date without a positive UTC leap-second insertion",
+      "required_codes": [
+        "time-invalid-leap-second"
+      ]
+    },
+    "wrong-datacontenttype.json": {
+      "covers": "wrong datacontenttype",
+      "required_codes": [
+        "datacontenttype-invalid"
+      ]
+    },
+    "missing-dataschema.json": {
+      "covers": "missing dataschema",
+      "required_codes": [
+        "required-dataschema-missing"
+      ]
+    },
+    "type-dataschema-mismatch.json": {
+      "covers": "type/dataschema mismatch",
+      "required_codes": [
+        "type-dataschema-mismatch"
+      ]
+    },
+    "missing-correlationid.json": {
+      "covers": "missing correlationid",
+      "required_codes": [
+        "required-correlationid-missing"
+      ]
+    },
+    "malformed-correlationid.json": {
+      "covers": "malformed correlationid",
+      "required_codes": [
+        "correlationid-malformed"
+      ]
+    },
+    "malformed-causationid.json": {
+      "covers": "malformed causationid",
+      "required_codes": [
+        "causationid-malformed"
+      ]
+    },
+    "causationid-equal-id.json": {
+      "covers": "causationid equal to id",
+      "required_codes": [
+        "causationid-equals-id"
+      ]
+    },
+    "empty-subject.json": {
+      "covers": "empty subject when present",
+      "required_codes": [
+        "subject-empty"
+      ]
+    },
+    "missing-data.json": {
+      "covers": "missing data",
+      "required_codes": [
+        "required-data-missing"
+      ]
+    },
+    "non-object-data.json": {
+      "covers": "non-object data",
+      "required_codes": [
+        "data-not-object"
+      ]
+    },
+    "duplicate-envelope-member.json": {
+      "covers": "duplicate envelope object members with equal and different duplicate values",
+      "required_codes": [
+        "duplicate-envelope-member"
+      ]
+    },
+    "duplicate-payload-member.json": {
+      "covers": "duplicate payload object members with equal and different duplicate values",
+      "required_codes": [
+        "duplicate-payload-member"
+      ]
+    },
+    "malformed-extension-name.json": {
+      "covers": "malformed extension attribute name",
+      "required_codes": [
+        "extension-name-malformed"
+      ]
+    },
+    "unsupported-extension-object.json": {
+      "covers": "unsupported extension object value",
+      "required_codes": [
+        "extension-value-unsupported"
+      ]
+    },
+    "unsupported-extension-array.json": {
+      "covers": "unsupported extension array value",
+      "required_codes": [
+        "extension-value-unsupported"
+      ]
+    },
+    "unsupported-extension-null.json": {
+      "covers": "unsupported extension null value",
+      "required_codes": [
+        "extension-value-unsupported"
+      ]
+    },
+    "data-base64.json": {
+      "covers": "data_base64 is forbidden",
+      "required_codes": [
+        "data-base64-forbidden"
+      ]
+    },
+    "unknown-payload-field.json": {
+      "covers": "unknown payload field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "unregistered-event-type.json": {
+      "covers": "unregistered event type",
+      "required_codes": [
+        "unregistered-event-type"
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:contract_fixture.recorded.v1",
+  "title": "Non-operational contract fixture recorded v1 payload",
+  "description": "Fixture-only payload schema used solely to prove MP-02 payload validation mechanics. It does not describe a real factory domain event and must never be published operationally.",
+  "type": "object",
+  "required": [
+    "fixture_label",
+    "sequence_number"
+  ],
+  "properties": {
+    "fixture_label": {
+      "description": "Non-operational label identifying which fixture payload shape is being exercised.",
+      "type": "string",
+      "pattern": "^fixture-[a-z0-9-]+$"
+    },
+    "sequence_number": {
+      "description": "Positive integer used only to distinguish fixture payload instances.",
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}

@@ -2,6 +2,25 @@
 
 This repository is the AI factory laboratory. MP-01 adds only repository-owned operational tooling for validating access to an external Kafka-compatible broker and the factory topic namespace. It is not an SDK, event schema system, CloudEvents implementation, dispatcher, or broker provisioning mechanism.
 
+MP-02 adds the local event contract artifacts under `contracts/events/` and a fixture-only validation harness. That harness is not a reusable runtime validation library or public validation API.
+
+## MP-02 event contract validation
+
+From a clean checkout, create the Python environment and install the pinned dependencies:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Then run the local contract validation from the repository root:
+
+```sh
+.venv/bin/python contracts/events/validate_fixtures.py
+```
+
+The command validates only local files. It does not connect to Kafka, require broker configuration, or use network access. It exits zero only when all valid fixtures pass and all invalid fixtures fail with their expected failure reasons.
+
 ## MP-01 Kafka laboratory tooling
 
 The tooling uses an existing external Kafka-compatible broker. It does not create, configure, restart, or provision a broker.
@@ -22,7 +41,7 @@ The bootstrap command creates missing topics explicitly with one partition and r
 - Network access to the external Kafka-compatible broker.
 - For persistence evidence only: read access to the local Docker socket.
 
-Create an isolated Python environment and install the pinned Kafka client dependency:
+Create an isolated Python environment and install the pinned Python dependencies:
 
 ```sh
 python3 -m venv .venv

@@ -1,0 +1,17 @@
+{
+  "specversion": "1.0",
+  "id": "9b2f7d6e-6b12-4f8d-bf75-3454f872f001",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.contract_fixture.recorded.v1",
+  "time": "2026-01-02T03:04:06Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:contract_fixture.recorded.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "causationid": "not-a-uuid",
+  "subject": "contract-fixture/caused",
+  "data": {
+    "fixture_label": "fixture-caused",
+    "sequence_number": 2
+  }
+}
