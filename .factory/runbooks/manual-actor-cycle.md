@@ -72,16 +72,23 @@ CORRELATION_ID="$PITCH_ID"   # correlationid of the root pitch event, constant f
 Failure handling:
 
 - non-zero exit `2`: usage problem (missing actor, unreadable/non-UTF-8 pitch
-  file, malformed API URL). Fix input; nothing was sent.
-- non-zero exit `5`: the API is unreachable or did not answer. Nothing was
-  ingested. Start or fix the API and retry — retrying after exit `5` is safe
-  because no publish was acknowledged.
+  file, malformed API URL, surrogate code point in a command-line argument).
+  Fix input; nothing was sent.
+- non-zero exit `5`: the API is unreachable or did not answer. A failure
+  definitely before the request is sent means nothing was ingested, but a
+  timeout or dropped connection can occur after the request bytes were sent;
+  in that case the pitch may already have been ingested even though no
+  acknowledgment arrived. Exit `5` is therefore not unconditional proof of
+  absence: inspect the bus first (step 3) before retrying whenever the send
+  boundary is uncertain.
 - non-zero exit `6`: the API rejected the submission. The machine-readable
   error or validation failure codes are printed on stdout and stderr. Exit `6`
-  after HTTP `4xx`/`422` means nothing was published. **Exception:** if stderr
-  says the API answered `201` with a malformed response shape, the pitch may or
-  may not be ingested — do **not** retry blindly; inspect the bus first
-  (step 3) and only retry if the event is absent.
+  after HTTP `4xx`/`422` means nothing was published. **Exceptions requiring
+  bus inspection:** if stderr says the API answered `201` with a malformed
+  response shape, or says the transport-level HTTP response was malformed,
+  incomplete, or dropped after the request was sent, the pitch may or may not
+  be ingested — do **not** retry blindly; inspect the bus first (step 3) and
+  only retry if the event is absent.
 
 ## 3. Read the bus — verify the root fact
 

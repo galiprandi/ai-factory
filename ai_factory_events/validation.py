@@ -257,44 +257,33 @@ def _extension_string_is_valid(value: str) -> bool:
     return True
 
 
-def _first_unpaired_surrogate_index(value: str) -> int | None:
-    """Return the index of the first unpaired surrogate code point, or None.
+def _first_surrogate_index(value: str) -> int | None:
+    """Return the index of the first surrogate code point, or None.
 
     Properly paired JSON escape sequences decode to the astral scalar
-    character itself in Python strings, so surrogate code points in parsed
-    JSON strings are always unpaired. A programmatically constructed Python
-    string can nevertheless contain a high surrogate immediately followed by
-    the matching low surrogate; that pair encodes a legitimate astral scalar
-    value and is not an unpaired surrogate. Every other surrogate code point
-    occurrence is unpaired and invalid anywhere in a factory event document.
+    character itself in Python strings, never to surrogate code points.
+    Therefore every U+D800-U+DFFF code point present in a Python string at
+    the programmatic API boundary is invalid Unicode scalar data, including
+    an adjacent high+low pair that merely looks like a UTF-16 encoding.
     """
 
-    index = 0
-    length = len(value)
-    while index < length:
-        codepoint = ord(value[index])
-        if 0xD800 <= codepoint <= 0xDBFF:
-            if (
-                index + 1 < length
-                and 0xDC00 <= ord(value[index + 1]) <= 0xDFFF
-            ):
-                index += 2
-                continue
+    for index, character in enumerate(value):
+        if 0xD800 <= ord(character) <= 0xDFFF:
             return index
-        if 0xDC00 <= codepoint <= 0xDFFF:
-            return index
-        index += 1
     return None
 
 
 def unpaired_surrogate_issues(document: Any) -> list[ValidationIssue]:
-    """Return a coded failure for every unpaired surrogate in the document.
+    """Return a coded failure for every surrogate code point in the document.
 
-    Unpaired surrogate code points (U+D800-U+DFFF not properly paired) are
-    invalid anywhere in a factory event document: in every string value at
-    any depth, including payload strings, and in every string object member
-    name. Control characters and Unicode noncharacters remain valid in
-    payload data strings — this scan covers only surrogates.
+    Surrogate code points (U+D800-U+DFFF) are invalid anywhere in a factory
+    event document: in every string value at any depth, including payload
+    strings, and in every string object member name. Control characters and
+    Unicode noncharacters remain valid in payload data strings — this scan
+    covers only surrogates. The historical machine-readable code retains the
+    word ``unpaired`` for contract compatibility, but the rejection is
+    unconditional: adjacency in a high+low pair does not make surrogate code
+    points valid Unicode scalar data.
     """
 
     issues: list[ValidationIssue] = []
@@ -306,12 +295,12 @@ def unpaired_surrogate_issues(document: Any) -> list[ValidationIssue]:
         issues.append(
             ValidationIssue(
                 "document-string-unpaired-surrogate",
-                f"{role} at object path {object_path} contains an unpaired surrogate code point at character index {index}; unpaired surrogates are invalid anywhere in a factory event document",
+                f"{role} at object path {object_path} contains a surrogate code point at character index {index}; surrogate code points are invalid anywhere in a factory event document regardless of adjacency",
             )
         )
 
     def scan_string(value: str, object_path: str, role: str) -> None:
-        index = _first_unpaired_surrogate_index(value)
+        index = _first_surrogate_index(value)
         if index is not None:
             report(object_path, index, role)
 
@@ -470,7 +459,7 @@ def _add_required_and_format_issues(
             issues.append(
                 ValidationIssue(
                     "subject-invalid-characters",
-                    "subject contains characters disallowed for CloudEvents String-typed context attributes: control characters U+0000-U+001F or U+007F-U+009F, Unicode noncharacters, or unpaired surrogate code points",
+                    "subject contains characters disallowed for CloudEvents String-typed context attributes: control characters U+0000-U+001F or U+007F-U+009F, Unicode noncharacters, or surrogate code points",
                 )
             )
 

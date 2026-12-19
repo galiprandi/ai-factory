@@ -175,17 +175,17 @@ Every CloudEvents String-typed context attribute in a factory event, including `
 
 - no control characters U+0000–U+001F or U+007F–U+009F (inclusive);
 - no Unicode noncharacters;
-- no surrogate code points U+D800–U+DFFF unless properly paired.
+- no surrogate code points U+D800–U+DFFF.
 
 Most other core attributes are already constrained to strict ASCII syntax patterns that exclude these characters mechanically; `subject` is the realistic hole this rule closes, and validation rejects a violating `subject` with the machine-readable failure code `subject-invalid-characters`. Unknown CloudEvents extension attribute values already enforce the same character rules for strings.
 
 ## Document-wide surrogate rejection
 
-Unpaired surrogate code points (U+D800–U+DFFF not properly paired) are invalid **anywhere** in a factory event document: in every string value at any depth — including payload strings inside `data` — and in every string object member name. Validation rejects any document containing an unpaired surrogate with the machine-readable failure code `document-string-unpaired-surrogate`, which locates the offending string by object path. This rule is independent of the CloudEvents context-attribute character rules above: it applies to the whole document, not only to context attributes.
+Surrogate code points (U+D800–U+DFFF) are invalid **anywhere** in a factory event document: in every string value at any depth — including payload strings inside `data` — and in every string object member name. The rejection is unconditional: even an adjacent high+low pair in a programmatically constructed Python string is not valid Unicode scalar data and does not become valid by resembling a UTF-16 astral encoding. Validation rejects any document containing a surrogate code point with the machine-readable failure code `document-string-unpaired-surrogate`, which locates the offending string by object path; the historical code name is retained for contract compatibility even though adjacency no longer affects rejection. This rule is independent of the CloudEvents context-attribute character rules above: it applies to the whole document, not only to context attributes.
 
 Properly paired JSON escape sequences decode to legitimate astral scalar characters (for example emoji) and remain valid everywhere; they are not surrogate code points in the parsed document and are never rejected by this rule.
 
-Unlike CloudEvents String-typed context attributes, control characters and Unicode noncharacters remain **valid** in payload data strings. Newlines and tabs in markdown payload text such as `pitch_text` are legitimate content, and payload data is user content rather than a CloudEvents context attribute, so the context-attribute character restrictions never apply inside `data`. Only unpaired surrogates are rejected there.
+Unlike CloudEvents String-typed context attributes, control characters and Unicode noncharacters remain **valid** in payload data strings. Newlines and tabs in markdown payload text such as `pitch_text` are legitimate content, and payload data is user content rather than a CloudEvents context attribute, so the context-attribute character restrictions never apply inside `data`. Only surrogate code points are rejected there.
 
 ## Correlation and causality
 
@@ -226,7 +226,7 @@ An unknown extension attribute name is valid only when it consists entirely of l
 
 CloudEvents additionally recommends that attribute names be descriptive and terse and not exceed 20 characters. Those recommendations are not mandatory rejection rules in MP-02 because the approved contract requires acceptance based on the mandatory lowercase-letter/digit name rule; names beginning with digits are therefore valid.
 
-Unknown extension attribute values must conform to the CloudEvents attribute type system as represented in JSON. Therefore they may be valid strings, booleans, or signed 32-bit integers. Strings must not contain disallowed Unicode control characters, noncharacters, or unpaired surrogates. JSON objects, JSON arrays, null, and non-integral numbers are not valid extension values.
+Unknown extension attribute values must conform to the CloudEvents attribute type system as represented in JSON. Therefore they may be valid strings, booleans, or signed 32-bit integers. Strings must not contain disallowed Unicode control characters, noncharacters, or surrogate code points. JSON objects, JSON arrays, null, and non-integral numbers are not valid extension values.
 
 Unknown extension attributes are never required for validation success. Valid events may omit them entirely.
 

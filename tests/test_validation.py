@@ -381,7 +381,7 @@ class DocumentUnpairedSurrogateTest(unittest.TestCase):
             if issue.code == "document-string-unpaired-surrogate"
         )
         self.assertIn('object path', issue.message)
-        self.assertIn("unpaired surrogate", issue.message)
+        self.assertIn("surrogate code point", issue.message)
 
     def test_properly_paired_surrogate_escape_decodes_to_valid_astral_character(self):
         # Python's JSON parser combines properly paired surrogate escapes into
@@ -394,13 +394,23 @@ class DocumentUnpairedSurrogateTest(unittest.TestCase):
         # surrogate failure may appear
         self.assertNotIn("document-string-unpaired-surrogate", codes_of(text))
 
-    def test_programmatically_paired_surrogate_scalars_not_unpaired(self):
-        # A high surrogate immediately followed by the matching low surrogate
-        # in a programmatically built string encodes one astral scalar value
-        # and is not an unpaired surrogate occurrence.
+    def test_programmatically_adjacent_surrogate_pair_in_payload_rejected(self):
+        # Even when adjacent high+low code units look like a UTF-16 astral
+        # encoding, a Python str containing surrogate code points is not valid
+        # Unicode scalar data at the programmatic API boundary.
         event = valid_event_dict()
         event["data"]["fixture_label"] = "fixture-x\ud83d\ude00y"
-        self.assertNotIn("document-string-unpaired-surrogate", codes_of(event))
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_programmatically_adjacent_surrogate_pair_in_envelope_rejected(self):
+        event = valid_event_dict()
+        event["source"] = "urn:ai-factory:producer:sdk.test\ud83d\ude00"
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
+
+    def test_programmatically_adjacent_surrogate_pair_in_member_name_rejected(self):
+        event = valid_event_dict()
+        event["data"]["bad\ud83d\ude00key"] = "value"
+        self.assertIn("document-string-unpaired-surrogate", codes_of(event))
 
     def test_high_surrogate_followed_by_non_low_surrogate_is_unpaired(self):
         event = valid_event_dict()

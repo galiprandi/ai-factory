@@ -330,35 +330,26 @@ def extension_value_is_valid(value: Any) -> bool:
     return False
 
 
-def first_unpaired_surrogate_index(value: str) -> int | None:
-    """Return the index of the first unpaired surrogate code point, or None.
+def first_surrogate_index(value: str) -> int | None:
+    """Return the index of the first surrogate code point, or None.
 
-    Mirrors the SDK validation layer exactly: a high surrogate immediately
-    followed by the matching low surrogate encodes a legitimate astral scalar
-    value; every other surrogate code point occurrence is unpaired and invalid
-    anywhere in a factory event document.
+    Mirrors the SDK validation layer exactly: every surrogate code point is
+    invalid Unicode scalar data at the programmatic API boundary, including
+    adjacent high+low pairs. Properly paired JSON escapes never produce such
+    pairs when parsed because the JSON decoder emits the astral scalar itself.
     """
 
-    index = 0
-    length = len(value)
-    while index < length:
-        codepoint = ord(value[index])
-        if 0xD800 <= codepoint <= 0xDBFF:
-            if index + 1 < length and 0xDC00 <= ord(value[index + 1]) <= 0xDFFF:
-                index += 2
-                continue
+    for index, character in enumerate(value):
+        if 0xD800 <= ord(character) <= 0xDFFF:
             return index
-        if 0xDC00 <= codepoint <= 0xDFFF:
-            return index
-        index += 1
     return None
 
 
 def unpaired_surrogate_issues(document: Any) -> list[Issue]:
-    """Return a coded failure for every unpaired surrogate in the document.
+    """Return a coded failure for every surrogate code point in the document.
 
-    Mirrors the SDK validation layer exactly: unpaired surrogate code points
-    are invalid in every string value at any depth, including payload strings,
+    Mirrors the SDK validation layer exactly: surrogate code points are
+    invalid in every string value at any depth, including payload strings,
     and in every string object member name. Control characters and Unicode
     noncharacters remain valid in payload data strings.
     """
@@ -369,12 +360,12 @@ def unpaired_surrogate_issues(document: Any) -> list[Issue]:
         return f"{parent_path}[{json.dumps(key, ensure_ascii=True)}]"
 
     def scan_string(value: str, object_path: str, role: str) -> None:
-        index = first_unpaired_surrogate_index(value)
+        index = first_surrogate_index(value)
         if index is not None:
             issues.append(
                 Issue(
                     "document-string-unpaired-surrogate",
-                    f"{role} at object path {object_path} contains an unpaired surrogate code point at character index {index}; unpaired surrogates are invalid anywhere in a factory event document",
+                    f"{role} at object path {object_path} contains a surrogate code point at character index {index}; surrogate code points are invalid anywhere in a factory event document regardless of adjacency",
                 )
             )
 
@@ -832,7 +823,7 @@ def add_required_and_format_issues(event: dict[str, Any], artifacts: ContractArt
             issues.append(
                 Issue(
                     "subject-invalid-characters",
-                    "subject contains characters disallowed for CloudEvents String-typed context attributes: control characters U+0000-U+001F or U+007F-U+009F, Unicode noncharacters, or unpaired surrogate code points",
+                    "subject contains characters disallowed for CloudEvents String-typed context attributes: control characters U+0000-U+001F or U+007F-U+009F, Unicode noncharacters, or surrogate code points",
                 )
             )
 

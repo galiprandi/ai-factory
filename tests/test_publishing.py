@@ -179,6 +179,21 @@ class PublishValidationFirstTest(unittest.TestCase):
             self.assertTrue(issue.code)
             self.assertTrue(issue.message)
 
+    def test_adjacent_surrogate_pair_fails_validation_before_serialization(self):
+        with mock.patch.dict(os.environ, {BOOTSTRAP_ENV: VALID_BOOTSTRAP}):
+            publisher, producer_class = make_publisher(topic="ai-factory.smoke.v1")
+        producer = instance_producer(producer_class)
+        event = valid_event()
+        event["data"]["fixture_label"] = "fixture-x\ud83d\ude00y"
+
+        with self.assertRaises(EventValidationError) as context:
+            publisher.publish(event)
+
+        self.assertIn("document-string-unpaired-surrogate", context.exception.codes)
+        self.assertNotIn("UnicodeEncodeError", str(context.exception))
+        producer.produce.assert_not_called()
+        producer.flush.assert_not_called()
+
 
 class PublishPlumbingTest(unittest.TestCase):
     def _publish_with_fake_delivery(self, delivery_error=None):

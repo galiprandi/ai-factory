@@ -9,6 +9,7 @@ file handling are all proven offline.
 
 from __future__ import annotations
 
+import http.client
 import io
 import json
 import os
@@ -290,6 +291,62 @@ class IngestFailClosedOfflineTest(unittest.TestCase):
         self.assertEqual(code, event_cli.EXIT_INGESTION_REJECTED)
         self.assertEqual(stdout, "")
         self.assertIn("may or may not be ingested", stderr)
+
+    def test_transport_malformed_response_is_ambiguous_not_internal_error(self):
+        transport_failures = [
+            http.client.BadStatusLine("not-a-status-line"),
+            http.client.IncompleteRead(b"partial"),
+            http.client.RemoteDisconnected("dropped"),
+        ]
+        for failure in transport_failures:
+            with self.subTest(failure=type(failure).__name__):
+                with tempfile.TemporaryDirectory() as directory:
+                    pitch_file = write_pitch_file(directory)
+                    with mock.patch.object(
+                        event_cli.urllib.request, "urlopen", side_effect=failure
+                    ):
+                        code, stdout, stderr = invoke_cli(base_argv(pitch_file))
+                self.assertEqual(code, event_cli.EXIT_INGESTION_REJECTED)
+                self.assertEqual(stdout, "")
+                self.assertIn("may or may not be ingested", stderr)
+                self.assertIn("inspect the bus with tail before retrying", stderr)
+                self.assertNotIn("unexpected internal failure", stderr)
+
+    def test_before_send_http_client_state_failure_remains_unreachable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pitch_file = write_pitch_file(directory)
+            failure = http.client.CannotSendRequest("request state prevents sending")
+            with mock.patch.object(
+                event_cli.urllib.request, "urlopen", side_effect=failure
+            ):
+                code, stdout, stderr = invoke_cli(base_argv(pitch_file))
+        self.assertEqual(code, event_cli.EXIT_INGESTION_UNREACHABLE)
+        self.assertEqual(stdout, "")
+        self.assertIn("could not be sent", stderr)
+        self.assertNotIn("unexpected internal failure", stderr)
+
+    def test_surrogate_in_pitch_file_argv_is_clean_usage_error(self):
+        argv = base_argv("/tmp/nonexistent-\udcff-pitch.md")
+        with mock.patch.object(event_cli, "post_ingestion_request") as post:
+            code, stdout, stderr = invoke_cli(argv)
+        self.assertEqual(code, event_cli.EXIT_USAGE_ERROR)
+        self.assertEqual(stdout, "")
+        self.assertIn("surrogate code point", stderr)
+        self.assertNotIn("UnicodeEncodeError", stderr)
+        post.assert_not_called()
+
+    def test_surrogate_in_title_argv_is_clean_usage_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pitch_file = write_pitch_file(directory)
+            argv = base_argv(pitch_file)
+            argv[argv.index("--title") + 1] = "bad-\udcff-title"
+            with mock.patch.object(event_cli, "post_ingestion_request") as post:
+                code, stdout, stderr = invoke_cli(argv)
+        self.assertEqual(code, event_cli.EXIT_USAGE_ERROR)
+        self.assertEqual(stdout, "")
+        self.assertIn("surrogate code point", stderr)
+        self.assertNotIn("UnicodeEncodeError", stderr)
+        post.assert_not_called()
 
     def test_non_http_api_url_is_usage_error_before_any_http_attempt(self):
         with tempfile.TemporaryDirectory() as directory:

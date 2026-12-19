@@ -23,6 +23,7 @@ API.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import logging
 import math
@@ -873,7 +874,11 @@ def read_pitch_file_text(path_text: str) -> str:
 
 
 class IngestionApiUnreachable(Exception):
-    """The ingestion API cannot be reached at all; nothing was ingested."""
+    """The ingestion API cannot be reached, or the request could not be sent."""
+
+
+class IngestionApiAmbiguousResponse(Exception):
+    """The response was malformed or dropped after the request was sent."""
 
 
 def post_ingestion_request(
@@ -901,6 +906,23 @@ def post_ingestion_request(
             return error.code, error.read()
         except Exception:
             return error.code, b""
+    except http.client.ImproperConnectionState as error:
+        # These client-state failures mean the request was not sent normally.
+        # They are not response data and therefore remain in the unreachable /
+        # not-answered classification rather than the ambiguous-after-send one.
+        raise IngestionApiUnreachable(
+            f"ingestion API at {api_url} could not be sent the request: "
+            f"{type(error).__name__}: {error}"
+        ) from error
+    except http.client.HTTPException as error:
+        # BadStatusLine, IncompleteRead, RemoteDisconnected, and peer malformed
+        # response failures arise after the request bytes were handed to the
+        # server. At that point ingestion may already have succeeded even
+        # though the acknowledgment cannot be interpreted.
+        raise IngestionApiAmbiguousResponse(
+            f"ingestion API at {api_url} returned a malformed or incomplete "
+            f"HTTP response after the request was sent: {type(error).__name__}: {error}"
+        ) from error
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise IngestionApiUnreachable(
             f"ingestion API at {api_url} is unreachable or did not answer in time: "
@@ -981,6 +1003,12 @@ def command_ingest(args: argparse.Namespace) -> int:
     except IngestionApiUnreachable as error:
         print_error(str(error))
         return EXIT_INGESTION_UNREACHABLE
+    except IngestionApiAmbiguousResponse as error:
+        print_error(
+            f"{error}; the pitch may or may not be ingested — "
+            "inspect the bus with tail before retrying"
+        )
+        return EXIT_INGESTION_REJECTED
 
     try:
         response_document = json.loads(response_body.decode("utf-8"))
@@ -1204,9 +1232,36 @@ def command_target(args: argparse.Namespace) -> str:
     return getattr(args, "file", getattr(args, "topic", "<command>"))
 
 
+def contains_surrogate_code_point(value: str) -> bool:
+    return any(0xD800 <= ord(character) <= 0xDFFF for character in value)
+
+
+def surrogate_argv_index(argv: list[str]) -> int | None:
+    """Return the zero-based argv index containing a surrogate, if any.
+
+    Undecodable bytes in process arguments arrive through surrogateescape.
+    They cannot be represented honestly in URLs, JSON request bodies, or the
+    CLI's machine-readable output, so every command rejects them uniformly as
+    operator input errors before touching files, brokers, or the network.
+    """
+
+    for index, argument in enumerate(argv):
+        if contains_surrogate_code_point(argument):
+            return index
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    effective_argv = list(sys.argv[1:] if argv is None else argv)
+    surrogate_index = surrogate_argv_index(effective_argv)
+    if surrogate_index is not None:
+        print_error(
+            f"command-line argument {surrogate_index + 1} contains a surrogate "
+            "code point; CLI arguments must be Unicode scalar text"
+        )
+        return EXIT_USAGE_ERROR
+    args = parser.parse_args(effective_argv)
     try:
         return args.handler(args)
     except CliValidationFailure as failure:

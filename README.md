@@ -469,10 +469,10 @@ Success exits zero and prints one machine-readable JSON document containing the 
 
 Failure modes fail closed, and success is never fabricated:
 
-- unreachable API, connection failure, or timeout: exit `5`, nothing was ingested, retrying is safe because no publish was acknowledged;
+- unreachable API, connection failure, or timeout: exit `5`. A failure definitely before the request is sent means nothing was ingested, but a timeout or dropped connection can occur after the request bytes were sent; in that case the pitch may already have been ingested even though no acknowledgment arrived. Exit `5` is therefore not unconditional proof of absence: inspect the bus with `tail` before retrying whenever the send boundary is uncertain;
 - API rejection: exit `6` with the machine-readable API error code or validation failure codes surfaced in the stdout JSON (`errorCode` or `validation.failureCodes`) and in stderr — for HTTP `4xx`/`422` responses nothing was published;
-- malformed success-shape responses (HTTP `201` without the documented acknowledged-publish body) also exit `6` with a warning that the pitch may or may not be ingested: inspect the bus with `tail` before any retry, because the log is immutable and duplicates cannot be deleted;
-- missing actor identity, unreadable or non-UTF-8 pitch file, or malformed API URL: exit `2` before any HTTP attempt.
+- transport-level malformed, incomplete, or dropped HTTP responses after the request was sent, and malformed success-shape responses (HTTP `201` without the documented acknowledged-publish body), also exit `6` with a warning that the pitch may or may not be ingested: inspect the bus with `tail` before any retry, because the log is immutable and duplicates cannot be deleted;
+- missing actor identity, unreadable or non-UTF-8 pitch file, malformed API URL, or a surrogate code point in a command-line argument: exit `2` before any HTTP attempt.
 
 The request is never retried inside the command: ingestion is not idempotent-safe to retry blindly, so every retry decision belongs to the operator after inspecting the bus.
 
