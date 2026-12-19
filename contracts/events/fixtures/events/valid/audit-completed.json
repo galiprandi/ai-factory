@@ -1,0 +1,18 @@
+{
+  "specversion": "1.0",
+  "id": "4c8f2a1d-3e5b-4a7c-9d1e-6f2a8b4c5d7e",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.audit.completed.v1",
+  "time": "2026-01-02T03:06:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:audit.completed.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "causationid": "7a3e1c52-9d4b-4f1e-a8c6-2b5d7f9e1a3c",
+  "subject": "audit/contract-fixture",
+  "data": {
+    "verdict": "pass",
+    "findings": "Fixture audit fact proving audit.completed contract validation mechanics only.",
+    "commit": "0123456789abcdef0123456789abcdef01234567"
+  }
+}

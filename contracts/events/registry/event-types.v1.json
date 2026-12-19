@@ -18,6 +18,22 @@
       "operational": true,
       "status": "operational",
       "purpose": "Record explicit approval of a factory pitch as a self-contained immutable factory fact."
+    },
+    {
+      "type": "ai_factory.implementation.completed.v1",
+      "dataschema": "urn:ai-factory:schema:implementation.completed.v1",
+      "payload_schema_file": "schemas/payloads/implementation.completed.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the terminal outcome of implementation work for an approved pitch as a self-contained immutable factory fact."
+    },
+    {
+      "type": "ai_factory.audit.completed.v1",
+      "dataschema": "urn:ai-factory:schema:audit.completed.v1",
+      "payload_schema_file": "schemas/payloads/audit.completed.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the terminal verdict of an independent audit of an implementation.completed fact as a self-contained immutable factory fact."
     }
   ]
 }

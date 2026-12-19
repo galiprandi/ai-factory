@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:implementation.completed.v1",
+  "title": "implementation.completed v1 payload",
+  "description": "Strict payload contract for the factory implementation fact. A Builder — manual or automated — records that implementation work for an approved pitch reached a terminal outcome. Required: outcome (completed|blocked), summary, repository. Optional: commit, branch.",
+  "type": "object",
+  "required": [
+    "outcome",
+    "summary",
+    "repository"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "blocked"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -10,6 +10,8 @@ MP-04 adds the domain-agnostic event CLI in `scripts/events/event_cli.py`. The C
 
 MP-05 adds the first operational event contract, `pitch.approved` v1, and the minimal local HTTP ingestion API in `scripts/events/ingestion_api.py`. The API is deliberately limited to pitch approval ingestion, uses only standard-library HTTP machinery, and validates/publishes through the SDK. It is not a generic event ingestion endpoint and MP-05 deliberately does not add a CLI ingest command.
 
+MP-06 phase 1 adds the operational event contracts `implementation.completed` v1 and `audit.completed` v1, the CLI `ingest` command over the ingestion API, and the manual-actor cycle runbook in [`.factory/runbooks/manual-actor-cycle.md`](.factory/runbooks/manual-actor-cycle.md). `ingest` is the only domain-specific CLI command; implementation and audit facts are published through the domain-agnostic `publish` command. The real walkthrough execution is MP-06 phase 2 and is deliberately not part of the phase-1 tooling.
+
 ## MP-05 pitch approval ingestion API
 
 ### Contract
@@ -267,7 +269,7 @@ Run the CLI from the repository root with the repository Python environment:
 .venv/bin/python scripts/events/event_cli.py --help
 ```
 
-The CLI is domain-agnostic. It contains no event-type-specific or fixture-specific logic; event types and payload rules are loaded from `contracts/events/` by the SDK. All command output on stdout is machine-readable JSON. `validate` and publish commands print one JSON document. `tail` prints JSON Lines: zero or more independent JSON objects, one per Kafka message. Error explanations for failed commands go to stderr.
+The CLI is domain-agnostic except for the single MP-06 `ingest` command. It contains no other event-type-specific or fixture-specific logic; event types and payload rules are loaded from `contracts/events/` by the SDK. All command output on stdout is machine-readable JSON. `validate` and publish commands print one JSON document. `tail` prints JSON Lines: zero or more independent JSON objects, one per Kafka message. Error explanations for failed commands go to stderr.
 
 Exit statuses are:
 
@@ -278,6 +280,8 @@ Exit statuses are:
 | 2 | command-line/input error, including missing actor identity, unreadable file, or disallowed topic |
 | 3 | required broker or contract configuration is missing/invalid |
 | 4 | broker interaction or broker delivery failed |
+| 5 | `ingest` could not reach the ingestion API; nothing was ingested |
+| 6 | `ingest` was rejected by the ingestion API or its response was not the documented success shape |
 | 70 | unexpected internal failure |
 | 130 | interrupted by the operator |
 
@@ -442,6 +446,48 @@ Each output line is one JSON object with these principal fields:
 Output is ASCII-escaped JSON, so control characters, Unicode noncharacters, unpaired surrogates, and undecodable bytes cannot crash or corrupt inspection. Undecodable byte strings are represented exactly as hex. Raw non-JSON MP-01 smoke messages therefore appear as invalid messages with `event-json-malformed` and a `decodeError`, while `tail` itself still exits zero because inspection succeeded.
 
 The approved factory topics are currently single-partition, so the newest N records are exact log-order tails. The implementation also handles multiple partitions defensively by fetching at most N records per partition and merging by Kafka record timestamp; Kafka has no global ordering across partitions, so cross-partition ordering is necessarily an inspection approximation rather than a consumption-order contract.
+
+### `ingest` — submit an approved pitch to the ingestion API
+
+`ingest` is the only domain-specific CLI command. It submits one approved pitch file to the ingestion API (`POST /v1/pitch-approvals`); implementation and audit facts are published through the domain-agnostic `publish` command instead. The pitch text must be explicitly approved by the user before ingestion — the tooling cannot detect an unapproved pitch.
+
+With the ingestion API running (see the MP-05 server operation section):
+
+```sh
+.venv/bin/python scripts/events/event_cli.py ingest \
+    --pitch-file .factory/pitches/example.pitch.md \
+    --title 'Example pitch title'
+```
+
+Flags: `--pitch-file` (required; the complete UTF-8 file text becomes `pitch_text`), `--title` (required), `--api-url` (default `http://127.0.0.1:18080`), `--timeout-seconds` (default 15), and `--actor` with the same resolution rules as `publish` — the flag wins over `AI_FACTORY_ACTOR`, there is no default actor identity, and only the suffix after `urn:ai-factory:actor:` is accepted.
+
+Success exits zero and prints one machine-readable JSON document containing the published event `id` and `correlationid` (equal for the root pitch event) plus broker delivery metadata, for example:
+
+```json
+{"command":"ingest","status":"published","published":true,"target":".factory/pitches/example.pitch.md","event":{"id":"…","correlationid":"…","type":"ai_factory.pitch.approved.v1","actor":"urn:ai-factory:actor:human.german"},"delivery":{"topic":"ai-factory.events.v1","partition":0,"offset":0}}
+```
+
+Failure modes fail closed, and success is never fabricated:
+
+- unreachable API, connection failure, or timeout: exit `5`, nothing was ingested, retrying is safe because no publish was acknowledged;
+- API rejection: exit `6` with the machine-readable API error code or validation failure codes surfaced in the stdout JSON (`errorCode` or `validation.failureCodes`) and in stderr — for HTTP `4xx`/`422` responses nothing was published;
+- malformed success-shape responses (HTTP `201` without the documented acknowledged-publish body) also exit `6` with a warning that the pitch may or may not be ingested: inspect the bus with `tail` before any retry, because the log is immutable and duplicates cannot be deleted;
+- missing actor identity, unreadable or non-UTF-8 pitch file, or malformed API URL: exit `2` before any HTTP attempt.
+
+The request is never retried inside the command: ingestion is not idempotent-safe to retry blindly, so every retry decision belongs to the operator after inspecting the bus.
+
+The complete manual factory cycle — ingest, verify with tail, emit `implementation.completed`, emit `audit.completed`, correction-loop chaining — is documented step by step in [`.factory/runbooks/manual-actor-cycle.md`](.factory/runbooks/manual-actor-cycle.md).
+
+### MP-06 phase-1 ingest integration evidence
+
+The MP-06 evidence harness invokes the real CLI and the real ingestion API as external processes against `ai-factory.smoke.v1` only. It proves the ingest happy path (exit zero, event id plus correlationid in the output, independent `tail` readback valid), validation-failure surfacing with machine-readable codes, unreachable-API failure, missing-actor and unreadable-file fail-closed behavior, mechanical publish/tail round trips for both `implementation.completed` and `audit.completed` with correct causal chaining — and that events/deadletter watermarks are byte-identical before and after the whole run:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/ingest_cli_evidence.py
+```
+
+The harness prints a JSON evidence report and exits non-zero when any check fails. All mechanical payloads are distinctly marked `MECHANICAL EVIDENCE ONLY` with actor `machine.mp06-mechanical-evidence` and must never be interpreted as operational factory history.
 
 ### MP-04 integration evidence
 

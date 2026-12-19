@@ -2,7 +2,7 @@
 
 This directory contains the base event contract and versioned payload contracts for the AI factory. It defines how SDK, CLI, API, and actor implementations must represent immutable factory facts as CloudEvents.
 
-MP-02 established the contract plus local fixture validation. MP-05 adds the first operational payload contract, `pitch.approved` v1. The executable harness in this directory proves the contract artifacts against fixture files. It is not the reusable SDK validation layer, is not a public validation API, does not publish or consume Kafka messages, and does not require a broker or network access.
+MP-02 established the contract plus local fixture validation. MP-05 adds the first operational payload contract, `pitch.approved` v1. MP-06 adds the operational payload contracts `implementation.completed` v1 and `audit.completed` v1. The executable harness in this directory proves the contract artifacts against fixture files. It is not the reusable SDK validation layer, is not a public validation API, does not publish or consume Kafka messages, and does not require a broker or network access.
 
 ## Contract status and versioning
 
@@ -54,6 +54,15 @@ ai_factory.pitch.approved.v1
 ```
 
 Its schema URN is exactly `urn:ai-factory:schema:pitch.approved.v1`.
+
+MP-06 registers two further operational event types:
+
+```text
+ai_factory.implementation.completed.v1
+ai_factory.audit.completed.v1
+```
+
+Their schema URNs are exactly `urn:ai-factory:schema:implementation.completed.v1` and `urn:ai-factory:schema:audit.completed.v1`.
 
 ## Required envelope attributes
 
@@ -133,6 +142,26 @@ The clearly non-operational fixture schema [`schemas/payloads/contract_fixture.r
 
 The first operational payload schema is [`schemas/payloads/pitch.approved.v1.schema.json`](schemas/payloads/pitch.approved.v1.schema.json). The `pitch.approved` v1 payload is strict and has exactly two required fields: `title` and `pitch_text`, both non-empty strings. `pitch_text` embeds the complete approved pitch text; `additionalProperties` is `false`.
 
+MP-06 adds two operational payload schemas.
+
+[`schemas/payloads/implementation.completed.v1.schema.json`](schemas/payloads/implementation.completed.v1.schema.json): the `implementation.completed` v1 payload is strict (`additionalProperties` is `false`) and has exactly these fields:
+
+- `outcome` (required): string enum, exactly `completed` or `blocked`;
+- `summary` (required): non-empty string;
+- `repository` (required): non-empty string identifying the repository where the work landed;
+- `commit` (optional): non-empty string when present;
+- `branch` (optional): non-empty string when present.
+
+No other fields are valid.
+
+[`schemas/payloads/audit.completed.v1.schema.json`](schemas/payloads/audit.completed.v1.schema.json): the `audit.completed` v1 payload is strict (`additionalProperties` is `false`) and has exactly these fields:
+
+- `verdict` (required): string enum, exactly `pass` or `reject`;
+- `findings` (required): non-empty string;
+- `commit` (optional): non-empty string when present — the commit state audited.
+
+No other fields are valid.
+
 ## Optional envelope attributes
 
 When present, optional attributes have these rules:
@@ -175,6 +204,15 @@ For a caused event:
 - because `correlationid` identifies the root rather than the caused event itself, a caused event cannot use its own `id` as `correlationid`.
 
 MP-02 validates identifier syntax and these fixture-visible semantics only. It does not verify the historical existence, ordering, or content of referenced events.
+
+### Domain causality rules for the operational cycle
+
+Beyond envelope syntax, MP-06 fixes the semantic causality rules of the minimal factory cycle. These rules are contractual meaning, not mechanically enforceable references: validation cannot verify that the referenced events exist, so the emitting actor is contractually responsible for correct chaining.
+
+- A `pitch.approved` event is a root event: `correlationid` equals its own `id` and `causationid` is absent. It opens the causal chain of one factory work cycle.
+- An `implementation.completed` event is caused by the `pitch.approved` event it implements: its `causationid` is the `id` of that `pitch.approved` event. Exception — correction cycles: when the implementation responds to a rejecting audit, its `causationid` is instead the `id` of the rejecting `audit.completed` event it responds to.
+- An `audit.completed` event is caused by the `implementation.completed` event it audits: its `causationid` is the `id` of that `implementation.completed` event.
+- `correlationid` propagates through the whole cycle per the correlation rules above: every event in the cycle — the root `pitch.approved`, every `implementation.completed` (including correction cycles), and every `audit.completed` — carries the `id` of the root `pitch.approved` event as its `correlationid`. A correction loop never starts a new correlation chain; it extends the existing one.
 
 ## CloudEvents extension attributes
 
@@ -244,6 +282,8 @@ contracts/events/
       contract_fixture.recorded.v1.schema.json
                                                non-operational fixture payload schema
       pitch.approved.v1.schema.json            operational pitch approval payload schema
+      implementation.completed.v1.schema.json  operational implementation outcome payload schema
+      audit.completed.v1.schema.json           operational audit verdict payload schema
   registry/
     event-types.v1.json                      local event-type registry
   fixtures/

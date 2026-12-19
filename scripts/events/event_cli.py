@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Domain-agnostic AI factory event CLI.
+"""AI factory event CLI — domain-agnostic except for the MP-06 ``ingest`` command.
 
 This is MP-04 operator tooling over the reusable ``ai_factory_events`` SDK.
-It provides exactly three command families:
+It provides exactly these command families:
 
 - ``validate``: offline validation of one complete event document;
 - ``publish`` / ``publish-file``: validation-first publication through the
   SDK publisher;
 - ``tail``: finite, read-only inspection of the last messages in an approved
-  factory topic using manual partition assignment.
+  factory topic using manual partition assignment;
+- ``ingest``: MP-06 domain-specific submission of one approved pitch file to
+  the ingestion API. This is the only domain-specific command; implementation
+  and audit facts are published through the domain-agnostic ``publish``.
 
 The CLI intentionally knows nothing about individual event types or payload
 fixtures. Event type registration and payload semantics come from the runtime
@@ -26,6 +29,8 @@ import math
 import os
 import sys
 import time
+import urllib.error
+import urllib.request
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,6 +72,8 @@ EXIT_VALIDATION_FAILED = 1
 EXIT_USAGE_ERROR = 2
 EXIT_CONFIGURATION_ERROR = 3
 EXIT_BROKER_ERROR = 4
+EXIT_INGESTION_UNREACHABLE = 5
+EXIT_INGESTION_REJECTED = 6
 EXIT_INTERNAL_ERROR = 70
 EXIT_INTERRUPTED = 130
 
@@ -74,6 +81,10 @@ DEFAULT_PUBLISH_DELIVERY_TIMEOUT_MS = 5000
 DEFAULT_TAIL_COUNT = 10
 DEFAULT_TAIL_TIMEOUT_SECONDS = 10.0
 TAIL_SOCKET_TIMEOUT_MS = 5000
+
+INGESTION_ENDPOINT_PATH = "/v1/pitch-approvals"
+DEFAULT_INGESTION_API_URL = "http://127.0.0.1:18080"
+DEFAULT_INGEST_TIMEOUT_SECONDS = 15.0
 
 TIMESTAMP_TYPE_NAMES = {
     0: "not-available",
@@ -849,6 +860,174 @@ def command_tail(args: argparse.Namespace) -> int:
     return 0
 
 
+def read_pitch_file_text(path_text: str) -> str:
+    """Read the approved pitch file as UTF-8 text or fail as a usage error."""
+
+    raw = read_file_bytes(path_text, description="pitch")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise CliUsageFailure(
+            f"pitch file {path_text!r} is not valid UTF-8: {error}"
+        ) from error
+
+
+class IngestionApiUnreachable(Exception):
+    """The ingestion API cannot be reached at all; nothing was ingested."""
+
+
+def post_ingestion_request(
+    api_url: str, body: bytes, *, timeout_seconds: float
+) -> tuple[int, bytes]:
+    """POST one ingestion request body and return (HTTP status, response body).
+
+    This is the single network seam of the ingest command. Offline tests
+    replace it; it is never retried because ingestion is not idempotent-safe
+    to retry blindly: a lost response after a successful publish must never
+    trigger a silent duplicate write.
+    """
+
+    request = urllib.request.Request(
+        api_url,
+        data=body,
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        try:
+            return error.code, error.read()
+        except Exception:
+            return error.code, b""
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise IngestionApiUnreachable(
+            f"ingestion API at {api_url} is unreachable or did not answer in time: "
+            f"{type(error).__name__}: {error}"
+        ) from error
+
+
+def ingestion_api_endpoint(api_url: str) -> str:
+    if not isinstance(api_url, str) or not api_url.startswith(("http://", "https://")):
+        raise CliUsageFailure(
+            f"--api-url must be an explicit http(s) URL, got {api_url!r}"
+        )
+    return api_url.rstrip("/") + INGESTION_ENDPOINT_PATH
+
+
+def ingest_rejection_report(
+    *, target: str, status: int, response_document: Any
+) -> dict[str, Any]:
+    report: dict[str, Any] = {
+        "command": "ingest",
+        "status": "rejected",
+        "target": target,
+        "published": False,
+        "httpStatus": status,
+    }
+    if isinstance(response_document, dict):
+        error = response_document.get("error")
+        if isinstance(error, dict) and isinstance(error.get("code"), str):
+            report["errorCode"] = error["code"]
+            report["errorMessage"] = error.get("message")
+        validation = response_document.get("validation")
+        if isinstance(validation, dict):
+            report["validation"] = validation
+    return report
+
+
+def ingest_rejection_summary(report: dict[str, Any]) -> str:
+    parts = [
+        f"ingestion API rejected the pitch submission with HTTP {report['httpStatus']}"
+    ]
+    if report.get("errorCode"):
+        parts.append(f"error code {report['errorCode']}")
+    validation = report.get("validation")
+    if isinstance(validation, dict) and validation.get("failureCodes"):
+        parts.append(
+            "validation failure codes: " + ", ".join(str(c) for c in validation["failureCodes"])
+        )
+    if not report.get("errorCode") and not validation:
+        parts.append("response body was not the machine-readable API failure shape")
+    parts.append("nothing was published by this command")
+    return "; ".join(parts)
+
+
+def command_ingest(args: argparse.Namespace) -> int:
+    """Submit one approved pitch file to the ingestion API.
+
+    This is the only domain-specific CLI command. It fails closed: an
+    unreachable API, a rejection response, a missing actor identity, or an
+    unreadable pitch file all produce clear non-zero exits, and success is
+    reported only from the API's own acknowledged-publish response.
+    """
+
+    target = args.pitch_file
+    actor_suffix, _origin = resolve_actor_suffix(args.actor)
+    pitch_text = read_pitch_file_text(target)
+    endpoint = ingestion_api_endpoint(args.api_url)
+
+    body = json.dumps(
+        {"actor": actor_suffix, "title": args.title, "pitch_text": pitch_text},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+    try:
+        status, response_body = post_ingestion_request(
+            endpoint, body, timeout_seconds=args.timeout_seconds
+        )
+    except IngestionApiUnreachable as error:
+        print_error(str(error))
+        return EXIT_INGESTION_UNREACHABLE
+
+    try:
+        response_document = json.loads(response_body.decode("utf-8"))
+    except Exception:
+        response_document = None
+
+    if status != 201:
+        report = ingest_rejection_report(
+            target=target, status=status, response_document=response_document
+        )
+        write_json_line(report)
+        print_error(ingest_rejection_summary(report))
+        return EXIT_INGESTION_REJECTED
+
+    event = response_document.get("event") if isinstance(response_document, dict) else None
+    if (
+        not isinstance(response_document, dict)
+        or response_document.get("published") is not True
+        or not isinstance(event, dict)
+        or not isinstance(event.get("id"), str)
+        or not isinstance(event.get("correlationid"), str)
+    ):
+        print_error(
+            "ingestion API answered HTTP 201 but the response is not the documented "
+            "acknowledged-publish shape; the pitch may or may not be ingested — "
+            "inspect the bus with tail before retrying"
+        )
+        return EXIT_INGESTION_REJECTED
+
+    write_json_line(
+        {
+            "command": "ingest",
+            "status": "published",
+            "target": target,
+            "published": True,
+            "event": {
+                "id": event["id"],
+                "correlationid": event["correlationid"],
+                "type": event.get("type"),
+                "actor": event.get("actor"),
+            },
+            "delivery": response_document.get("delivery"),
+        }
+    )
+    return 0
+
+
 def positive_integer(value: str) -> int:
     try:
         parsed = int(value, 10)
@@ -978,6 +1157,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="finite broker metadata/read timeout in seconds (default: %(default)s)",
     )
     tail_parser.set_defaults(handler=command_tail)
+
+    ingest_parser = subparsers.add_parser(
+        "ingest",
+        help="submit one approved pitch file to the ingestion API (MP-06)",
+    )
+    ingest_parser.add_argument(
+        "--pitch-file",
+        required=True,
+        help="path to the approved pitch file; its complete UTF-8 text becomes pitch_text",
+    )
+    ingest_parser.add_argument(
+        "--title",
+        required=True,
+        help="human-readable pitch title",
+    )
+    ingest_parser.add_argument(
+        "--api-url",
+        default=DEFAULT_INGESTION_API_URL,
+        help=(
+            "ingestion API base URL (default: %(default)s); the command posts to "
+            f"<api-url>{INGESTION_ENDPOINT_PATH}"
+        ),
+    )
+    ingest_parser.add_argument(
+        "--actor",
+        help=(
+            "actor identity suffix (without urn:ai-factory:actor:); overrides "
+            f"{ACTOR_ENV}"
+        ),
+    )
+    ingest_parser.add_argument(
+        "--timeout-seconds",
+        type=positive_float,
+        default=DEFAULT_INGEST_TIMEOUT_SECONDS,
+        help="HTTP request timeout in seconds (default: %(default)s)",
+    )
+    ingest_parser.set_defaults(handler=command_ingest)
 
     return parser
 

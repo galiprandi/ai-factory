@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:audit.completed.v1",
+  "title": "audit.completed v1 payload",
+  "description": "Strict payload contract for the factory audit fact. An Auditor — manual or automated — records the terminal verdict of an independent audit of an implementation.completed fact. Required: verdict (pass|reject), findings. Optional: commit (the commit state audited).",
+  "type": "object",
+  "required": [
+    "verdict",
+    "findings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "reject"
+      ]
+    },
+    "findings": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

@@ -248,6 +248,138 @@
         "document-string-unpaired-surrogate",
         "payload-unknown-field"
       ]
+    },
+    "audit-completed-empty-commit.json": {
+      "covers": "audit.completed payload with empty optional commit when present",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "audit-completed-empty-findings.json": {
+      "covers": "audit.completed payload with empty findings",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "audit-completed-empty-verdict.json": {
+      "covers": "audit.completed payload with empty verdict, not a valid enum value",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "audit-completed-extra-field.json": {
+      "covers": "audit.completed payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "audit-completed-invalid-enum-verdict.json": {
+      "covers": "audit.completed payload with verdict outside the pass|reject enum",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "audit-completed-missing-findings.json": {
+      "covers": "audit.completed payload missing required findings",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "audit-completed-missing-verdict.json": {
+      "covers": "audit.completed payload missing required verdict",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "audit-completed-wrong-type-findings.json": {
+      "covers": "audit.completed payload with non-string findings",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "audit-completed-wrong-type-verdict.json": {
+      "covers": "audit.completed payload with non-string verdict",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-empty-branch.json": {
+      "covers": "implementation.completed payload with empty optional branch when present",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-empty-commit.json": {
+      "covers": "implementation.completed payload with empty optional commit when present",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-empty-outcome.json": {
+      "covers": "implementation.completed payload with empty outcome, not a valid enum value",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-empty-repository.json": {
+      "covers": "implementation.completed payload with empty repository",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-empty-summary.json": {
+      "covers": "implementation.completed payload with empty summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-extra-field.json": {
+      "covers": "implementation.completed payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "implementation-completed-invalid-enum-outcome.json": {
+      "covers": "implementation.completed payload with outcome outside the completed|blocked enum",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-missing-outcome.json": {
+      "covers": "implementation.completed payload missing required outcome",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-missing-repository.json": {
+      "covers": "implementation.completed payload missing required repository",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-missing-summary.json": {
+      "covers": "implementation.completed payload missing required summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-wrong-type-outcome.json": {
+      "covers": "implementation.completed payload with non-string outcome",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-wrong-type-repository.json": {
+      "covers": "implementation.completed payload with non-string repository",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "implementation-completed-wrong-type-summary.json": {
+      "covers": "implementation.completed payload with non-string summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
     }
   }
 }

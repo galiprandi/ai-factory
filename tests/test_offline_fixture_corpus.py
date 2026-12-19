@@ -52,8 +52,8 @@ class ValidFixtureCorpusTest(unittest.TestCase):
         )
         self.assertEqual(
             len(valid_files),
-            5,
-            "this evidence run expects exactly 5 valid fixtures (4 MP-02 fixture-type fixtures plus the MP-05 pitch.approved fixture)",
+            7,
+            "this evidence run expects exactly 7 valid fixtures (4 MP-02 fixture-type fixtures plus the MP-05 pitch.approved fixture plus the MP-06 implementation.completed and audit.completed fixtures)",
         )
 
 
@@ -63,8 +63,8 @@ class InvalidFixtureCorpusTest(unittest.TestCase):
         invalid_files = sorted(INVALID_EVENTS_DIR.glob("*.json"))
         self.assertEqual(
             len(invalid_files),
-            41,
-            "this evidence run expects exactly 41 invalid fixtures (31 pre-MP-05 fixtures plus 10 pitch.approved payload fixtures)",
+            63,
+            "this evidence run expects exactly 63 invalid fixtures (31 pre-MP-05 fixtures plus 10 pitch.approved payload fixtures plus 22 MP-06 implementation.completed/audit.completed payload fixtures)",
         )
         self.assertEqual(
             len(expectations),
