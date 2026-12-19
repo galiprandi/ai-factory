@@ -72,8 +72,8 @@ CORRELATION_ID="$PITCH_ID"   # correlationid of the root pitch event, constant f
 Failure handling:
 
 - non-zero exit `2`: usage problem (missing actor, unreadable/non-UTF-8 pitch
-  file, malformed API URL, surrogate code point in a command-line argument).
-  Fix input; nothing was sent.
+  file, malformed API URL, surrogate code point in a command-line argument or
+  actor identity). Fix input; nothing was sent.
 - non-zero exit `5`: the API is unreachable or did not answer. A failure
   definitely before the request is sent means nothing was ingested, but a
   timeout or dropped connection can occur after the request bytes were sent;

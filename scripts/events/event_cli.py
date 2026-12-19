@@ -307,6 +307,10 @@ def parse_payload_file(raw: bytes, *, path_text: str) -> dict[str, Any]:
     return document
 
 
+def contains_surrogate_code_point(value: str) -> bool:
+    return any(0xD800 <= ord(character) <= 0xDFFF for character in value)
+
+
 def resolve_actor_suffix(flag_value: str | None) -> tuple[str, str]:
     """Resolve the operator-supplied actor suffix and identify its source."""
 
@@ -326,6 +330,11 @@ def resolve_actor_suffix(flag_value: str | None) -> tuple[str, str]:
         raise CliUsageFailure(
             f"actor identity in {origin} must be only the suffix after "
             f"{ACTOR_URN_PREFIX}; do not pass the full URN"
+        )
+    if contains_surrogate_code_point(suffix):
+        raise CliUsageFailure(
+            f"actor identity in {origin} contains a surrogate code point; "
+            "actor identity must be Unicode scalar text"
         )
     return suffix, origin
 
@@ -1230,10 +1239,6 @@ def command_target(args: argparse.Namespace) -> str:
     if getattr(args, "command", None) == "publish":
         return args.data_file
     return getattr(args, "file", getattr(args, "topic", "<command>"))
-
-
-def contains_surrogate_code_point(value: str) -> bool:
-    return any(0xD800 <= ord(character) <= 0xDFFF for character in value)
 
 
 def surrogate_argv_index(argv: list[str]) -> int | None:

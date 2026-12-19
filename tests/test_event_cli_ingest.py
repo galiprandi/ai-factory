@@ -348,6 +348,26 @@ class IngestFailClosedOfflineTest(unittest.TestCase):
         self.assertNotIn("UnicodeEncodeError", stderr)
         post.assert_not_called()
 
+    def test_surrogate_in_actor_environment_is_clean_usage_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pitch_file = write_pitch_file(directory)
+            argv = [
+                "ingest",
+                "--pitch-file",
+                pitch_file,
+                "--title",
+                PITCH_TITLE,
+            ]
+            with mock.patch.object(event_cli, "post_ingestion_request") as post:
+                code, stdout, stderr = invoke_cli(
+                    argv, environ={event_cli.ACTOR_ENV: "human.bad\udcff"}
+                )
+        self.assertEqual(code, event_cli.EXIT_USAGE_ERROR)
+        self.assertEqual(stdout, "")
+        self.assertIn("surrogate code point", stderr)
+        self.assertNotIn("UnicodeEncodeError", stderr)
+        post.assert_not_called()
+
     def test_non_http_api_url_is_usage_error_before_any_http_attempt(self):
         with tempfile.TemporaryDirectory() as directory:
             pitch_file = write_pitch_file(directory)
