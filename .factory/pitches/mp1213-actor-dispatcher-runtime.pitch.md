@@ -112,4 +112,4 @@ Three thin layers — declarative catalog; persistent dispatcher folding bus eve
 
 ## 12. Shaper recommendation
 
-**BET** — pending user decision.
+**BET** — approved by the user 2026-12-20.
