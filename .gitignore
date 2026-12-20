@@ -2,3 +2,6 @@
 .env
 __pycache__/
 *.py[cod]
+
+# MP-07 disposable projection cache
+.factory/projections/

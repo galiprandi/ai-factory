@@ -9,15 +9,19 @@ It provides exactly these command families:
   SDK publisher;
 - ``tail``: finite, read-only inspection of the last messages in an approved
   factory topic using manual partition assignment;
+- ``query``: full read-only replay and disposable SQLite rebuild of the
+  per-work-item projection;
 - ``ingest``: MP-06 domain-specific submission of one approved pitch file to
-  the ingestion API. This is the only domain-specific command; implementation
-  and audit facts are published through the domain-agnostic ``publish``.
+  the ingestion API. Implementation and audit facts are published through the
+  domain-agnostic ``publish``.
 
-The CLI intentionally knows nothing about individual event types or payload
-fixtures. Event type registration and payload semantics come from the runtime
-contract loaded by the SDK. The read path is deliberately CLI-local inspection
-tooling: it is not a reusable SDK consumer, subscription, or deserialization
-API.
+The validation, publication, ingestion, and tail commands intentionally know
+nothing about individual event types or payload fixtures. Event type registration
+and payload semantics come from the runtime contract loaded by the SDK. Only
+``query`` contains the MP-07 work-projection state semantics. The ``tail`` read
+path remains CLI-local inspection tooling, while ``query`` uses the SDK's
+reusable finite replay substrate. Neither command subscribes, commits offsets,
+or mutates broker state.
 """
 
 from __future__ import annotations
@@ -51,10 +55,17 @@ from ai_factory_events import (  # noqa: E402
     Contract,
     EventPublishError,
     EventPublisher,
+    EventReadError,
     EventValidationError,
     ValidationIssue,
     construct_event,
+    replay_events,
     validate_event,
+)
+from ai_factory_events.work_projection import (  # noqa: E402
+    read_invalid_message_rows,
+    read_work_item_rows,
+    rebuild_work_projection,
 )
 from ai_factory_events.errors import ConfigurationError, ContractError  # noqa: E402
 from ai_factory_events.publishing import (  # noqa: E402
@@ -68,6 +79,8 @@ ACTOR_ENV = "AI_FACTORY_ACTOR"
 ACTOR_URN_PREFIX = "urn:ai-factory:actor:"
 DEADLETTER_TOPIC = "ai-factory.deadletter.v1"
 APPROVED_READ_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, DEADLETTER_TOPIC, SMOKE_TOPIC})
+APPROVED_PROJECTION_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC})
+DEFAULT_PROJECTION_DATABASE = ".factory/projections/work-items.sqlite"
 
 EXIT_VALIDATION_FAILED = 1
 EXIT_USAGE_ERROR = 2
@@ -870,6 +883,58 @@ def command_tail(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_query(args: argparse.Namespace) -> int:
+    """Replay one projection-approved topic, rebuild SQLite, and print JSON Lines.
+
+    Output order is deterministic for a fixed log: work-item rows are ordered
+    by correlation id and the final invalid-message summary orders positions by
+    topic/partition/offset. Invalid input does not make a successful rebuild a
+    failed command; it is explicit machine-readable output instead.
+    """
+
+    topic = args.topic
+    if topic not in APPROVED_PROJECTION_TOPICS:
+        raise CliUsageFailure(
+            f"disallowed projection topic {topic!r}: query can project only "
+            f"{sorted(APPROVED_PROJECTION_TOPICS)}; the deadletter topic is not projected"
+        )
+    if not isinstance(args.database, str) or not args.database.strip():
+        raise CliUsageFailure(
+            f"--database must be a non-empty SQLite file path, got {args.database!r}"
+        )
+
+    contract = Contract.load()
+    bootstrap_servers = required_bootstrap_servers()
+    messages = list(
+        replay_events(
+            topic,
+            bootstrap_servers=bootstrap_servers,
+            timeout_seconds=args.timeout_seconds,
+            contract=contract,
+        )
+    )
+    rebuild_work_projection(messages, args.database)
+
+    work_item_rows = read_work_item_rows(args.database)
+    for row in work_item_rows:
+        write_json_line({"kind": "work-item", "command": "query", **row})
+
+    invalid_rows = read_invalid_message_rows(args.database)
+    malformed_count = sum(1 for row in invalid_rows if row["decodeError"] is not None)
+    write_json_line(
+        {
+            "kind": "invalid-message-summary",
+            "command": "query",
+            "topic": topic,
+            "database": str(args.database),
+            "totalInvalidMessageCount": len(invalid_rows),
+            "malformedMessageCount": malformed_count,
+            "invalidMessages": invalid_rows,
+        }
+    )
+    return 0
+
+
 def read_pitch_file_text(path_text: str) -> str:
     """Read the approved pitch file as UTF-8 text or fail as a usage error."""
 
@@ -988,10 +1053,10 @@ def ingest_rejection_summary(report: dict[str, Any]) -> str:
 def command_ingest(args: argparse.Namespace) -> int:
     """Submit one approved pitch file to the ingestion API.
 
-    This is the only domain-specific CLI command. It fails closed: an
-    unreachable API, a rejection response, a missing actor identity, or an
-    unreadable pitch file all produce clear non-zero exits, and success is
-    reported only from the API's own acknowledged-publish response.
+    This MP-06 ingestion command fails closed: an unreachable API, a rejection
+    response, a missing actor identity, or an unreadable pitch file all produce
+    clear non-zero exits, and success is reported only from the API's own
+    acknowledged-publish response.
     """
 
     target = args.pitch_file
@@ -1110,8 +1175,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=CLI_NAME,
         description=(
-            "Validate, publish, and inspect AI factory events. Publication always "
-            "validates through the SDK before any broker write."
+            "Validate, publish, inspect, and project AI factory events. Publication "
+            "always validates through the SDK before any broker write."
         ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1194,6 +1259,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="finite broker metadata/read timeout in seconds (default: %(default)s)",
     )
     tail_parser.set_defaults(handler=command_tail)
+
+    query_parser = subparsers.add_parser(
+        "query",
+        help="fully rebuild and print the disposable per-work-item projection as JSON Lines",
+    )
+    query_parser.add_argument(
+        "topic",
+        nargs="?",
+        default=FACTORY_EVENTS_TOPIC,
+        help=(
+            "projection topic (default: %(default)s; approved choices: "
+            f"{', '.join(sorted(APPROVED_PROJECTION_TOPICS))})"
+        ),
+    )
+    query_parser.add_argument(
+        "--database",
+        default=DEFAULT_PROJECTION_DATABASE,
+        help=(
+            "disposable SQLite projection path, fully replaced on every run "
+            "(default: %(default)s)"
+        ),
+    )
+    query_parser.add_argument(
+        "--timeout-seconds",
+        type=positive_float,
+        default=DEFAULT_TAIL_TIMEOUT_SECONDS,
+        help="finite broker metadata/replay timeout in seconds (default: %(default)s)",
+    )
+    query_parser.set_defaults(handler=command_query)
 
     ingest_parser = subparsers.add_parser(
         "ingest",
@@ -1289,6 +1383,9 @@ def main(argv: list[str] | None = None) -> int:
         print_error(str(error))
         return EXIT_CONFIGURATION_ERROR
     except EventPublishError as error:
+        print_error(str(error))
+        return EXIT_BROKER_ERROR
+    except EventReadError as error:
         print_error(str(error))
         return EXIT_BROKER_ERROR
     except CliFailure as error:

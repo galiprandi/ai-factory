@@ -1,7 +1,7 @@
-"""AI factory event SDK: construct, validate, publish.
+"""AI factory event SDK: construct, validate, publish, and finitely replay.
 
 This package is the reusable Python SDK/core for factory events. Its public
-API covers exactly three capability groups:
+API covers these capability groups:
 
 - **construct**: ``construct_event`` builds envelope-correct events with
   generated or explicitly overridden ``id``/``time``/``specversion`` and
@@ -13,10 +13,14 @@ API covers exactly three capability groups:
   structured CloudEvents JSON to approved factory topics with an explicit
   reliability posture, returning broker delivery metadata only after broker
   acknowledgment. ``serialize_event`` exposes the deterministic byte
-  serialization that publish transmits.
-
-The SDK deliberately exposes no consumer, subscription, or deserialization
-API.
+  serialization that publish transmits;
+- **replay**: ``replay_events`` performs finite manual-assignment replay of an
+  approved factory topic from the beginning and annotates every message with
+  contract validation status. It deliberately exposes no subscription,
+  consumer-group position, offset-commit, or actor-oriented consumption API;
+- **project**: ``derive_work_projection`` and ``rebuild_work_projection`` implement
+  the MP-07 disposable per-work-item state projection over annotated replay
+  messages.
 """
 
 from ai_factory_events.construction import (
@@ -25,6 +29,15 @@ from ai_factory_events.construction import (
     format_canonical_utc,
 )
 from ai_factory_events.contract import Contract
+from ai_factory_events.consumption import (
+    APPROVED_REPLAY_TOPICS,
+    DEADLETTER_TOPIC,
+    EventReadError,
+    ReplayMessage,
+    ReplayValidation,
+    annotate_message,
+    replay_events,
+)
 from ai_factory_events.errors import (
     ConfigurationError,
     ContractError,
@@ -43,25 +56,48 @@ from ai_factory_events.publishing import (
 )
 from ai_factory_events.serialization import serialize_event
 from ai_factory_events.validation import ValidationIssue, validate_event
+from ai_factory_events.work_projection import (
+    WORK_ITEM_STATES,
+    WorkItemState,
+    WorkProjection,
+    derive_work_projection,
+    materialize_work_projection,
+    projection_content_snapshot,
+    rebuild_work_projection,
+)
 
 __all__ = [
     "ALLOWED_PUBLISH_TOPICS",
+    "APPROVED_REPLAY_TOPICS",
     "CONTENT_TYPE_VALUE",
     "ConfigurationError",
     "Contract",
     "ContractError",
     "DEFAULT_PUBLISH_TOPIC",
+    "DEADLETTER_TOPIC",
     "DeliveryMetadata",
     "EventPublishError",
     "EventPublisher",
+    "EventReadError",
     "EventSdkError",
     "EventValidationError",
     "FACTORY_EVENTS_TOPIC",
+    "ReplayMessage",
+    "ReplayValidation",
     "SMOKE_TOPIC",
     "ValidationIssue",
+    "WORK_ITEM_STATES",
+    "WorkItemState",
+    "WorkProjection",
     "canonical_utc_now",
     "construct_event",
     "format_canonical_utc",
+    "annotate_message",
+    "derive_work_projection",
+    "materialize_work_projection",
+    "projection_content_snapshot",
+    "rebuild_work_projection",
+    "replay_events",
     "serialize_event",
     "validate_event",
 ]

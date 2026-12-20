@@ -4,13 +4,15 @@ This repository is the AI factory laboratory. MP-01 adds only repository-owned o
 
 MP-02 adds the local event contract artifacts under `contracts/events/` and a fixture-only validation harness. That harness is not a reusable runtime validation library or public validation API.
 
-MP-03 adds the reusable Python event SDK in `ai_factory_events/`. The SDK constructs, validates, and publishes factory events as structured CloudEvents JSON over the Kafka-compatible broker, conforming to the `contracts/events/` contract. It deliberately exposes no consumer, subscription, or deserialization API.
+MP-03 adds the reusable Python event SDK in `ai_factory_events/`. The SDK constructs, validates, and publishes factory events as structured CloudEvents JSON over the Kafka-compatible broker, conforming to the `contracts/events/` contract.
 
-MP-04 adds the domain-agnostic event CLI in `scripts/events/event_cli.py`. The CLI validates complete event documents offline, publishes either constructed events or complete pre-built documents through the validating SDK publisher, and inspects finite tails of approved factory topics. Its read path is CLI-local display tooling only; it is not a reusable SDK consumer API.
+MP-04 adds the domain-agnostic event CLI in `scripts/events/event_cli.py`. The CLI validates complete event documents offline, publishes either constructed events or complete pre-built documents through the validating SDK publisher, and inspects finite tails of approved factory topics. Its `tail` read path is CLI-local display tooling only.
 
 MP-05 adds the first operational event contract, `pitch.approved` v1, and the minimal local HTTP ingestion API in `scripts/events/ingestion_api.py`. The API is deliberately limited to pitch approval ingestion, uses only standard-library HTTP machinery, and validates/publishes through the SDK. It is not a generic event ingestion endpoint and MP-05 deliberately does not add a CLI ingest command.
 
-MP-06 phase 1 adds the operational event contracts `implementation.completed` v1 and `audit.completed` v1, the CLI `ingest` command over the ingestion API, and the manual-actor cycle runbook in [`.factory/runbooks/manual-actor-cycle.md`](.factory/runbooks/manual-actor-cycle.md). `ingest` is the only domain-specific CLI command; implementation and audit facts are published through the domain-agnostic `publish` command. The real walkthrough execution is MP-06 phase 2 and is deliberately not part of the phase-1 tooling.
+MP-06 phase 1 adds the operational event contracts `implementation.completed` v1 and `audit.completed` v1, the CLI `ingest` command over the ingestion API, and the manual-actor cycle runbook in [`.factory/runbooks/manual-actor-cycle.md`](.factory/runbooks/manual-actor-cycle.md). Implementation and audit facts are published through the domain-agnostic `publish` command. The real walkthrough execution is MP-06 phase 2 and is deliberately not part of the phase-1 tooling.
+
+MP-07 adds the SDK's finite read/replay substrate and the first disposable projection: a per-work-item state representation rebuilt wholesale from the event log into SQLite and printed by the CLI `query` command. The projection is a cache only; Kafka remains the historical truth. MP-07 deliberately does not add consumer groups as a programming model, offset commits, subscription management, incremental projection updates, dashboards, HTTP query service, or deadletter projection.
 
 ## MP-05 pitch approval ingestion API
 
@@ -269,13 +271,13 @@ Run the CLI from the repository root with the repository Python environment:
 .venv/bin/python scripts/events/event_cli.py --help
 ```
 
-The CLI is domain-agnostic except for the single MP-06 `ingest` command. It contains no other event-type-specific or fixture-specific logic; event types and payload rules are loaded from `contracts/events/` by the SDK. All command output on stdout is machine-readable JSON. `validate` and publish commands print one JSON document. `tail` prints JSON Lines: zero or more independent JSON objects, one per Kafka message. Error explanations for failed commands go to stderr.
+Validation, publication, ingestion, and tail inspection remain domain-agnostic: event types and payload rules are loaded from `contracts/events/` by the SDK. The MP-07 `query` command is intentionally projection-specific because it reports work-item state. All command output on stdout is machine-readable JSON. `validate` and publish commands print one JSON document. `tail` and `query` print JSON Lines: independent JSON objects, one per row or message. Error explanations for failed commands go to stderr.
 
 Exit statuses are:
 
 | Status | Meaning |
 | ---: | --- |
-| 0 | command succeeded (for `tail`, malformed or invalid messages may still be present as annotations) |
+| 0 | command succeeded (for `tail` and `query`, malformed or invalid messages may still be present as explicit annotations) |
 | 1 | event contract validation failed |
 | 2 | command-line/input error, including missing actor identity, unreadable file, or disallowed topic |
 | 3 | required broker or contract configuration is missing/invalid |
@@ -447,9 +449,64 @@ Output is ASCII-escaped JSON, so control characters, Unicode noncharacters, unpa
 
 The approved factory topics are currently single-partition, so the newest N records are exact log-order tails. The implementation also handles multiple partitions defensively by fetching at most N records per partition and merging by Kafka record timestamp; Kafka has no global ordering across partitions, so cross-partition ordering is necessarily an inspection approximation rather than a consumption-order contract.
 
+### `query [topic]` — rebuild and print the work-item projection
+
+`query` is the MP-07 projection surface. It performs a finite read-only replay of the complete selected topic from the beginning, derives work-item state through contract-validated messages, fully rebuilds a disposable SQLite database with the result, and prints the materialized rows as machine-parseable JSON Lines:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+    .venv/bin/python scripts/events/event_cli.py query \
+    ai-factory.events.v1 \
+    --database /tmp/ai-factory-work-items.sqlite
+```
+
+The topic argument defaults to `ai-factory.events.v1`. The only projection topics are `ai-factory.events.v1` and `ai-factory.smoke.v1`; smoke is for controlled mechanical evidence. `ai-factory.deadletter.v1` is deliberately not projected. `--database` must be a non-empty path; an empty or blank value is rejected as a command-line input error (exit 2). The SQLite path defaults to `.factory/projections/work-items.sqlite` and can be changed with `--database`. `--timeout-seconds` bounds finite metadata/replay waiting and defaults to 10.
+
+The command never writes to any topic. It uses the SDK replay substrate's manual partition assignment only: no subscription, no offset commit, no offset storage, and no durable consumption position. As with `tail`, the underlying Kafka client requires a `group.id` key even in manual-assignment mode, so the SDK supplies a fresh ephemeral value on every replay; it is not a consumer-group programming model and no group position is committed or reused.
+
+#### SQLite is disposable cache, never source
+
+Every `query` run reads the log again and rebuilds wholesale. The rebuild drops and recreates the projection tables; it stores no high-watermark checkpoint, no consumer offset, and no incremental update cursor. The SQLite file can therefore be deleted at any time. For a fixed input log, deletion plus rebuild produces identical projection content, and two consecutive rebuilds produce identical projection content. SQLite file bytes are not the semantic contract; the ordered row content is.
+
+#### Work-item state semantics
+
+A correlation chain becomes a work item when it contains a contract-valid `ai_factory.pitch.approved.v1` event. The projection computes exactly one state per such work item from this closed set:
+
+| State | Meaning |
+| --- | --- |
+| `approved` | a valid pitch approval exists and there is no valid implementation fact yet |
+| `implemented` | the latest valid implementation fact has outcome `completed` and no valid audit fact caused by that implementation exists yet |
+| `audit-passed` | the latest valid audit fact caused by the latest completed implementation has verdict `pass` |
+| `audit-rejected` | the latest valid audit fact caused by the latest completed implementation has verdict `reject` |
+| `blocked` | the latest valid implementation fact has outcome `blocked` |
+
+“Latest” implementation means latest in the replayed log sequence. A newer implementation supersedes prior implementation and audit state; in a correction loop, the corrected implementation is caused by the rejecting audit and therefore returns the item to `implemented` until an audit of that newer implementation exists. Audits whose `causationid` identifies a superseded implementation do not change the state of the newer implementation. The projection reports these causal facts; it does not enforce workflow correctness or judge whether actors followed process.
+
+UUID identity is semantic, matching the contract and the SDK validator: hex letter casing never affects chain grouping or causal matching, so `id`/`correlationid`/`causationid` values compare by UUID value (canonical lowercase form), not raw text. The reported `correlationId` preserves the pitch envelope's original text.
+
+Only contract-valid registered state facts mutate state. Unknown or future event types never break derivation: parseable messages carrying a usable correlation id are counted in the chain and in `unknownTypeCount`, but ignored for state. Invalid messages are likewise counted in `eventCount` when their parsed envelope visibly attributes them to a chain, but they never mutate state. Malformed/non-JSON messages often have no trustworthy correlation id and therefore cannot be attributed to a chain; they are still explicit in the invalid-message summary rather than disappearing.
+
+Each `work-item` line contains:
+
+- `correlationId`: causal-chain root and work-item identity;
+- `pitchTitle`: title from the valid pitch approval;
+- `state`: one of the closed set above;
+- `eventCount`: parseable messages visibly attributed to the chain, including invalid and unknown-type messages;
+- `lastEventTime` and `lastEventType`: envelope values of the last visibly attributed chain message in replay order;
+- `validEventCount`, `invalidEventCount`, and `unknownTypeCount` integrity/count annotations.
+
+The final line has `kind: "invalid-message-summary"` and contains `totalInvalidMessageCount`, `malformedMessageCount`, and an `invalidMessages` array. Every entry identifies topic/partition/offset, validation status, machine-readable `failureCodes`, decode error when present, and visible type/correlation metadata when parseable. A successful rebuild exits zero even when invalid messages exist because those messages are part of the honest projection report; broker/replay failure exits non-zero instead.
+
+Example shape (ASCII escaping omitted here only for readability):
+
+```json
+{"kind":"work-item","command":"query","correlationId":"…","pitchTitle":"MP-05 — Ingestion API and pitch.approved","state":"approved","eventCount":1,"lastEventTime":"…","lastEventType":"ai_factory.pitch.approved.v1","validEventCount":1,"invalidEventCount":0,"unknownTypeCount":0}
+{"kind":"invalid-message-summary","command":"query","topic":"ai-factory.events.v1","database":"/tmp/ai-factory-work-items.sqlite","totalInvalidMessageCount":0,"malformedMessageCount":0,"invalidMessages":[]}
+```
+
 ### `ingest` — submit an approved pitch to the ingestion API
 
-`ingest` is the only domain-specific CLI command. It submits one approved pitch file to the ingestion API (`POST /v1/pitch-approvals`); implementation and audit facts are published through the domain-agnostic `publish` command instead. The pitch text must be explicitly approved by the user before ingestion — the tooling cannot detect an unapproved pitch.
+`ingest` submits one approved pitch file to the ingestion API (`POST /v1/pitch-approvals`); implementation and audit facts are published through the domain-agnostic `publish` command instead. The pitch text must be explicitly approved by the user before ingestion — the tooling cannot detect an unapproved pitch.
 
 With the ingestion API running (see the MP-05 server operation section):
 
@@ -564,9 +621,9 @@ AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='127.0.0.1:1' \
 
 The last three publish examples are expected to fail and must not write anything.
 
-## MP-03 event SDK
+## MP-03/MP-07 event SDK
 
-The importable package `ai_factory_events` at the repository root covers exactly three capability groups: construct, validate, publish.
+The importable package `ai_factory_events` at the repository root covers these capability groups: construct, validate, publish, and finite read/replay. MP-07 also exposes the pure work-projection fold and disposable SQLite rebuild helpers used by the CLI.
 
 ### Construct
 
@@ -634,6 +691,30 @@ Broker bootstrap configuration is explicit through the environment variable belo
 ```sh
 export AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092'
 ```
+
+### Finite replay (MP-07)
+
+`replay_events` is the reusable SDK consumption substrate. It finitely replays an approved factory topic from the beginning and yields immutable `ReplayMessage` values independent of the Kafka client:
+
+```python
+from ai_factory_events import replay_events
+
+for message in replay_events("ai-factory.events.v1"):
+    print(message.partition, message.offset, message.validation.status)
+    if message.is_valid:
+        print(message.document)
+    else:
+        print(message.validation.failure_codes, message.decode_error)
+```
+
+Approved replay topics are exactly `ai-factory.events.v1`, `ai-factory.deadletter.v1`, and `ai-factory.smoke.v1`; anything else fails closed. Replay uses manual partition assignment from each partition's low watermark to the high watermark captured at startup. It exposes no consumer object, subscription API, offset-commit API, offset-storage API, or actor-oriented consumption abstraction, and it never writes to any topic. As documented for the CLI, the ephemeral `group.id` exists only because the Kafka client requires that configuration key for manually assigned consumers; no durable group position is created, committed, or reused.
+
+Every yielded message is decoded when possible and annotated through the same runtime contract validation used before publication. `ReplayMessage.validation.status` is `valid`, `invalid`, or `error`; machine-readable issues are in `validation.issues`/`failure_codes`. Raw non-JSON bytes, invalid UTF-8, missing values, contract-invalid documents, and pathological decode failures are yielded as annotated entries instead of crashing iteration. Broker/metadata/poll failure is different: that means finite replay cannot complete honestly, so `EventReadError` is raised.
+
+The currently approved factory topics are single-partition, so replay yield order is exact Kafka log order from offset zero. Kafka has no cross-partition total order if a future deployment adds partitions; in that case the substrate's finite client arrival order must not be misread as a global ordering contract.
+
+The work projection separates pure fold logic from I/O. `derive_work_projection(messages)` is unit-testable over synthetic annotated messages. `rebuild_work_projection(messages, database_path)` folds the complete input and replaces the disposable SQLite cache wholesale; `projection_content_snapshot(database_path)` provides canonical row-content comparison for disposability/determinism evidence. The CLI `query` command documented above is the supported operator surface.
+
 
 ### MP-03 offline validation
 
