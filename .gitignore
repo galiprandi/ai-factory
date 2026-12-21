@@ -1,11 +1,12 @@
-.venv/
+
+agent-browser.json
+.browser-profile/
 .env
-__pycache__/
-*.py[cod]
-
-# MP-07 disposable projection cache
-.factory/projections/
-
-# MP-12/13 local dispatcher infrastructure state and generated mechanical evidence
 .factory/dispatcher-state/
 .factory/evidence/mp1213/
+.factory/projections/
+# MP-07 disposable projection cache
+# MP-12/13 local dispatcher infrastructure state and generated mechanical evidence
+__pycache__/
+*.py[cod]
+.venv/
