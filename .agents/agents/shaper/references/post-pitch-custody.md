@@ -50,3 +50,7 @@ If implementation reveals that the pitch was wrong, incomplete, contradicted by 
 ## Evidence rule
 
 The auditor's rejection must identify which approved criterion failed and what empirical evidence demonstrates the failure. The Shaper does not classify vague rejection claims without asking for the missing evidence.
+
+## Custody hygiene rule (added after MP-11 audit residual R1)
+
+Commits must be limited to pitch-relevant paths. Browser profile directories and browser-daemon state (`agent-browser.json`) are forbidden in commits and ignored repo-wide. The Shaper stages explicitly, never blanket `git add -A` when the tree may contain unrelated runtime artifacts; Builders report file lists instead of self-committing.
