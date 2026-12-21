@@ -380,6 +380,54 @@
       "required_codes": [
         "payload-schema-violation"
       ]
+    },
+    "intervention-requested-missing-summary.json": {
+      "covers": "missing required requested summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intervention-requested-empty-context.json": {
+      "covers": "empty requested context",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intervention-requested-empty-option.json": {
+      "covers": "empty requested option",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intervention-requested-extra-field.json": {
+      "covers": "unknown requested payload field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "intervention-resolved-missing-resolution.json": {
+      "covers": "missing required resolution",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intervention-resolved-empty-resolution.json": {
+      "covers": "empty resolution",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intervention-resolved-wrong-type-chosen-option.json": {
+      "covers": "wrong chosen_option type",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intervention-resolved-extra-field.json": {
+      "covers": "unknown resolved payload field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
     }
   }
 }

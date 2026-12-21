@@ -1,0 +1,6 @@
+.venv
+.git
+.factory/dispatcher-state
+.factory/projections
+**/__pycache__
+**/*.pyc

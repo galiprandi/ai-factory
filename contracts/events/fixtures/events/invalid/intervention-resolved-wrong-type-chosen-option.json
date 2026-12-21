@@ -1,0 +1,17 @@
+{
+  "specversion": "1.0",
+  "id": "22222222-3333-4444-8555-666666666666",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.human_intervention.resolved.v1",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:human_intervention.resolved.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "33333333-4444-4555-8666-777777777777",
+  "subject": "intervention/contract-fixture",
+  "data": {
+    "resolution": "Operator corrected the fixture condition and approved re-dispatch.",
+    "chosen_option": 7
+  },
+  "causationid": "11111111-2222-4333-8444-555555555555"
+}

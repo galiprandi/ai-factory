@@ -5,3 +5,7 @@ __pycache__/
 
 # MP-07 disposable projection cache
 .factory/projections/
+
+# MP-12/13 local dispatcher infrastructure state and generated mechanical evidence
+.factory/dispatcher-state/
+.factory/evidence/mp1213/

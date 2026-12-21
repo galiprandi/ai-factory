@@ -14,6 +14,202 @@ MP-06 phase 1 adds the operational event contracts `implementation.completed` v1
 
 MP-07 adds the SDK's finite read/replay substrate and the first disposable projection: a per-work-item state representation rebuilt wholesale from the event log into SQLite and printed by the CLI `query` command. The projection is a cache only; Kafka remains the historical truth. MP-07 deliberately does not add consumer groups as a programming model, offset commits, subscription management, incremental projection updates, dashboards, HTTP query service, or deadletter projection.
 
+MP-12/13 adds the first automated actor-runtime link: a strictly validated fixture actor catalog, a persistent one-job-at-a-time dispatcher, ephemeral non-privileged ACP container jobs, completion-fact verification, retry/escalation, and resolution re-dispatch. It adds no production actor and no deadletter behavior.
+
+## MP-12/13 actor catalog, dispatcher, and ephemeral ACP runtime
+
+MP-12/13 adds the first automated actor runtime link: a declarative actor catalog, a persistent one-job-at-a-time dispatcher, and ephemeral containerized ACP jobs. The only actor is explicitly a fixture echo actor. There is no production Builder/Auditor actor in this repository yet.
+
+### Intervention contracts
+
+Two operational event types are registered in `contracts/events/registry/event-types.v1.json`:
+
+- `ai_factory.human_intervention.requested.v1`
+- `ai_factory.human_intervention.resolved.v1`
+
+Their strict payload schemas are:
+
+- `contracts/events/schemas/payloads/human_intervention.requested.v1.schema.json`
+- `contracts/events/schemas/payloads/human_intervention.resolved.v1.schema.json`
+
+A request requires non-empty `summary` and `context`; optional `options` is an array of non-empty strings. A resolution requires non-empty `resolution`; `chosen_option` is optional. Both schemas reject unknown fields. The valid and invalid fixture corpus covers both types.
+
+### Actor catalog
+
+The canonical catalog is `contracts/actors/actor-catalog.v1.json`. Catalog version 1 declares, per actor:
+
+- `catalog_identity`: stable catalog entry identity;
+- `actor_identity_suffix`: suffix used in the actor URN;
+- `reacts_to`: exact event types that can trigger the actor;
+- `expected_completion_fact_types`: exact fact types accepted as completion evidence;
+- `runtime.image`, `runtime.command`, `runtime.cpu_limit`, `runtime.memory_limit`, `runtime.pids_limit`, and `runtime.timeout_seconds`.
+
+The current catalog contains exactly one entry, `fixture.echo.v1`, reacting only to `ai_factory.contract_fixture.recorded.v1` and expecting the same fixture type as its completion fact. This actor is a protocol/lifecycle fixture and never a real domain actor.
+
+Catalog loading is fail-closed. Missing files, malformed JSON, unknown fields, duplicate reactions, malformed runtime values, and event types not registered in the event contract all prevent dispatcher startup. Validate the catalog and Docker access with:
+
+```sh
+.venv/bin/python scripts/events/dispatcher_cli.py check
+```
+
+### Dispatcher operation
+
+The dispatcher is `scripts/events/dispatcher_cli.py`. It consumes one approved topic through a Kafka consumer group. The operational default topic is `ai-factory.events.v1`; mechanical evidence must explicitly use `ai-factory.smoke.v1`:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+.venv/bin/python scripts/events/dispatcher_cli.py run \
+  --topic ai-factory.smoke.v1 \
+  --group-id ai-factory-actor-dispatcher-smoke \
+  --state-path .factory/dispatcher-state/dedup-store.json \
+  --job-log-root .factory/dispatcher-state/job-logs
+```
+
+Important options:
+
+- `--bootstrap-servers`: explicit broker list, otherwise `AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS` is used; the selected list is pinned process-locally so the consumer and escalation publisher use the same broker;
+- `--backoff-seconds FIRST SECOND`: fixed retry delays, default `60 300`;
+- `--start-at-end`: initialize a new evidence consumer group at the current end instead of replaying historical fixture triggers;
+- `--catalog-path`: load a different catalog artifact, still fail-closed;
+- `--fixture-mode`: evidence-only echo behavior selector (`success`, `crash`, `hang`, `no-fact`).
+
+The dispatcher does pure type→actor selection. Caused facts are treated as consequences of existing work rather than independent stimuli; only root events enter the trigger dedup store. This conservative causality guard is required because the fixture completion fact intentionally uses the same fixture type as the trigger. It is not payload routing, priority logic, chain awareness, or supervisor behavior.
+
+Persistent dedup/retry state is infrastructure state in the JSON store, normally `.factory/dispatcher-state/dedup-store.json`. It is not a projection and not a second event log. Writes are atomic file replacements. The key is the semantic normalized triggering event UUID. A crash while a job is marked `running` cannot be automatically reconciled in v0; the accepted narrow duplicate/stall window is documented by the pitch and visible in the store rather than hidden.
+
+### Execution, completion verification, retries, and escalation
+
+For each new root trigger, the dispatcher:
+
+1. records the trigger in the dedup store before launch;
+2. launches exactly one ephemeral Docker job — never while another job is running;
+3. drives the container over ACP stdio using the official `agent-client-protocol` SDK;
+4. waits for container exit or the catalog timeout;
+5. verifies that an expected completion fact appeared on the same topic with `causationid` equal to the triggering event id;
+6. marks success, or classifies failure as exit error, timeout/hang, protocol error, or exit-without-expected-fact;
+7. retries at the configured fixed schedule after attempts 1 and 2, for three attempts total;
+8. publishes `human_intervention.requested.v1`, caused by the triggering event, when attempt 3 fails; and
+9. stops automated retries until a matching resolution arrives.
+
+The request payload contains a summary, context with the final failure and retained log paths, and two generic options. Publishing uses the normal validating SDK publisher, so contract invalidity or broker failure is not silent.
+
+The completion scan is causation-scoped and type-scoped. An unrelated fact of the same type, or a fact caused by a different event, does not complete the job.
+
+### Resolution workflow
+
+No dedicated intervention UI or tooling exists. A human inspects the request with the existing CLI and publishes `human_intervention.resolved.v1` through the existing generic publish command. Example smoke-only resolution:
+
+```sh
+cat > /tmp/resolution.json <<'JSON'
+{"resolution":"Corrected the condition and approve re-dispatch.","chosen_option":"approve re-dispatch of the original triggering event"}
+JSON
+
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+AI_FACTORY_ACTOR='evidence.operator' \
+.venv/bin/python scripts/events/event_cli.py publish \
+  --type ai_factory.human_intervention.resolved.v1 \
+  --data-file /tmp/resolution.json \
+  --topic ai-factory.smoke.v1 \
+  --correlation-id '<triggering-event-id>' \
+  --causation-id '<intervention-request-event-id>' \
+  --subject 'intervention-resolution/example'
+```
+
+The dispatcher matches the resolution by `causationid` to its stored request id, clears the terminal retry/dedup state for the retained original trigger, increments `redispatch_count`, and schedules that original event again. The resolution itself is caused by the request and inherits the original causal chain.
+
+### Ephemeral container runtime and echo fixture actor
+
+Jobs are launched as attached `docker run -i` subprocesses; ACP newline-delimited JSON crosses the container boundary on stdin/stdout. The runtime uses:
+
+- `--rm` and `-i`;
+- no `--privileged`;
+- `--security-opt no-new-privileges` and `--cap-drop ALL`;
+- `--read-only` plus a small noexec/nosuid `/tmp` tmpfs;
+- catalog CPU, memory, pids, and timeout limits;
+- a uniquely named container for post-mortem correlation;
+- bridge networking only for broker publication.
+
+The echo agent needs broker access to publish its completion fact. The dispatcher resolves bootstrap hostnames on the host and passes matching `--add-host` entries because Kafka clients reconnect to advertised listener hostnames after bootstrap. No secret is baked into the image.
+
+The fixture image is built locally:
+
+```sh
+docker build -f actors/echo_fixture/Dockerfile \
+  -t ai-factory-echo-fixture-actor:local .
+```
+
+The image runs as UID 10001 and contains the event SDK, event contracts, and `actors/echo_fixture/echo_agent.py`. It implements the minimal initialize/session/prompt ACP surface through the official SDK. Its prompt is a JSON object containing the triggering event and a fixture mode. In success mode it publishes one fixture completion fact caused by the trigger to the same topic the dispatcher watches, emits an ACP session update, and exits. `crash`, `hang`, and `no-fact` exist solely for failure-matrix evidence.
+
+### Job log retention
+
+Every completed runtime attempt writes one structured JSON file under the configured job log root, normally:
+
+```text
+.factory/dispatcher-state/job-logs/
+```
+
+Each log includes the launch record, actor/trigger/attempt identity, exact Docker command, resource limits, ACP protocol exchange summary and messages, session-update summary, captured container stderr, exit code, outcome, error, and timing. Logs are retained local post-mortem evidence and are never published wholesale to the bus. A dispatcher process killed in the narrow window before the runtime can finalize a job may leave no finalized job log for that in-flight attempt; the dedup store remains in `running` state and exposes that interruption.
+
+### Dispatcher packaging and laboratory Docker security posture
+
+Build the dispatcher image with:
+
+```sh
+docker build -f scripts/dispatcher/Dockerfile \
+  -t ai-factory-actor-dispatcher:local .
+```
+
+The supported containerized laboratory deployment is a restart-policy container with the Docker socket and the host Docker CLI mounted:
+
+```sh
+mkdir -p .factory/dispatcher-state
+docker run -d \
+  --name ai-factory-actor-dispatcher \
+  --restart unless-stopped \
+  --user root \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /usr/bin/docker:/usr/bin/docker:ro \
+  -v "$PWD/.factory/dispatcher-state:/state" \
+  -e AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+  ai-factory-actor-dispatcher:local \
+  run \
+  --topic ai-factory.events.v1 \
+  --state-path /state/dedup-store.json \
+  --job-log-root /state/job-logs
+```
+
+This is explicit laboratory posture, not production isolation: access to `/var/run/docker.sock` is effectively host-root-equivalent, and the restart-policy dispatcher must be treated as trusted host infrastructure. The documented container runs as root only so the mounted Docker CLI/socket and bind-mounted state are usable without encoding host-specific user/group ids; this does not reduce the already explicit Docker-socket trust requirement. The ephemeral job containers themselves remain non-privileged and resource-limited. Evidence in this pitch runs the dispatcher as a host process, which the pitch explicitly allows.
+
+### Dependency justification
+
+`agent-client-protocol==1.1.0` is the official Python ACP SDK. It is required because both the dispatcher client and echo fixture agent speak the real ACP wire protocol instead of a private subprocess approximation. Its pinned transitive dependencies are recorded in `requirements.txt` and in the fixture image requirements.
+
+### Evidence reproduction
+
+Run the offline suite and no-network proof:
+
+```sh
+.venv/bin/python -m unittest discover -s tests -t .
+.venv/bin/python tests/no_network_runner.py
+```
+
+Validate contract fixtures:
+
+```sh
+.venv/bin/python contracts/events/validate_fixtures.py
+```
+
+Build the echo image and execute the complete smoke-only integration matrix:
+
+```sh
+docker build -f actors/echo_fixture/Dockerfile \
+  -t ai-factory-echo-fixture-actor:local .
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' \
+.venv/bin/python scripts/events/mp1213_smoke_evidence.py
+```
+
+The harness writes only to `ai-factory.smoke.v1`; it never writes to `ai-factory.events.v1` or `ai-factory.deadletter.v1`. It covers end-to-end success, crash/hang/no-fact retry exhaustion, retry schedule evidence, retained logs, escalation, resolution re-dispatch through the existing CLI, restart idempotency, strict serialization of two triggers, fail-closed broker/Docker/catalog behavior, ephemeral container removal, and watermark comparison. Its machine-readable summary and scenario artifacts are retained under `.factory/evidence/mp1213/`.
+
 ## MP-05 pitch approval ingestion API
 
 ### Contract

@@ -1,0 +1,67 @@
+"""Offline tests for the MP-12 declarative actor catalog."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from ai_factory_runtime.catalog import ActorCatalogError, load_actor_catalog
+
+CATALOG_PATH = Path("contracts/actors/actor-catalog.v1.json")
+
+
+class ActorCatalogTest(unittest.TestCase):
+    def test_repository_catalog_has_exactly_one_fixture_echo_entry(self):
+        catalog = load_actor_catalog(CATALOG_PATH)
+        self.assertEqual(catalog.catalog_version, 1)
+        self.assertEqual(len(catalog.actors), 1)
+        actor = catalog.actors[0]
+        self.assertEqual(actor.catalog_identity, "fixture.echo.v1")
+        self.assertEqual(actor.actor_identity_suffix, "fixture.echo")
+        self.assertEqual(actor.reacts_to, ("ai_factory.contract_fixture.recorded.v1",))
+        self.assertEqual(actor.expected_completion_fact_types, ("ai_factory.contract_fixture.recorded.v1",))
+        self.assertEqual(actor.runtime.image, "ai-factory-echo-fixture-actor:local")
+        self.assertEqual(actor.runtime.cpu_limit, "0.25")
+        self.assertEqual(actor.runtime.memory_limit, "128m")
+        self.assertEqual(actor.runtime.pids_limit, 64)
+
+    def test_missing_catalog_fails_closed(self):
+        with self.assertRaisesRegex(ActorCatalogError, "missing"):
+            load_actor_catalog("does-not-exist.json")
+
+    def _copy_catalog(self, directory: str) -> Path:
+        path = Path(directory) / "catalog.json"
+        shutil.copyfile(CATALOG_PATH, path)
+        return path
+
+    def test_malformed_catalog_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "catalog.json"
+            path.write_text("{not-json", encoding="utf-8")
+            with self.assertRaisesRegex(ActorCatalogError, "malformed JSON"):
+                load_actor_catalog(path)
+
+    def test_unknown_event_type_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._copy_catalog(tmp)
+            document = json.loads(path.read_text(encoding="utf-8"))
+            document["actors"][0]["reacts_to"] = ["ai_factory.unknown.triggered.v1"]
+            path.write_text(json.dumps(document), encoding="utf-8")
+            with self.assertRaisesRegex(ActorCatalogError, "unregistered event types"):
+                load_actor_catalog(path)
+
+    def test_corrupt_runtime_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._copy_catalog(tmp)
+            document = json.loads(path.read_text(encoding="utf-8"))
+            document["actors"][0]["runtime"]["timeout_seconds"] = 0
+            path.write_text(json.dumps(document), encoding="utf-8")
+            with self.assertRaisesRegex(ActorCatalogError, "timeout_seconds"):
+                load_actor_catalog(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

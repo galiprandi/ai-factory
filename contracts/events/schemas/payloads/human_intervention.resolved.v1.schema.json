@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:human_intervention.resolved.v1",
+  "title": "Human intervention resolved v1 payload",
+  "description": "Payload recording that a human resolved one previously requested intervention.",
+  "type": "object",
+  "required": [
+    "resolution"
+  ],
+  "properties": {
+    "resolution": {
+      "description": "Human-readable resolution statement.",
+      "type": "string",
+      "minLength": 1
+    },
+    "chosen_option": {
+      "description": "Optional selected option from the original intervention request.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

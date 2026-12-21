@@ -1,0 +1,21 @@
+{
+  "specversion": "1.0",
+  "id": "11111111-2222-4333-8444-555555555555",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.human_intervention.requested.v1",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:human_intervention.requested.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "33333333-4444-4555-8666-777777777777",
+  "subject": "intervention/contract-fixture",
+  "data": {
+    "summary": "Automated retries exhausted for fixture trigger",
+    "context": "",
+    "options": [
+      "retry the original event",
+      "abandon the work item"
+    ]
+  },
+  "causationid": "33333333-4444-4555-8666-777777777777"
+}

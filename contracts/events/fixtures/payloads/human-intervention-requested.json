@@ -1,0 +1,8 @@
+{
+  "summary": "Automated retries exhausted for fixture trigger",
+  "context": "The fixture dispatcher exhausted three attempts and requires a human decision before re-dispatch.",
+  "options": [
+    "retry the original event",
+    "abandon the work item"
+  ]
+}

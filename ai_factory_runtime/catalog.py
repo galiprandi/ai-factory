@@ -1,0 +1,207 @@
+"""Validation and loading of the declarative MP-12 actor catalog.
+
+The catalog is intentionally small and declarative. Loading is fail-closed:
+missing files, malformed JSON, unknown event types, duplicate type reactions,
+and malformed runtime specifications all raise ``ActorCatalogError`` before a
+dispatcher may start.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ai_factory_events import Contract
+
+DEFAULT_ACTOR_CATALOG_PATH = (
+    Path(__file__).resolve().parent.parent / "contracts" / "actors" / "actor-catalog.v1.json"
+)
+_ACTOR_SUFFIX_RE = re.compile(r"^[a-z0-9]+(?:[._:-][a-z0-9]+)*$")
+_CATALOG_IDENTITY_RE = re.compile(r"^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
+
+
+class ActorCatalogError(ValueError):
+    """The actor catalog is missing, corrupt, or unsafe to use."""
+
+
+@dataclass(frozen=True)
+class RuntimeSpec:
+    image: str
+    command: tuple[str, ...]
+    cpu_limit: str
+    memory_limit: str
+    pids_limit: int
+    timeout_seconds: float
+
+
+@dataclass(frozen=True)
+class ActorEntry:
+    catalog_identity: str
+    actor_identity_suffix: str
+    reacts_to: tuple[str, ...]
+    expected_completion_fact_types: tuple[str, ...]
+    runtime: RuntimeSpec
+
+    @property
+    def actor_urn(self) -> str:
+        return f"urn:ai-factory:actor:{self.actor_identity_suffix}"
+
+
+@dataclass(frozen=True)
+class ActorCatalog:
+    catalog_version: int
+    actors: tuple[ActorEntry, ...]
+    path: Path
+
+    def actor_for_type(self, event_type: str) -> ActorEntry | None:
+        matches = [actor for actor in self.actors if event_type in actor.reacts_to]
+        if len(matches) > 1:
+            raise ActorCatalogError(
+                f"catalog is corrupt: event type {event_type!r} matches multiple actors"
+            )
+        return matches[0] if matches else None
+
+
+def _fail(path: Path, detail: str) -> None:
+    raise ActorCatalogError(f"invalid actor catalog {path}: {detail}")
+
+
+def _required_object(value: Any, name: str, path: Path) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        _fail(path, f"{name} must be a JSON object")
+    return value
+
+
+def _nonempty_string(value: Any, name: str, path: Path) -> str:
+    if not isinstance(value, str) or not value:
+        _fail(path, f"{name} must be a non-empty string")
+    return value
+
+
+def _string_tuple(value: Any, name: str, path: Path) -> tuple[str, ...]:
+    if not isinstance(value, list) or not value or any(not isinstance(item, str) or not item for item in value):
+        _fail(path, f"{name} must be a non-empty array of non-empty strings")
+    result = tuple(value)
+    if len(set(result)) != len(result):
+        _fail(path, f"{name} contains duplicates")
+    return result
+
+
+def load_actor_catalog(
+    path: str | Path = DEFAULT_ACTOR_CATALOG_PATH,
+    *,
+    contract: Contract | None = None,
+) -> ActorCatalog:
+    """Load and strictly validate the actor catalog, failing closed on corruption."""
+
+    catalog_path = Path(path)
+    try:
+        raw = catalog_path.read_text(encoding="utf-8")
+    except FileNotFoundError as error:
+        raise ActorCatalogError(f"actor catalog is missing: {catalog_path}") from error
+    except OSError as error:
+        raise ActorCatalogError(f"cannot read actor catalog {catalog_path}: {error}") from error
+    try:
+        document = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ActorCatalogError(
+            f"actor catalog {catalog_path} is malformed JSON at line {error.lineno}: {error.msg}"
+        ) from error
+    document = _required_object(document, "catalog root", catalog_path)
+    allowed_root = {"catalog_version", "description", "actors"}
+    unknown = sorted(set(document) - allowed_root)
+    if unknown:
+        _fail(catalog_path, f"unknown root fields: {', '.join(unknown)}")
+    if document.get("catalog_version") != 1:
+        _fail(catalog_path, "catalog_version must be exactly 1")
+    actors_value = document.get("actors")
+    if not isinstance(actors_value, list) or not actors_value:
+        _fail(catalog_path, "actors must be a non-empty array")
+
+    if contract is None:
+        contract = Contract.load()
+    registered_types = set(contract.registry_entries)
+
+    actors: list[ActorEntry] = []
+    identities: set[str] = set()
+    reacted_types: set[str] = set()
+    for index, raw_actor in enumerate(actors_value):
+        label = f"actors[{index}]"
+        actor_doc = _required_object(raw_actor, label, catalog_path)
+        allowed_actor = {
+            "catalog_identity",
+            "actor_identity_suffix",
+            "reacts_to",
+            "expected_completion_fact_types",
+            "runtime",
+        }
+        unknown_actor = sorted(set(actor_doc) - allowed_actor)
+        if unknown_actor:
+            _fail(catalog_path, f"{label} has unknown fields: {', '.join(unknown_actor)}")
+        missing = sorted(allowed_actor - set(actor_doc))
+        if missing:
+            _fail(catalog_path, f"{label} misses required fields: {', '.join(missing)}")
+
+        catalog_identity = _nonempty_string(actor_doc["catalog_identity"], f"{label}.catalog_identity", catalog_path)
+        if _CATALOG_IDENTITY_RE.fullmatch(catalog_identity) is None:
+            _fail(catalog_path, f"{label}.catalog_identity has unsupported syntax")
+        if catalog_identity in identities:
+            _fail(catalog_path, f"duplicate catalog identity {catalog_identity!r}")
+        identities.add(catalog_identity)
+
+        suffix = _nonempty_string(actor_doc["actor_identity_suffix"], f"{label}.actor_identity_suffix", catalog_path)
+        if _ACTOR_SUFFIX_RE.fullmatch(suffix) is None:
+            _fail(catalog_path, f"{label}.actor_identity_suffix cannot form a contract actor URN")
+
+        reacts_to = _string_tuple(actor_doc["reacts_to"], f"{label}.reacts_to", catalog_path)
+        expected = _string_tuple(
+            actor_doc["expected_completion_fact_types"],
+            f"{label}.expected_completion_fact_types",
+            catalog_path,
+        )
+        unknown_types = sorted((set(reacts_to) | set(expected)) - registered_types)
+        if unknown_types:
+            _fail(catalog_path, f"{label} references unregistered event types: {', '.join(unknown_types)}")
+        overlap = set(reacts_to) & reacted_types
+        if overlap:
+            _fail(catalog_path, f"multiple actors react to event types: {', '.join(sorted(overlap))}")
+        reacted_types.update(reacts_to)
+
+        runtime_doc = _required_object(actor_doc["runtime"], f"{label}.runtime", catalog_path)
+        allowed_runtime = {"image", "command", "cpu_limit", "memory_limit", "pids_limit", "timeout_seconds"}
+        unknown_runtime = sorted(set(runtime_doc) - allowed_runtime)
+        if unknown_runtime:
+            _fail(catalog_path, f"{label}.runtime has unknown fields: {', '.join(unknown_runtime)}")
+        missing_runtime = sorted(allowed_runtime - set(runtime_doc))
+        if missing_runtime:
+            _fail(catalog_path, f"{label}.runtime misses required fields: {', '.join(missing_runtime)}")
+        image = _nonempty_string(runtime_doc["image"], f"{label}.runtime.image", catalog_path)
+        command = _string_tuple(runtime_doc["command"], f"{label}.runtime.command", catalog_path)
+        cpu = _nonempty_string(runtime_doc["cpu_limit"], f"{label}.runtime.cpu_limit", catalog_path)
+        memory = _nonempty_string(runtime_doc["memory_limit"], f"{label}.runtime.memory_limit", catalog_path)
+        pids = runtime_doc["pids_limit"]
+        timeout = runtime_doc["timeout_seconds"]
+        if not isinstance(pids, int) or pids < 1:
+            _fail(catalog_path, f"{label}.runtime.pids_limit must be a positive integer")
+        if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+            _fail(catalog_path, f"{label}.runtime.timeout_seconds must be positive")
+        actors.append(
+            ActorEntry(
+                catalog_identity=catalog_identity,
+                actor_identity_suffix=suffix,
+                reacts_to=reacts_to,
+                expected_completion_fact_types=expected,
+                runtime=RuntimeSpec(
+                    image=image,
+                    command=command,
+                    cpu_limit=cpu,
+                    memory_limit=memory,
+                    pids_limit=pids,
+                    timeout_seconds=float(timeout),
+                ),
+            )
+        )
+    return ActorCatalog(catalog_version=1, actors=tuple(actors), path=catalog_path)

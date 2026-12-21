@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:human_intervention.requested.v1",
+  "title": "Human intervention requested v1 payload",
+  "description": "Payload for a dispatcher escalation requesting human intervention because automated retries for a triggering event were exhausted.",
+  "type": "object",
+  "required": [
+    "summary",
+    "context"
+  ],
+  "properties": {
+    "summary": {
+      "description": "Short human-readable intervention summary.",
+      "type": "string",
+      "minLength": 1
+    },
+    "context": {
+      "description": "Human-readable context needed to understand and resolve the intervention.",
+      "type": "string",
+      "minLength": 1
+    },
+    "options": {
+      "description": "Optional resolution choices offered to the human operator.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "additionalProperties": false
+}

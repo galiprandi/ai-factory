@@ -2,7 +2,7 @@
 
 This directory contains the base event contract and versioned payload contracts for the AI factory. It defines how SDK, CLI, API, and actor implementations must represent immutable factory facts as CloudEvents.
 
-MP-02 established the contract plus local fixture validation. MP-05 adds the first operational payload contract, `pitch.approved` v1. MP-06 adds the operational payload contracts `implementation.completed` v1 and `audit.completed` v1. The executable harness in this directory proves the contract artifacts against fixture files. It is not the reusable SDK validation layer, is not a public validation API, does not publish or consume Kafka messages, and does not require a broker or network access.
+MP-02 established the contract plus local fixture validation. MP-05 adds the first operational payload contract, `pitch.approved` v1. MP-06 adds the operational payload contracts `implementation.completed` v1 and `audit.completed` v1. MP-12/13 adds the operational intervention payload contracts `human_intervention.requested` v1 and `human_intervention.resolved` v1. The executable harness in this directory proves the contract artifacts against fixture files. It is not the reusable SDK validation layer, is not a public validation API, does not publish or consume Kafka messages, and does not require a broker or network access.
 
 ## Contract status and versioning
 
@@ -64,6 +64,15 @@ ai_factory.audit.completed.v1
 
 Their schema URNs are exactly `urn:ai-factory:schema:implementation.completed.v1` and `urn:ai-factory:schema:audit.completed.v1`.
 
+MP-12/13 registers two intervention event types:
+
+```text
+ai_factory.human_intervention.requested.v1
+ai_factory.human_intervention.resolved.v1
+```
+
+Their schema URNs are exactly `urn:ai-factory:schema:human_intervention.requested.v1` and `urn:ai-factory:schema:human_intervention.resolved.v1`.
+
 ## Required envelope attributes
 
 Every factory event must be a JSON object containing exactly these required top-level attributes in addition to any optional or valid extension attributes:
@@ -106,7 +115,7 @@ The suffix after either prefix must be non-empty lowercase ASCII. Letters and di
 ^[a-z0-9]+(?:[._:-][a-z0-9]+)*$
 ```
 
-MP-02 validates identity shape only. It does not implement an actor catalog, identity enrollment, authentication, cryptographic identity, or a closed registry of producers or actors.
+The event contract validates identity shape only. Identity enrollment, authentication, cryptographic identity, and a closed registry of producers or actors remain outside the contract. MP-12/13 adds a separate actor catalog artifact under `contracts/actors/`; it is not an identity or authentication system.
 
 ## Time
 
@@ -161,6 +170,13 @@ No other fields are valid.
 - `commit` (optional): non-empty string when present — the commit state audited.
 
 No other fields are valid.
+
+
+MP-12/13 adds two operational intervention payload schemas.
+
+[`schemas/payloads/human_intervention.requested.v1.schema.json`](schemas/payloads/human_intervention.requested.v1.schema.json): strict payload with required non-empty `summary` and `context`; optional `options` is an array of non-empty strings. No other fields are valid.
+
+[`schemas/payloads/human_intervention.resolved.v1.schema.json`](schemas/payloads/human_intervention.resolved.v1.schema.json): strict payload with required non-empty `resolution` and optional non-empty `chosen_option`. No other fields are valid.
 
 ## Optional envelope attributes
 
