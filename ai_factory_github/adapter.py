@@ -145,6 +145,8 @@ def prepare_workdir(
     actor_name: str,
     actor_email: str,
     secret: PatSecret,
+    checkout_ref: str | None = None,
+    base_ref: str | None = None,
 ) -> dict:
     """Clone ``repo`` into a fresh ephemeral credential-free workdir.
 
@@ -153,6 +155,16 @@ def prepare_workdir(
     workdir and fails closed. The actor git identity is preconfigured
     locally. Returns a machine-readable receipt including the base SHA the
     diff inspection must use (the empty-tree SHA for empty repositories).
+
+    MP-15 read/continuation extensions (read-only in intent, still through
+    the credentialed boundary):
+
+    - ``checkout_ref``: after cloning, check out this ref (a branch name or a
+      commit SHA). Used by correction-cycle builds (existing delivery branch)
+      and by audit input acquisition (the audited commit, detached).
+    - ``base_ref``: when checking out a ref that already carries delivered
+      work, the diff base is the merge-base with this ref (typically
+      ``origin/<base_branch>``) rather than the checkout tip.
     """
 
     workdir = Path(workdir)
@@ -178,6 +190,20 @@ def prepare_workdir(
         shutil.rmtree(workdir, ignore_errors=True)
         raise AdapterError("cloned remote URL contains userinfo; workdir destroyed, failing closed")
 
+    checkout_sha: str | None = None
+    if checkout_ref is not None:
+        if not checkout_ref or ".." in checkout_ref or checkout_ref.startswith("-") or " " in checkout_ref:
+            shutil.rmtree(workdir, ignore_errors=True)
+            raise AdapterError(f"checkout_ref {checkout_ref!r} has unsupported syntax; workdir destroyed, failing closed")
+        checkout = _run_git(["checkout", checkout_ref], cwd=workdir, check=False)
+        if checkout.returncode != 0:
+            shutil.rmtree(workdir, ignore_errors=True)
+            raise AdapterError(
+                f"git checkout of {checkout_ref!r} failed (exit {checkout.returncode}): "
+                f"{secret.redact(checkout.stderr.strip())}; workdir destroyed, failing closed"
+            )
+        checkout_sha = _run_git(["rev-parse", "HEAD"], cwd=workdir).stdout.strip()
+
     # Determine the base SHA for later diff inspection.
     head_probe = _run_git(["rev-parse", "HEAD"], cwd=workdir, check=False)
     if head_probe.returncode == 0:
@@ -186,6 +212,10 @@ def prepare_workdir(
     else:
         base_sha = EMPTY_TREE_SHA
         empty_repository = True
+    if base_ref is not None and not empty_repository:
+        merge_base = _run_git(["merge-base", base_ref, "HEAD"], cwd=workdir, check=False)
+        if merge_base.returncode == 0 and merge_base.stdout.strip():
+            base_sha = merge_base.stdout.strip()
 
     # Core security invariant: scan-verify the credential-free guarantee.
     hits = scan_workdir_for_credentials(workdir, secret)
@@ -202,9 +232,42 @@ def prepare_workdir(
         "remote_url": remote_url,
         "base_sha": base_sha,
         "empty_repository": empty_repository,
+        "checkout_ref": checkout_ref,
+        "checkout_sha": checkout_sha,
         "actor_identity": {"name": actor_name, "email": actor_email},
         "credential_scan": {"token_occurrences": 0, "scanned": True},
     }
+
+
+def diff_patch(*, workdir: Path, base_sha: str, head_ref: str = "HEAD") -> str:
+    """Produce the unified diff text between ``base_sha`` and ``head_ref``.
+
+    Read-only inspection helper used by the MP-15 audit input acquisition:
+    the delivered diff is computed host-side through the credentialed boundary
+    and handed to the audit container as plain text. No credentials are
+    involved in the diff computation itself (local git objects only).
+    """
+
+    workdir = Path(workdir)
+    if not (workdir / ".git").exists():
+        raise AdapterError(f"{workdir} is not a git workdir")
+    result = _run_git(["diff", base_sha, head_ref], cwd=workdir, check=False)
+    if result.returncode != 0:
+        raise AdapterError(f"git diff {base_sha}..{head_ref} failed (exit {result.returncode}): {result.stderr.strip()}")
+    return result.stdout
+
+
+def count_commits(*, workdir: Path, base_sha: str, head_ref: str = "HEAD") -> int:
+    """Count commits in ``base_sha..head_ref``. Read-only local inspection."""
+
+    workdir = Path(workdir)
+    result = _run_git(["rev-list", "--count", f"{base_sha}..{head_ref}"], cwd=workdir, check=False)
+    if result.returncode != 0:
+        raise AdapterError(f"git rev-list failed (exit {result.returncode}): {result.stderr.strip()}")
+    try:
+        return int(result.stdout.strip())
+    except ValueError as error:
+        raise AdapterError(f"unexpected rev-list count output: {result.stdout.strip()!r}") from error
 
 
 def _parse_numstat(text: str) -> list[dict]:
