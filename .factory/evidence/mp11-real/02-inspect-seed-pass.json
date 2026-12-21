@@ -1,0 +1,36 @@
+{
+  "base_sha": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+  "commits": [
+    {
+      "author_email": "mp11-actor@ai-factory.local",
+      "author_name": "MP11 Evidence Actor",
+      "committer_email": "mp11-actor@ai-factory.local",
+      "committer_name": "MP11 Evidence Actor",
+      "sha": "07768dae875644c302392d2548882e0fce4733b8",
+      "subject": "Initial commit: repository seed (evidence fixture setup)"
+    }
+  ],
+  "files": [
+    {
+      "additions": 3,
+      "binary": false,
+      "deletions": 0,
+      "path": "README.md"
+    }
+  ],
+  "head_sha": "07768dae875644c302392d2548882e0fce4733b8",
+  "policy": {
+    "denylist": [
+      ".github/workflows/"
+    ],
+    "passed": true,
+    "violations": []
+  },
+  "summary": {
+    "commit_count": 1,
+    "file_count": 1,
+    "total_additions": 3,
+    "total_deletions": 0
+  },
+  "workdir": "/tmp/mp11-evidence/wd-seed"
+}

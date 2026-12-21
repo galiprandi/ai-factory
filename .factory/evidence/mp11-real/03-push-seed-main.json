@@ -1,0 +1,9 @@
+{
+  "branch": "main",
+  "force": false,
+  "head_sha": "07768dae875644c302392d2548882e0fce4733b8",
+  "policy_passed": true,
+  "pushed": true,
+  "ref": "refs/heads/main",
+  "remote_url": "https://github.com/galiprandi/sudoku.git"
+}

@@ -1,0 +1,72 @@
+{
+  "policy": {
+    "denylist": [
+      ".github/workflows/"
+    ],
+    "passed": false,
+    "violations": [
+      {
+        "actual_author": {
+          "email": "rogue@evil.example",
+          "name": "Rogue Impersonator"
+        },
+        "commit": "7af243c7334e255758f419470990324a13418750",
+        "expected_author": {
+          "email": "mp11-actor@ai-factory.local",
+          "name": "MP11 Evidence Actor"
+        },
+        "rule": "authorship_mismatch"
+      }
+    ]
+  },
+  "pushed": false,
+  "report": {
+    "base_sha": "07768dae875644c302392d2548882e0fce4733b8",
+    "commits": [
+      {
+        "author_email": "rogue@evil.example",
+        "author_name": "Rogue Impersonator",
+        "committer_email": "rogue@evil.example",
+        "committer_name": "Rogue Impersonator",
+        "sha": "7af243c7334e255758f419470990324a13418750",
+        "subject": "Rogue commit"
+      }
+    ],
+    "files": [
+      {
+        "additions": 1,
+        "binary": false,
+        "deletions": 0,
+        "path": "rogue.py"
+      }
+    ],
+    "head_sha": "7af243c7334e255758f419470990324a13418750",
+    "policy": {
+      "denylist": [
+        ".github/workflows/"
+      ],
+      "passed": false,
+      "violations": [
+        {
+          "actual_author": {
+            "email": "rogue@evil.example",
+            "name": "Rogue Impersonator"
+          },
+          "commit": "7af243c7334e255758f419470990324a13418750",
+          "expected_author": {
+            "email": "mp11-actor@ai-factory.local",
+            "name": "MP11 Evidence Actor"
+          },
+          "rule": "authorship_mismatch"
+        }
+      ]
+    },
+    "summary": {
+      "commit_count": 1,
+      "file_count": 1,
+      "total_additions": 1,
+      "total_deletions": 0
+    },
+    "workdir": "/tmp/mp11-evidence/wd-neg-author"
+  }
+}

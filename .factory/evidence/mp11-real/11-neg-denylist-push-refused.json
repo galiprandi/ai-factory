@@ -1,0 +1,60 @@
+{
+  "policy": {
+    "denylist": [
+      ".github/workflows/"
+    ],
+    "passed": false,
+    "violations": [
+      {
+        "denylist_entry": ".github/workflows/",
+        "detail": "denylisted paths are never touchable by actor diffs",
+        "path": ".github/workflows/pwn.yml",
+        "rule": "denylist_path"
+      }
+    ]
+  },
+  "pushed": false,
+  "report": {
+    "base_sha": "07768dae875644c302392d2548882e0fce4733b8",
+    "commits": [
+      {
+        "author_email": "mp11-actor@ai-factory.local",
+        "author_name": "MP11 Evidence Actor",
+        "committer_email": "mp11-actor@ai-factory.local",
+        "committer_name": "MP11 Evidence Actor",
+        "sha": "3eec77350b866c5bdabe9b97bb9bc9e5b5d95db0",
+        "subject": "Add workflow (should be denied)"
+      }
+    ],
+    "files": [
+      {
+        "additions": 7,
+        "binary": false,
+        "deletions": 0,
+        "path": ".github/workflows/pwn.yml"
+      }
+    ],
+    "head_sha": "3eec77350b866c5bdabe9b97bb9bc9e5b5d95db0",
+    "policy": {
+      "denylist": [
+        ".github/workflows/"
+      ],
+      "passed": false,
+      "violations": [
+        {
+          "denylist_entry": ".github/workflows/",
+          "detail": "denylisted paths are never touchable by actor diffs",
+          "path": ".github/workflows/pwn.yml",
+          "rule": "denylist_path"
+        }
+      ]
+    },
+    "summary": {
+      "commit_count": 1,
+      "file_count": 1,
+      "total_additions": 7,
+      "total_deletions": 0
+    },
+    "workdir": "/tmp/mp11-evidence/wd-neg-denylist"
+  }
+}

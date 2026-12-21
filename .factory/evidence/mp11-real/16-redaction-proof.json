@@ -1,0 +1,6 @@
+{
+  "real_api_error_stderr": "ADAPTER ERROR: GitHub API POST /repos/galiprandi/sudoku/pulls returned HTTP 422: {\"message\":\"Validation Failed\",\"errors\":[{\"resource\":\"PullRequest\",\"field\":\"head\",\"code\":\"invalid\"}],\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#create-a-pull-request\",\"status\":\"422\"}",
+  "real_api_error_stderr_contains_token": false,
+  "redacted_output": "fatal: Authentication failed for 'https://x-access-token:***REDACTED***@github.com/o/r.git/' header=Authorization: Basic ***REDACTED***",
+  "synthetic_error_embedding_token_redacted": true
+}

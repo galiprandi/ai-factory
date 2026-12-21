@@ -1,0 +1,18 @@
+{
+  "branches_on_remote": [
+    "main",
+    "mp11/actor-sudoku-solver"
+  ],
+  "negative_branches_absent": true,
+  "pr_count": 1,
+  "pull_requests": [
+    {
+      "base": "main",
+      "head": "mp11/actor-sudoku-solver",
+      "number": 1,
+      "state": "open",
+      "title": "MP-11 evidence: actor sudoku solver",
+      "url": "https://github.com/galiprandi/sudoku/pull/1"
+    }
+  ]
+}

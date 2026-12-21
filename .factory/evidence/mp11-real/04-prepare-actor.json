@@ -1,0 +1,15 @@
+{
+  "actor_identity": {
+    "email": "mp11-actor@ai-factory.local",
+    "name": "MP11 Evidence Actor"
+  },
+  "base_sha": "07768dae875644c302392d2548882e0fce4733b8",
+  "credential_scan": {
+    "scanned": true,
+    "token_occurrences": 0
+  },
+  "empty_repository": false,
+  "remote_url": "https://github.com/galiprandi/sudoku.git",
+  "repo": "galiprandi/sudoku",
+  "workdir": "/tmp/mp11-evidence/wd-actor"
+}

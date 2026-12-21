@@ -14,7 +14,245 @@ MP-06 phase 1 adds the operational event contracts `implementation.completed` v1
 
 MP-07 adds the SDK's finite read/replay substrate and the first disposable projection: a per-work-item state representation rebuilt wholesale from the event log into SQLite and printed by the CLI `query` command. The projection is a cache only; Kafka remains the historical truth. MP-07 deliberately does not add consumer groups as a programming model, offset commits, subscription management, incremental projection updates, dashboards, HTTP query service, or deadletter projection.
 
+MP-11 phase 1 adds the minimal GitHub adapter in `ai_factory_github/` with its CLI in `scripts/github/github_cli.py`: the factory's credentialed deterministic git component. It clones repositories into credential-free ephemeral workdirs, inspects diffs against a deterministic policy, pushes branches, and opens pull requests. It is the only component that ever touches the GitHub PAT. The full real-GitHub evidence cycle against `galiprandi/sudoku` is recorded under `.factory/evidence/mp11-real/` (see the real-evidence section below). It adds no merge operations, no force-push capability, no bus coupling, and no event types.
+
 MP-12/13 adds the first automated actor-runtime link: a strictly validated fixture actor catalog, a persistent one-job-at-a-time dispatcher, ephemeral non-privileged ACP container jobs, completion-fact verification, retry/escalation, and resolution re-dispatch. It adds no production actor and no deadletter behavior.
+
+## MP-11 minimal GitHub adapter
+
+MP-11 implements the trust-boundary architecture journalized in
+[`.factory/journal/20261220-113000Z-decision-git-trust-boundary-architecture.md`](.factory/journal/20261220-113000Z-decision-git-trust-boundary-architecture.md):
+credentials never enter agent containers. The adapter is the factory's
+credentialed deterministic git component — the only component in the factory
+that ever touches the GitHub PAT. It is deliberately small, passive, and
+auditable. It has no bus coupling, emits no events, and implements no merge,
+force-push, branch-deletion, history-mutation, or repository-administration
+capability.
+
+The flow it enables: the factory clones, the (future) agent commits locally
+inside a credential-free workdir, the factory inspects the diff
+deterministically, and only then pushes a branch and opens a pull request.
+
+### Credential model
+
+- The single credential is a fine-grained PAT scoped to the experiment
+  repository (`galiprandi/sudoku`, contents rw + pull-requests rw), stored
+  sops-encrypted at `~/secrets/ai-factory-github-pat` per the
+  `secrets-management` skill. The host's `gh` OAuth token is never used by
+  the adapter.
+- At runtime the PAT is decrypted with `sops --decrypt` into process memory
+  only. Plaintext is never written to any file, never copied into workdirs,
+  and never placed in git argv or URLs. A missing or undecryptable secret
+  fails closed: no credentialed operation can proceed (CLI exit code 3).
+- The token is injected into git child processes exclusively through
+  `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` environment
+  variables (`http.extraHeader` carrying the `Authorization` header plus an
+  explicitly emptied `credential.helper`), so it never persists in the
+  workdir and never appears in the process argument list. For the GitHub API
+  it travels only in the `Authorization` request header.
+- Transport reality, empirically verified against real GitHub: the REST API
+  accepts `Authorization: Bearer <pat>`, but the git smart-HTTP transport
+  rejects Bearer (HTTP 401 on `info/refs`) and requires HTTP Basic auth with
+  the literal user `x-access-token` — the adapter therefore sends
+  `Authorization: Basic base64(x-access-token:<pat>)` to git. The base64
+  encoding is credential material exactly like the plaintext token: it is
+  redacted from all output and included in every credential scan.
+- Every output and error path — including GitHub API error response bodies
+  and network failure messages — passes through token redaction before
+  surfacing.
+- The credential-free workdir guarantee is scan-verified after every clone:
+  the entire workdir including `.git/` is scanned byte-wise for the token;
+  any hit destroys the workdir and fails closed. The scan logic reads every
+  regular file as raw bytes and searches for the exact token byte string.
+  This covers all plaintext persistence vectors git can write: `.git/config`
+  remote URLs and credential helpers, `~/.git-credentials`-style files copied
+  into the worktree, hook or config includes, and any worktree file. It is
+  verifiable independently with the CLI `scan` command at any time.
+- The secret file path can be overridden for testing with the
+  `AI_FACTORY_GITHUB_PAT_FILE` environment variable or the `--secret-path`
+  CLI option. The offline test suite exercises the real sops decryption path
+  against a fixture secret encrypted in `/tmp` — never in `~/secrets`.
+
+### Operations
+
+All operations live in `ai_factory_github/adapter.py` and are manually
+operable through `scripts/github/github_cli.py`.
+
+1. `prepare_workdir` — clones the repository into a fresh ephemeral workdir
+   (the target directory must not exist). The actor git identity
+   (name/email) is preconfigured locally in the workdir. The remote URL is
+   the clean credential-free HTTPS URL; `credential.helper` is explicitly
+   emptied. Returns a machine-readable receipt including `base_sha` — the
+   clone point, or the well-known empty-tree SHA
+   `4b825dc642cb6eb9a060e54bf8d69288fbee4904` for empty repositories — which
+   later inspection and push operations require.
+2. `inspect_diff` — given the workdir and base SHA, produces a
+   machine-readable JSON report: commits (SHA, author/committer identity,
+   subject), files changed with per-file addition/deletion stats, summary
+   counts, and the deterministic policy verdict.
+3. `push_branch` — re-evaluates the policy internally at push time (a
+   caller-supplied earlier report is never trusted) and refuses unless it
+   passes. Pushes `HEAD` to `refs/heads/<branch>` with the factory credential
+   in memory. Never force-pushes: no `--force`, `--force-with-lease`, or `+`
+   refspec exists anywhere in the adapter. Returns pushed ref metadata.
+4. `open_pr` — queries open PRs for the branch first; an existing PR is
+   detected and reported (`already_existed: true`) without duplicating.
+   Otherwise creates the PR and returns its number and URL.
+
+### Deterministic diff policy
+
+Four rule classes, all machine-readable and never silent. Any violation
+blocks the push. `.github/workflows/` is the unconditional minimum denylist
+entry and can never be configured away; extra entries extend it.
+
+1. `denylist_path` — the diff must not touch denylisted paths. Default
+   minimum: `.github/workflows/` (supply-chain vector). Matching is
+   normalized-path-prefix based.
+2. `secret_pattern` — added diff lines (only `+` content lines, never
+   removed or context lines) are scanned against a documented heuristic
+   ruleset: GitHub token shapes (`github_pat_`, `ghp_`, `gho_`, `ghu_`,
+   `ghs_`, `ghr_`), AWS access key IDs (`AKIA...`), private-key blocks
+   (`-----BEGIN ... PRIVATE KEY-----`), and generic high-entropy secret
+   assignments (`password`/`secret`/`api_key`/`access_token` `=` or `:` a
+   quoted value of 8+ characters). Findings never echo the offending content
+   — only a truncated SHA-256 fingerprint — because the content may be a real
+   secret. This scan is defense-in-depth, not a guarantee: false positives
+   and negatives are possible by design.
+3. `authorship_mismatch` — every commit in the diff range must be authored by
+   exactly the expected actor identity: name AND email, exact byte-for-byte
+   match (case-sensitive).
+4. `empty_diff` — a diff with no commits or no file changes is a violation:
+   there is nothing legitimate to deliver.
+
+### CLI usage
+
+Machine-readable JSON goes to stdout; diagnostics go to stderr. Exit codes:
+`0` success, `1` operational error, `2` deterministic policy violation,
+`3` secret unavailable (fail closed).
+
+```sh
+# 1. Clone into a credential-free ephemeral workdir
+.venv/bin/python scripts/github/github_cli.py prepare \
+  --repo galiprandi/sudoku \
+  --workdir /tmp/mp11-workdir \
+  --actor-name fixture.actor \
+  --actor-email fixture.actor@ai-factory.local
+
+# 2. (Simulated) actor works inside the workdir: edit files, git add, git commit.
+#    The workdir has the actor identity preconfigured and zero credentials.
+
+# 3. Inspect the diff against the base SHA from the prepare receipt
+.venv/bin/python scripts/github/github_cli.py inspect \
+  --workdir /tmp/mp11-workdir \
+  --base-sha '<base_sha from prepare receipt>' \
+  --actor-name fixture.actor \
+  --actor-email fixture.actor@ai-factory.local
+
+# 4. Push the branch (refused unless the policy passes; never force)
+.venv/bin/python scripts/github/github_cli.py push \
+  --workdir /tmp/mp11-workdir \
+  --branch actor/example-change \
+  --base-sha '<base_sha from prepare receipt>' \
+  --actor-name fixture.actor \
+  --actor-email fixture.actor@ai-factory.local
+
+# 5. Open the pull request (existing PRs are detected, never duplicated)
+.venv/bin/python scripts/github/github_cli.py open-pr \
+  --repo galiprandi/sudoku \
+  --branch actor/example-change \
+  --base main \
+  --title 'Example change' \
+  --body 'Produced by the MP-11 evidence flow.'
+
+# Independent credential-free scan of any workdir
+.venv/bin/python scripts/github/github_cli.py scan --workdir /tmp/mp11-workdir
+```
+
+Additional options: `--denylist PATH` (repeatable) extends the denylist —
+`.github/workflows/` always applies; `--secret-path FILE` overrides the
+encrypted secret location; `AI_FACTORY_GITHUB_PAT_FILE` does the same through
+the environment.
+
+Idempotent-ish behavior: re-running `push` with unchanged content either
+succeeds as a no-op update or fails as a non-fast-forward operational error —
+it never corrupts and never force-pushes. Re-running `open-pr` for a branch
+that already has an open PR reports the existing PR instead of creating a
+duplicate.
+
+### Offline test evidence
+
+The offline suite covers the complete operation cycle against local bare git
+repositories as remotes (no network) with the GitHub API seam faked or
+mocked: happy-path clone/inspect/push, empty-repository first-commit cycle,
+all four policy rule classes as positives and negatives, remote-unchanged
+proofs for every blocked push, no-force argv inspection across every git
+invocation, credential-env injection proof (token never in argv), real sops
+decryption round-trip, fail-closed missing/corrupt secret behavior,
+existing-PR detection, and token redaction across HTTP error bodies, network
+failures, and CLI output sweeps.
+
+```sh
+.venv/bin/python -m unittest discover -s tests -t .
+.venv/bin/python tests/no_network_runner.py
+```
+
+### Phase-2 evidence procedure (requires the user-provisioned PAT)
+
+Execute only when the user has provisioned the fine-grained PAT encrypted at
+`~/secrets/ai-factory-github-pat` per the secrets-management skill. All side
+effects stay within the toy repository `galiprandi/sudoku`.
+
+1. Happy path: run `prepare` against `galiprandi/sudoku`; make two or three
+   simulated-actor commits inside the workdir (the actor identity is
+   preconfigured); verify with `scan` that the token occurs zero times in the
+   workdir; run `inspect` and confirm the policy passes; `push` the branch;
+   `open-pr`. Confirm the PR is visible on GitHub and the returned number/URL
+   are correct.
+2. Negative — workflow touch: in a fresh workdir, commit a file under
+   `.github/workflows/`; confirm `push` exits 2, and verify via the GitHub
+   API (`GET /repos/galiprandi/sudoku/branches/<branch>` returns 404) that
+   the branch never reached the remote.
+3. Negative — authorship mismatch: commit with `git -c user.name=someone-else`
+   or explicit author env vars; confirm the push is blocked and the remote is
+   unchanged.
+4. Negative — secret pattern: commit a file containing a token-shaped string;
+   confirm the push is blocked, and confirm the violation report does not
+   echo the string itself.
+5. Empty diff: with no actor commits, `inspect` reports `empty_diff` and
+   `push` refuses.
+6. Existing PR: run `open-pr` twice for the same branch; the second run
+   reports `already_existed: true` and creates no duplicate.
+7. Secret hygiene: grep every file, log, and output produced during the
+   evidence for the PAT — zero occurrences anywhere. Confirm
+   `~/secrets/ai-factory-github-pat` at rest remains sops-encrypted
+   (no plaintext token bytes in the file).
+8. Missing secret: temporarily point `--secret-path` at a nonexistent file;
+   confirm exit code 3 and no operation proceeds.
+
+### Real evidence against galiprandi/sudoku (phase 2, executed)
+
+The full cycle above was executed against the real private repository
+`galiprandi/sudoku` with the user-provisioned PAT. Machine-readable artifacts
+live under `.factory/evidence/mp11-real/`; `00-summary.md` there indexes
+every artifact. Highlights:
+
+- The repository was empty at evidence time. `prepare` handles empty clones
+  sanely (`empty_repository: true`, base SHA = the well-known empty-tree
+  SHA). The initial `main` seed commit was pushed through the adapter itself
+  as legitimate fixture setup — documented in the evidence summary.
+- Happy path: branch `mp11/actor-sudoku-solver` pushed, PR #1 opened at
+  <https://github.com/galiprandi/sudoku/pull/1> (left open as audit evidence);
+  re-running `open-pr` reported `already_existed: true` with no duplicate.
+- All three policy negatives (workflow touch, authorship mismatch, secret
+  patterns) blocked the push with exit 2 and machine-readable violations;
+  the remote was verified unchanged via the GitHub API.
+- Credential-free invariant: a byte-wise sweep of every workdir (including
+  `.git/`) and every evidence artifact found zero occurrences of the token
+  in either plaintext or base64 transport form.
+- One honest implementation bug was found and fixed during phase 2: the git
+  transport originally sent `Bearer`, which real GitHub rejects with 401;
+  the adapter now sends the correct Basic `x-access-token` form (see the
+  credential model section).
 
 ## MP-12/13 actor catalog, dispatcher, and ephemeral ACP runtime
 

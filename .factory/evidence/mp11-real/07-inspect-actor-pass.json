@@ -1,0 +1,50 @@
+{
+  "base_sha": "07768dae875644c302392d2548882e0fce4733b8",
+  "commits": [
+    {
+      "author_email": "mp11-actor@ai-factory.local",
+      "author_name": "MP11 Evidence Actor",
+      "committer_email": "mp11-actor@ai-factory.local",
+      "committer_name": "MP11 Evidence Actor",
+      "sha": "09e96efecb69b014b9b13afb406ecb6bcc844b46",
+      "subject": "Add solver test with classic puzzle"
+    },
+    {
+      "author_email": "mp11-actor@ai-factory.local",
+      "author_name": "MP11 Evidence Actor",
+      "committer_email": "mp11-actor@ai-factory.local",
+      "committer_name": "MP11 Evidence Actor",
+      "sha": "16f6a4a74b08620ea45b4d181314b0c9dd760f98",
+      "subject": "Add backtracking sudoku solver"
+    }
+  ],
+  "files": [
+    {
+      "additions": 29,
+      "binary": false,
+      "deletions": 0,
+      "path": "sudoku.py"
+    },
+    {
+      "additions": 24,
+      "binary": false,
+      "deletions": 0,
+      "path": "test_sudoku.py"
+    }
+  ],
+  "head_sha": "09e96efecb69b014b9b13afb406ecb6bcc844b46",
+  "policy": {
+    "denylist": [
+      ".github/workflows/"
+    ],
+    "passed": true,
+    "violations": []
+  },
+  "summary": {
+    "commit_count": 2,
+    "file_count": 2,
+    "total_additions": 53,
+    "total_deletions": 0
+  },
+  "workdir": "/tmp/mp11-evidence/wd-actor"
+}

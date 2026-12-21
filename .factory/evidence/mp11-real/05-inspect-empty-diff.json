@@ -1,0 +1,27 @@
+{
+  "base_sha": "07768dae875644c302392d2548882e0fce4733b8",
+  "commits": [],
+  "files": [],
+  "head_sha": "07768dae875644c302392d2548882e0fce4733b8",
+  "policy": {
+    "denylist": [
+      ".github/workflows/"
+    ],
+    "passed": false,
+    "violations": [
+      {
+        "commit_count": 0,
+        "detail": "the diff has no commits or no file changes; nothing to deliver",
+        "file_count": 0,
+        "rule": "empty_diff"
+      }
+    ]
+  },
+  "summary": {
+    "commit_count": 0,
+    "file_count": 0,
+    "total_additions": 0,
+    "total_deletions": 0
+  },
+  "workdir": "/tmp/mp11-evidence/wd-actor"
+}
