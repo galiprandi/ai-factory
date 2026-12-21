@@ -1,0 +1,7 @@
+# Shaper adjudication: MP-15 final evidence design + escalation-terminal correction
+
+Two adjudications after the post-fix rounds:
+
+1. **Escalation-terminal semantics — in-scope correction**: the retry machinery cannot distinguish request_human_help escalation from crash/non-delivery, so an escalating builder job gets re-dispatched — two agent runs and two intervention requests burned for one impossible pitch. This violates the spirit of appetite item 5's escalation semantics: a job that escalates through the mediated channel is terminally escalated, not retryable. Adjudicated as correction-in-scope of MP-15.
+
+2. **Correction-loop evidence design**: five honest trials prove traps predicated on builder error never spring against this harness — the builder is too competent and now correctly surfaces/escalates. Continuing to burn agent time on error-traps is waste. Adjudicated design: the deficiency is seeded as a documented fixture — a deliberately deficient implementation PR is created manually (fixture authorship, honestly disclosed) and its implementation.completed ingested through the existing manual-actor path; everything downstream is the REAL automated chain: real audit reject, real correction dispatch, real agent correction, real re-audit convergence. Only the deficiency seed is fixture. This satisfies item 8's spirit — end-to-end correction-loop firing — with the deviation journalized here.
