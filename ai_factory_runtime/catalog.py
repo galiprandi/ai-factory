@@ -54,6 +54,18 @@ class GitDeliverySpec:
 
 
 @dataclass(frozen=True)
+class AuditSpec:
+    """MP-15 catalog schema extension: declares an actor an auditor.
+
+    Presence of this spec switches the job lifecycle to the audit wrapper:
+    causal pitch lookup -> audit input acquisition through the adapter ->
+    containerized semantic judgment -> mechanical verdict validation ->
+    audit.completed emission. The spec carries no semantic configuration;
+    it is a lifecycle marker. Unknown fields are rejected fail-closed.
+    """
+
+
+@dataclass(frozen=True)
 class ActorEntry:
     catalog_identity: str
     actor_identity_suffix: str
@@ -61,6 +73,7 @@ class ActorEntry:
     expected_completion_fact_types: tuple[str, ...]
     runtime: RuntimeSpec
     git: GitDeliverySpec | None = None
+    audit: AuditSpec | None = None
 
     @property
     def actor_urn(self) -> str:
@@ -155,7 +168,7 @@ def load_actor_catalog(
             "expected_completion_fact_types",
             "runtime",
         }
-        allowed_actor = required_actor | {"git"}
+        allowed_actor = required_actor | {"git", "audit"}
         unknown_actor = sorted(set(actor_doc) - allowed_actor)
         if unknown_actor:
             _fail(catalog_path, f"{label} has unknown fields: {', '.join(unknown_actor)}")
@@ -222,6 +235,14 @@ def load_actor_catalog(
             if branch_prefix.endswith("/") or branch_prefix.startswith("/") or ".." in branch_prefix or " " in branch_prefix:
                 _fail(catalog_path, f"{label}.git.branch_prefix has unsupported syntax")
             git_spec = GitDeliverySpec(actor_name=actor_name, actor_email=actor_email, branch_prefix=branch_prefix)
+        audit_spec: AuditSpec | None = None
+        if "audit" in actor_doc:
+            audit_doc = _required_object(actor_doc["audit"], f"{label}.audit", catalog_path)
+            if audit_doc:
+                _fail(catalog_path, f"{label}.audit carries unknown fields: {', '.join(sorted(audit_doc))}")
+            if git_spec is not None:
+                _fail(catalog_path, f"{label} cannot be both git-enabled and an auditor")
+            audit_spec = AuditSpec()
 
         actors.append(
             ActorEntry(
@@ -230,6 +251,7 @@ def load_actor_catalog(
                 reacts_to=reacts_to,
                 expected_completion_fact_types=expected,
                 git=git_spec,
+                audit=audit_spec,
                 runtime=RuntimeSpec(
                     image=image,
                     command=command,

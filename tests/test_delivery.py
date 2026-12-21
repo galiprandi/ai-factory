@@ -199,6 +199,17 @@ class PromptTemplateTest(unittest.TestCase):
         self.assertIn("Delivery is not your job", prompt)
         self.assertIn("request_human_help", prompt)
 
+    def test_prompt_makes_contradiction_a_stop_condition(self):
+        # Adjudicated (silent-reconciliation defect): internal contradiction must
+        # stop the builder into request_human_help, never a self-authored reshape.
+        prompt = build_prompt(pitch_text="x")
+        self.assertIn("STOP CONDITION", prompt)
+        self.assertIn("contradict", prompt)
+        self.assertIn("Do NOT implement a reconciliation", prompt)
+        self.assertIn("request_human_help", prompt)
+        # mere ambiguity may be reconciled but never silently
+        self.assertIn("never reconcile silently", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

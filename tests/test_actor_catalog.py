@@ -17,7 +17,7 @@ class ActorCatalogTest(unittest.TestCase):
     def test_repository_catalog_has_fixture_echo_and_mp14_builder_entries(self):
         catalog = load_actor_catalog(CATALOG_PATH)
         self.assertEqual(catalog.catalog_version, 1)
-        self.assertEqual(len(catalog.actors), 2)
+        self.assertEqual(len(catalog.actors), 3)
         actor = catalog.actors[0]
         self.assertEqual(actor.catalog_identity, "fixture.echo.v1")
         self.assertEqual(actor.actor_identity_suffix, "fixture.echo")
@@ -36,6 +36,15 @@ class ActorCatalogTest(unittest.TestCase):
         assert builder.git is not None
         self.assertEqual(builder.git.actor_name, "ai-factory-builder")
         self.assertTrue(builder.git.branch_prefix)
+        self.assertIsNone(builder.audit)
+        auditor = catalog.actors[2]
+        self.assertEqual(auditor.catalog_identity, "auditor.devin.v1")
+        self.assertEqual(auditor.reacts_to, ("ai_factory.implementation.completed.v1",))
+        self.assertEqual(auditor.expected_completion_fact_types, ("ai_factory.audit.completed.v1",))
+        self.assertEqual(auditor.runtime.image, "ai-factory-auditor-devin:local")
+        self.assertEqual(auditor.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
+        self.assertIsNone(auditor.git)
+        self.assertIsNotNone(auditor.audit)
 
     def test_missing_catalog_fails_closed(self):
         with self.assertRaisesRegex(ActorCatalogError, "missing"):

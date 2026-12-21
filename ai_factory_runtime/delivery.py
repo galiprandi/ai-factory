@@ -30,6 +30,7 @@ from typing import Any
 from ai_factory_github import (
     AdapterError,
     PatSecret,
+    count_commits,
     inspect_diff,
     open_pr,
     prepare_workdir,
@@ -63,6 +64,15 @@ class DeliveryContext:
     base_sha: str
     prepare_receipt: dict[str, Any]
     pitch_title: str = "approved pitch"
+    # MP-15 correction-cycle fields. ``prompt`` carries the fully rendered
+    # agent prompt (builder or correction); ``causation_event`` overrides the
+    # completion fact causation (correction completions are caused by the
+    # rejecting audit fact); ``pre_agent_head`` anchors the new-commit
+    # non-delivery check when continuing an existing delivery branch.
+    prompt: str | None = None
+    causation_event: dict[str, Any] | None = None
+    pre_agent_head: str | None = None
+    correction_cycle: int = 0
 
 
 def branch_for_event(branch_prefix: str, event_id: str) -> str:
@@ -76,11 +86,16 @@ def prepare_delivery(
     job_id: str,
     workdir_root: Path,
     secret: PatSecret,
+    correction: dict[str, Any] | None = None,
 ) -> DeliveryContext:
     """Parse the routing block and clone the credential-free workdir.
 
     Raises ``RoutingBlockError`` (fail closed, no dispatch) or
     ``AdapterError``. Never guesses missing routing data.
+
+    In correction mode (MP-15) the workdir is checked out on the existing
+    delivery branch so the builder continues the same pull request thread;
+    the diff base is the merge-base with the pitch's base branch.
     """
 
     git = actor.git
@@ -89,12 +104,19 @@ def prepare_delivery(
     pitch_text = str(triggering_event.get("data", {}).get("pitch_text", ""))
     routing = parse_routing_block(pitch_text)
     workdir = Path(workdir_root) / job_id
+    checkout_ref = None
+    base_ref = None
+    if correction is not None:
+        checkout_ref = str(correction["branch"])
+        base_ref = f"origin/{routing.base_branch}"
     receipt = prepare_workdir(
         repo=routing.target_repository,
         workdir=workdir,
         actor_name=git.actor_name,
         actor_email=git.actor_email,
         secret=secret,
+        checkout_ref=checkout_ref,
+        base_ref=base_ref,
     )
     # The containerized agent runtime does not necessarily execute with the
     # host user's uid, and image users are ephemeral. The workdir is a fresh
@@ -112,16 +134,34 @@ def prepare_delivery(
     if chmod.returncode != 0:
         shutil.rmtree(workdir, ignore_errors=True)
         raise DeliveryError(f"cannot widen workdir permissions for container access: {chmod.stderr.strip()}")
-    return DeliveryContext(
+    if correction is not None:
+        branch = str(correction["branch"])
+    else:
+        branch = branch_for_event(git.branch_prefix, str(triggering_event["id"]))
+    context = DeliveryContext(
         routing=routing,
         workdir=workdir,
-        branch=branch_for_event(git.branch_prefix, str(triggering_event["id"])),
+        branch=branch,
         actor_name=git.actor_name,
         actor_email=git.actor_email,
         base_sha=str(receipt["base_sha"]),
         prepare_receipt=receipt,
         pitch_title=str(triggering_event.get("data", {}).get("title", "approved pitch")),
     )
+    if correction is not None:
+        from ai_factory_runtime.audit import build_correction_prompt
+
+        context.prompt = build_correction_prompt(
+            pitch_text=pitch_text,
+            findings=str(correction["findings"]),
+            cycle=int(correction["cycle"]),
+        )
+        context.causation_event = correction.get("causation_event")
+        context.pre_agent_head = receipt.get("checkout_sha") or None
+        context.correction_cycle = int(correction["cycle"])
+    else:
+        context.prompt = build_prompt(pitch_text=pitch_text)
+    return context
 
 
 def finalize_delivery(context: DeliveryContext, *, secret: PatSecret) -> dict[str, Any]:
@@ -145,7 +185,19 @@ def finalize_delivery(context: DeliveryContext, *, secret: PatSecret) -> dict[st
         actor_name=context.actor_name,
         actor_email=context.actor_email,
     )
-    if report["summary"]["commit_count"] == 0 or report["summary"]["file_count"] == 0:
+    if context.pre_agent_head is not None:
+        # Correction cycle: the branch already carries prior-cycle commits, so
+        # non-delivery means no NEW commits since the pre-agent checkout state.
+        new_commits = count_commits(
+            workdir=context.workdir,
+            base_sha=context.pre_agent_head,
+        )
+        if new_commits == 0:
+            raise NonDeliveryError(
+                "correction-cycle agent exited without delivering any new commits on the "
+                f"continuation branch (pre-agent head {context.pre_agent_head[:12]})"
+            )
+    elif report["summary"]["commit_count"] == 0 or report["summary"]["file_count"] == 0:
         raise NonDeliveryError(
             "agent exited without delivering any committed changes: "
             f"commit_count={report['summary']['commit_count']} "
@@ -202,6 +254,8 @@ PROMPT_TEMPLATE = """You are the AI factory builder agent. You implement exactly
 - You have NO credentials and no network access to the remote git host. Do not attempt to push, fetch, pull, or configure remotes or credential helpers. Delivery is not your job: the factory delivers your committed work mechanically after you finish.
 - Do not look for or use any credentials, tokens, or secrets. The credential file mounted for your own agent runtime authentication is outside {workdir} and must never be read, copied, printed, or committed.
 - Implement exactly what the pitch requires, nothing more. Respect the pitch's out-of-scope section.
+- STOP CONDITION — internal contradiction: if the pitch's requirements contradict each other so that no implementation can satisfy all of them as written, the pitch is impossible as approved. Do NOT implement a reconciliation or reinterpretation of your own — you are not the author of the pitch. Instead use the request_human_help tool with a precise summary naming the contradictory requirements, then finish your turn without implementing.
+- Mere ambiguity or underspecification (not contradiction) may be resolved with normal engineering judgment, but every such resolution must be surfaced explicitly in your final message and in your commit messages — never reconcile silently.
 - When the implementation is complete and committed locally, finish your turn. If you cannot complete the work, use the request_human_help tool with a precise summary and context, then finish your turn.
 """
 

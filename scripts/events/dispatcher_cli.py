@@ -41,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--group-id", default="ai-factory-actor-dispatcher")
         command.add_argument("--state-path", default=".factory/dispatcher-state/dedup-store.json")
         command.add_argument("--job-log-root", default=".factory/dispatcher-state/job-logs")
+        command.add_argument("--workdir-root", default=".factory/dispatcher-state/workdirs")
         command.add_argument("--catalog-path", default="contracts/actors/actor-catalog.v1.json")
         command.add_argument("--backoff-seconds", nargs=2, type=float, default=[60.0, 300.0], metavar=("FIRST", "SECOND"))
         command.add_argument("--poll-seconds", type=float, default=0.2)
@@ -61,6 +62,7 @@ def make_dispatcher(args: argparse.Namespace) -> Dispatcher:
         catalog_path=Path(args.catalog_path),
         fixture_mode=args.fixture_mode,
         job_log_root=Path(args.job_log_root),
+        workdir_root=Path(args.workdir_root),
     )
     return Dispatcher(config)
 

@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-12/13 fixture entry plus the MP-14 production builder entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper.",
+  "description": "MP-12/13 fixture entry, the MP-14 production builder entry, and the MP-15 auditor entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper; the auditor reacts to implementation.completed facts and emits validated audit.completed verdicts.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -50,6 +50,30 @@
         "actor_email": "ai-factory-builder@ai-factory.local",
         "branch_prefix": "ai-factory"
       }
+    },
+    {
+      "catalog_identity": "auditor.devin.v1",
+      "actor_identity_suffix": "auditor.devin",
+      "reacts_to": [
+        "ai_factory.implementation.completed.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.audit.completed.v1"
+      ],
+      "runtime": {
+        "image": "ai-factory-auditor-devin:local",
+        "command": [
+          "devin",
+          "acp",
+          "--model",
+          "swe-2-1-medium"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "2g",
+        "pids_limit": 256,
+        "timeout_seconds": 3600
+      },
+      "audit": {}
     }
   ]
 }

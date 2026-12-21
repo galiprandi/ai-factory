@@ -39,6 +39,11 @@ class JobResult:
     log_path: Path
     started_at: float
     finished_at: float
+    # MP-15 escalation-terminal semantics: when the agent escalated through the
+    # mediated request_human_help channel, the dispatcher sets the intervention
+    # fact id here so the retry machinery can terminate the chain instead of
+    # re-dispatching. Construction in this module never sets it.
+    mediated_escalation_id: str | None = None
 
 
 class RecordingClient:
@@ -292,7 +297,11 @@ class AcpDockerRuntime:
             )
 
         if delivery is not None:
-            prompt = build_prompt(
+            # MP-15: delivery/audit contexts carry their fully rendered prompt
+            # (builder pitch prompt, correction prompt, or audit prompt). The
+            # fallback keeps the MP-14 builder behavior for contexts built
+            # before the field existed.
+            prompt = getattr(delivery, "prompt", None) or build_prompt(
                 pitch_text=str(triggering_event.get("data", {}).get("pitch_text", ""))
             )
         else:

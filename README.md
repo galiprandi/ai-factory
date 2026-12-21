@@ -20,6 +20,8 @@ MP-12/13 adds the first automated actor-runtime link: a strictly validated fixtu
 
 MP-14 adds the first real actor: the Builder. The dispatcher reacts to `pitch.approved`, prepares a credential-free workdir through the MP-11 adapter, launches an ephemeral container running the real Devin CLI harness over ACP, and the deterministic delivery layer inspects the diff, pushes the branch, opens the PR, and emits `implementation.completed` — mechanically, with no semantic judgment anywhere in the runtime.
 
+MP-15 closes the quality loop: the Auditor. When the Builder emits `implementation.completed`, an ephemeral containerized auditor agent independently evaluates the delivered work against the original pitch — reading the diff and executing the code inside its sandbox — and the runtime emits a validated `audit.completed` fact. Rejects re-dispatch the Builder with the findings as correction context on the same branch/PR, bounded to two correction cycles per implementation chain, escalating to humans when exhausted. Semantic judgment exists only inside the agent container; every deterministic component stays mechanical.
+
 ## MP-11 minimal GitHub adapter
 
 MP-11 implements the trust-boundary architecture journalized in
@@ -256,6 +258,78 @@ every artifact. Highlights:
   the adapter now sends the correct Basic `x-access-token` form (see the
   credential model section).
 
+## MP-15 Auditor v1 — first semantic validation actor
+
+MP-15 closes the quality loop opened in MP-14: the catalog gains `auditor.devin.v1` reacting to `ai_factory.implementation.completed.v1` and expecting `ai_factory.audit.completed.v1` as its completion fact. Input flow reverses compared to the Builder: the factory delivers context TO the auditor (pitch + diff + repository state) and the agent's only output is a mechanically validated verdict artifact. There is no semantic judgment in any deterministic component — verdicts come only from the agent and are validated mechanically before emission.
+
+### Auditor catalog entry and image
+
+The auditor entry uses image `ai-factory-auditor-devin:local` — same Devin harness lineage as the builder (`devin acp --model swe-2-1-medium`, Debian slim, the dumb pipe) plus `nodejs` so verification scripts can actually execute — with the same containment posture: no credentials, no broker configuration, read-only bind-mounted harness auth, ephemeral container. The catalog schema gains one optional actor field, `audit`, an empty-object lifecycle marker (mutually exclusive with `git`; unknown fields inside it fail closed):
+
+```json
+"audit": {}
+```
+
+Build with:
+
+```sh
+bash actors/auditor_devin/build-image.sh ai-factory-auditor-devin:local
+```
+
+### Caused facts as cross-stage triggers
+
+The dispatcher's trigger acceptance is refined: a caused fact whose type is a catalogued trigger of a *different* lifecycle stage is legitimate new work — `implementation.completed` (caused by a pitch) now triggers the auditor. An actor's own completion fact type never re-triggers that actor, so fixture-style type loops stay impossible. Actor selection itself remains purely type-based.
+
+### Audit input acquisition
+
+For auditor actors the deterministic delivery layer (`ai_factory_runtime/audit.py`) fetches the audit input through the MP-11 adapter's credentialed boundary — never through the agent:
+
+1. **Causal chain lookup**: the causation chain of the `implementation.completed` fact is walked backwards through a bus replay until the causally-upstream `pitch.approved` is reached. Broken chains (missing causation events, no pitch at the root) fail closed before any container runs — the audit never evaluates against a stale or wrong pitch. The same walk counts the implementation facts in the chain (the builder runs so far), which is the correction budget input. The implementation's repository is cross-checked against the pitch routing block.
+2. **Credential-free workdir**: the adapter clones the repository, checks out the audited commit, computes the delivered diff against the merge-base with the pitch's base branch, and packages the audit directory — scan-verified credential-free exactly like builder workdirs. The agent never touches credentials.
+3. **Container layout** (mounted at `/work`): `repo/` — the full repository state at the audited commit including `.git`; `pitch.md` — the exact pitch text; `diff.patch` — the delivered diff; the agent writes its verdict to `/work/verdict.json`.
+
+The adapter grows read-only extensions for this: `prepare_workdir` accepts `checkout_ref`/`base_ref` (checkout any ref; merge-base diff anchoring), plus `diff_patch` and `count_commits` helpers. No credentialed write operations are involved in audit input acquisition.
+
+### Audit prompt template
+
+The auditor prompt (`build_audit_prompt` in `ai_factory_runtime/audit.py`) instructs the agent to evaluate **business intent** — the pitch's goal and requirements, scope adherence (nothing required missing, nothing out-of-scope added), and the pitch's explicit constraints — and explicitly NOT code style, code quality, test quality, or security. It may execute the code inside its container as evidence-for-judgment (the repository state at the audited commit is provided for exactly this). The prompt fixes the exact verdict output path and format, including the causal binding: `audited_commit` must be the commit carried by the implementation fact being audited.
+
+### Verdict artifact format and emission path
+
+The verdict artifact is a strict JSON object written by the agent to `/work/verdict.json`:
+
+```json
+{"verdict": "pass", "findings": "<non-empty string>", "audited_commit": "<exact audited commit sha>"}
+```
+
+`verdict` is exactly `pass` or `reject`; no extra or missing keys are accepted. The runtime validates mechanically — schema-conformant, non-empty findings, causally bound (`audited_commit` must match exactly) — and only then emits `audit.completed` caused by the triggering `implementation.completed` fact, carrying `verdict`, `findings`, and `commit` per the unchanged contract v1 schema. An invalid or absent verdict is a **non-delivery failure**: nothing is emitted and the job flows into the existing MP-12/13 retry/escalation machinery unchanged. A machine-readable audit receipt is retained per job as `<job-id>.audit.json` next to the job log.
+
+### Correction loop
+
+The correction loop is dispatch choreography, not new machinery. After a verified `audit.completed` fact:
+
+- **Pass** requires no further action in v1 (logged, terminal).
+- **Reject** re-dispatches the Builder: the dispatcher creates a correction dispatch record keyed by the rejecting audit event id, whose triggering event is the original pitch (actor selection stays type-based) and whose correction context carries the audit findings, the continuation branch, the cycle number, and the causation override. The correction build:
+  - clones and checks out the **existing delivery branch** — corrections are additional commits on the same branch/PR, a single review thread;
+  - anchors the diff base at the merge-base with the base branch and requires **new** commits since the pre-agent checkout for its non-delivery check;
+  - receives the correction prompt (`build_correction_prompt`): the original pitch text, the audit findings, and binding continuation instructions;
+  - emits its `implementation.completed` **caused by the rejecting audit fact** — correction-cycle facts chain causally (pitch → implementation₁ → audit₁(reject) → implementation₂ → audit₂ …) and the chain is auditable in the projection.
+- **Bounded budget**: at most 2 correction cycles per implementation chain — 3 builder runs total, counted deterministically by the causation walk. When the budget is exhausted the dispatcher publishes exactly one `human_intervention.requested` caused by the final audit fact with full context (chain length, latest findings, branch, repository). The two retry budgets are distinct and documented: each individual job (builds, corrections, audits) keeps its own unchanged MP-12/13 technical retry budget of 3 attempts; the correction budget bounds semantic correction cycles across the chain and never resets the per-job technical budget.
+
+### Executing agent-written code inside the auditor container — accepted risk
+
+The auditor may execute arbitrary agent-written code inside its ephemeral container (accepted-risk surface, per the approved pitch): the container is sandboxed exactly like builder jobs (no privileges, resource limits, read-only rootfs, credential-free), holds no credentials and no broker access, and is destroyed after the job. Unrestricted egress remains the documented v1 laboratory posture.
+
+### End-to-end evidence reproduction
+
+The one-shot end-to-end evidence lives under `.factory/evidence/mp15/` (gitignored, regenerate with the harness):
+
+```sh
+.venv/bin/python scripts/events/mp15_evidence.py all
+```
+
+Phases: `positive` audits the existing real PR #2 `implementation.completed` on galiprandi/sudoku through the automated chain (historical bus facts are pre-seeded into the evidence dedup store as already-processed consumer onboarding — they were genuinely processed in MP-14 evidence or earlier; only the audit trigger is new work). `correction` ingests the shaper-authored `.factory/pitches/sudoku-inc-02-hint-system.pitch.md` live and captures the full chain: build, audit, correction cycles, convergence or budget-exhaustion escalation — whichever occurs, honestly. Real agent work takes real wall-clock time; the harness timeouts span hours, not seconds.
+
 ## MP-14 Builder v1 — first real actor
 
 MP-14 puts a real occupant into the MP-12/13 runtime: the catalog gains the production entry `builder.devin.v1` reacting to `ai_factory.pitch.approved.v1` and expecting `ai_factory.implementation.completed.v1` as its completion fact. The runtime grows a git-delivery lifecycle wrapper around the ACP job for actors declared git-enabled; the MP-11 adapter performs every credentialed operation host-side. The agent inside the container is pure compute: code in, commits out, one mediated help channel, nothing else. There is no semantic validation of agent work anywhere in the runtime or dispatcher — that is a future Auditor actor's job.
@@ -315,11 +389,13 @@ Model selection is `swe-2-1-medium`, pinned twice: `--model swe-2-1-medium` in t
 
 The agent receives exactly one mediated tool: `request_human_help(summary, context)`. Wire mechanics: the runtime passes one MCP stdio server (`factory-mediator`) to the Devin ACP session; the in-container component (`/pipe/dumb_pipe_mcp.py`) is a dumb pipe that forwards invocations as JSON POSTs to a per-job host-side mediation service. All validation and publishing live host-side in `ai_factory_runtime/mediator.py`: payloads are validated against the `human_intervention.requested.v1` contract and published through the validated SDK path, caused by the triggering pitch. Invalid payloads are rejected with an error result and never published. The container never receives broker configuration of any kind.
 
+**Escalation-terminal semantics** (MP-15, adjudicated): a job whose agent invokes `request_human_help` through the mediated channel is *terminally escalated*. The intervention fact is published host-side at invocation time; when the job ends, the dispatcher marks the record `escalated` with that intervention id and the chain halts awaiting human resolution. Such a job is **never** retried as non-delivery and never re-dispatched — exactly one `human_intervention.requested` per escalation, no repeat agent runs — because the agent itself declared the work blocked or the pitch impossible, so retrying the same input is pointless by construction. The escalation supersedes even a clean exit: committed-but-undelivered work is discarded rather than pushed, since the agent's own escalation declares it unresolved. The only way forward is the unchanged human resolution path (`human_intervention.resolved` caused by the intervention fact), which re-dispatches the original trigger. This applies identically to builder/correction jobs and audit jobs, and is distinct from dispatcher-initiated retry-exhaustion escalations, which unchangedly terminate jobs that never escalated themselves.
+
 The runtime's ACP client auto-approves permission requests inside ephemeral jobs: there is no human in the loop inside a job, and the containment boundary is the container plus the credential-free workdir, not per-action interactive approval.
 
 ### Prompt template
 
-The builder prompt (`build_prompt` in `ai_factory_runtime/delivery.py`) embeds the complete approved pitch text plus binding working instructions: work only inside `/work`; git identity is already configured; commit locally with `git -C /work`; never push/fetch/pull or touch remotes or credential helpers — delivery is not the agent's job; never read or use credentials; implement exactly the pitch, respect its out-of-scope section; use `request_human_help` when blocked, then finish.
+The builder prompt (`build_prompt` in `ai_factory_runtime/delivery.py`) embeds the complete approved pitch text plus binding working instructions: work only inside `/work`; git identity is already configured; commit locally with `git -C /work`; never push/fetch/pull or touch remotes or credential helpers — delivery is not the agent's job; never read or use credentials; implement exactly the pitch, respect its out-of-scope section; use `request_human_help` when blocked, then finish. MP-15 adds two adjudicated behavioral rules: an internal contradiction between requirements is a STOP condition (escalate, never self-reconcile — the builder is not the pitch's author), while mere ambiguity may be resolved with engineering judgment but must be surfaced explicitly, never silently. The auditor prompt symmetrically judges requirements as written: contradictory requirements make the pitch unsatisfiable by construction and mandate reject, however sensible the builder's reconciliation.
 
 ### Accepted egress risk (documented laboratory posture)
 

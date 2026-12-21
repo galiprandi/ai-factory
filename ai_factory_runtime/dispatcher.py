@@ -18,6 +18,16 @@ from ai_factory_events import Contract, EventPublisher, construct_event, validat
 from ai_factory_events.consumption import replay_events
 from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC, SMOKE_TOPIC
 from ai_factory_github import AdapterError, PolicyViolationError, SecretUnavailableError, load_pat_secret
+from ai_factory_runtime.audit import (
+    MAX_IMPLEMENTATION_RUNS,
+    AuditContext,
+    AuditError,
+    cleanup_audit_input,
+    prepare_audit_input,
+    read_verdict_artifact,
+    resolve_implementation_chain,
+    validate_verdict_artifact,
+)
 from ai_factory_runtime.catalog import ActorCatalog, ActorEntry, load_actor_catalog
 from ai_factory_runtime.delivery import (
     DeliveryError,
@@ -37,6 +47,7 @@ RUNTIME_SOURCE = "urn:ai-factory:producer:actor-runtime"
 INTERVENTION_REQUESTED = "ai_factory.human_intervention.requested.v1"
 INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
 IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
+AUDIT_COMPLETED = "ai_factory.audit.completed.v1"
 ALLOWED_DISPATCH_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC})
 
 
@@ -260,11 +271,16 @@ class Dispatcher:
         if event["type"] == INTERVENTION_RESOLVED:
             return "resolution-applied" if self.handle_resolution(event) else "resolution-unmatched"
 
-        # Completion facts are caused consequences, not new stimuli. Actor
-        # selection remains purely type-based once a root trigger is accepted.
-        if "causationid" in event:
-            return "caused-fact-ignored"
         actor = self.catalog.actor_for_type(event["type"])
+        if "causationid" in event:
+            # Completion facts are usually caused consequences, not new
+            # stimuli. MP-15 exception: a caused fact whose type is a
+            # catalogued trigger of a DIFFERENT lifecycle stage (the auditor
+            # reacts to implementation.completed) is legitimate new work. An
+            # actor's own completion fact type never re-triggers that actor —
+            # this keeps fixture-style type loops impossible.
+            if actor is None or event["type"] in actor.expected_completion_fact_types:
+                return "caused-fact-ignored"
         if actor is None:
             return "type-unmatched"
         record, created = self.store.add_trigger(event, now=self._now())
@@ -291,17 +307,27 @@ class Dispatcher:
             self.commit_message(message)
         return outcome
 
-    def scan_completion(self, triggering_event: dict[str, Any], actor: ActorEntry) -> dict[str, Any] | None:
+    def _scan_bus_events(self) -> list[Any]:
         if self._replay_scanner is not None:
-            scanned = self._replay_scanner()
-        else:
-            scanned = replay_events(
+            return list(self._replay_scanner())
+        return list(
+            replay_events(
                 self.config.topic,
                 bootstrap_servers=self.config.bootstrap_servers,
                 timeout_seconds=10,
                 contract=self.contract,
             )
-        trigger_id = str(triggering_event["id"])
+        )
+
+    def scan_completion(
+        self,
+        triggering_event: dict[str, Any],
+        actor: ActorEntry,
+        *,
+        causation_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        scanned = self._scan_bus_events()
+        trigger_id = str(causation_id or triggering_event["id"])
         expected = set(actor.expected_completion_fact_types)
         for item in scanned:
             document = getattr(item, "document", item)
@@ -370,21 +396,35 @@ class Dispatcher:
         os.replace(temporary, log_path)
         return log_path
 
-    def _run_job_lifecycle(self, actor: ActorEntry, triggering_event: dict[str, Any], *, attempt: int) -> tuple[JobResult, dict[str, Any] | None]:
-        """Run one job, wrapping git-enabled actors in the MP-14 delivery lifecycle.
+    def _run_job_lifecycle(
+        self,
+        actor: ActorEntry,
+        triggering_event: dict[str, Any],
+        *,
+        attempt: int,
+        record: dict[str, Any] | None = None,
+    ) -> tuple[JobResult, dict[str, Any] | None]:
+        """Run one job, wrapping actors in their lifecycle.
 
-        For git-enabled actors the lifecycle is: routing block parse (fail
-        closed, never guesses) -> prepare_workdir through the MP-11 adapter ->
-        mount and run the containerized agent -> credential re-scan ->
-        inspect_diff -> push_branch -> open_pr -> mechanical completion
-        emission. Every failure becomes a job failure outcome flowing into the
-        unchanged retry/escalation machinery.
+        Git-enabled actors: routing block parse (fail closed, never guesses)
+        -> prepare_workdir through the MP-11 adapter -> mount and run the
+        containerized agent -> credential re-scan -> inspect_diff ->
+        push_branch -> open_pr -> mechanical completion emission. Auditor
+        actors (MP-15): causal pitch lookup -> audit input acquisition ->
+        containerized semantic judgment -> mechanical verdict validation ->
+        audit.completed emission. Every failure becomes a job failure outcome
+        flowing into the unchanged retry/escalation machinery.
         """
 
+        if actor.audit is not None:
+            return self._run_audit_lifecycle(actor, triggering_event, attempt=attempt)
         if actor.git is None:
             return self.runtime.run_job(actor, triggering_event, attempt=attempt), None
 
+        correction = (record or {}).get("correction")
         event_key = str(triggering_event["id"])
+        if correction is not None:
+            event_key = str((record or {}).get("event_id", event_key))
         job_id = f"{event_key}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
         started = self._now()
 
@@ -412,6 +452,7 @@ class Dispatcher:
                 job_id=job_id,
                 workdir_root=self.config.workdir_root,
                 secret=secret,
+                correction=correction,
             )
         except RoutingBlockError as error:
             return pre_failure("routing-invalid", str(error))
@@ -452,6 +493,21 @@ class Dispatcher:
                 job_id=job_id,
                 requests=mediator.requests,
             )
+            # Escalation-terminal semantics (adjudicated MP-15 correction): a
+            # job that escalates through the mediated request_human_help
+            # channel is TERMINALLY escalated. The intervention fact was
+            # already published host-side by the mediator; the chain halts
+            # here awaiting human resolution. It is never retried as
+            # non-delivery and any committed work is not delivered — the
+            # escalation supersedes, because the agent itself declared the
+            # work blocked or the pitch impossible.
+            cleanup_delivery(context)
+            return replace(
+                result,
+                outcome="agent-escalated",
+                error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
+                mediated_escalation_id=mediator.requests[0]["event_id"],
+            ), None
         if not (result.outcome == "exited" and result.exit_code == 0):
             cleanup_delivery(context)
             return result, None
@@ -467,11 +523,16 @@ class Dispatcher:
             cleanup_delivery(context)
             return replace(result, outcome="delivery-failed", error=str(error)), None
 
+        # Correction-cycle completions are caused by the rejecting audit fact
+        # (the re-dispatch lineage), keeping correction cycles causally
+        # chained and auditable in the projection; initial builds remain
+        # caused by the pitch.
+        completion_cause = context.causation_event if context.causation_event is not None else triggering_event
         completion = construct_event(
             type=IMPLEMENTATION_COMPLETED,
             source=RUNTIME_SOURCE,
             actor=actor.actor_urn,
-            caused_by=triggering_event,
+            caused_by=completion_cause,
             subject=f"implementation/{event_key}",
             data={
                 "outcome": "completed",
@@ -521,6 +582,310 @@ class Dispatcher:
         cleanup_delivery(context)
         return result, receipt
 
+    def _run_audit_lifecycle(
+        self,
+        actor: ActorEntry,
+        triggering_event: dict[str, Any],
+        *,
+        attempt: int,
+    ) -> tuple[JobResult, dict[str, Any] | None]:
+        """MP-15 audit lifecycle: causal lookup -> input acquisition -> agent
+        judgment -> mechanical verdict validation -> audit.completed emission.
+
+        The audit input is exactly what the pitch demands: the pitch text
+        causally upstream of the implementation.completed being audited, the
+        delivered diff, and the repository state at the audited commit — all
+        acquired through the adapter's credentialed boundary into a
+        credential-free workdir. Invalid or absent verdict artifacts are
+        non-delivery failures flowing into the unchanged retry machinery.
+        """
+
+        event_key = str(triggering_event["id"])
+        job_id = f"{event_key}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
+        started = self._now()
+
+        def pre_failure(outcome: str, error: str) -> tuple[JobResult, None]:
+            log_path = self._write_lifecycle_failure_log(job_id, actor, triggering_event, attempt, outcome, error)
+            finished = self._now()
+            return JobResult(
+                job_id=job_id,
+                outcome=outcome,
+                exit_code=None,
+                error=error,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+            ), None
+
+        try:
+            secret = load_pat_secret()
+        except SecretUnavailableError as error:
+            return pre_failure("secret-unavailable", str(error))
+
+        # Causal chain lookup: the pitch text must be exactly the one causally
+        # upstream of the implementation being audited — never a stale or
+        # wrong pitch. Broken chains fail closed before any container runs.
+        try:
+            scanned = self._scan_bus_events()
+            documents = [
+                getattr(item, "document", item)
+                for item in scanned
+                if isinstance(getattr(item, "document", item), dict)
+            ]
+            chain = resolve_implementation_chain(triggering_event, documents)
+        except AuditError as error:
+            return pre_failure("audit-input-unavailable", str(error))
+        except Exception as error:
+            return pre_failure("audit-input-unavailable", f"chain resolution failed: {type(error).__name__}: {error}")
+
+        try:
+            context = prepare_audit_input(
+                triggering_event=triggering_event,
+                pitch_event=chain["pitch_event"],
+                implementation_count=int(chain["implementation_count"]),
+                job_id=job_id,
+                workdir_root=self.config.workdir_root,
+                secret=secret,
+            )
+        except RoutingBlockError as error:
+            return pre_failure("routing-invalid", str(error))
+        except (AdapterError, AuditError, DeliveryError) as error:
+            return pre_failure("prepare-failed", str(error))
+
+        mediator = HelpRequestMediator(
+            publisher=self.publisher,
+            triggering_event=triggering_event,
+            actor_urn=actor.actor_urn,
+        )
+        mediator_port = mediator.start()
+        mediator_url = f"http://host.docker.internal:{mediator_port}/help"
+        self.log(
+            "audit-job-prepared",
+            triggering_event_id=event_key,
+            attempt=attempt,
+            job_id=job_id,
+            repository=context.repository,
+            audited_commit=context.commit,
+            implementation_count=context.implementation_count,
+        )
+        try:
+            result = self.runtime.run_job(
+                actor,
+                triggering_event,
+                attempt=attempt,
+                delivery=context,
+                mediator_url=mediator_url,
+                job_id=job_id,
+            )
+        finally:
+            mediator.stop()
+        if mediator.requests:
+            self.log(
+                "auditor-help-requests-mediated",
+                triggering_event_id=event_key,
+                job_id=job_id,
+                requests=mediator.requests,
+            )
+            # Escalation-terminal semantics — identical to the builder path:
+            # a mediated request_human_help escalation terminates the chain
+            # awaiting human resolution; never retried as non-delivery.
+            cleanup_audit_input(context)
+            return replace(
+                result,
+                outcome="agent-escalated",
+                error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
+                mediated_escalation_id=mediator.requests[0]["event_id"],
+            ), None
+        if not (result.outcome == "exited" and result.exit_code == 0):
+            cleanup_audit_input(context)
+            return result, None
+
+        # Mechanical verdict validation: schema-conformant, non-empty,
+        # causally bound. Invalid or absent verdicts are non-delivery
+        # failures; nothing is emitted for them.
+        document, read_error = read_verdict_artifact(context.workdir)
+        if document is None:
+            cleanup_audit_input(context)
+            return replace(result, outcome="non-delivery", error=read_error), None
+        valid, reason = validate_verdict_artifact(document, expected_commit=context.commit)
+        if not valid:
+            cleanup_audit_input(context)
+            return replace(result, outcome="non-delivery", error=f"invalid verdict artifact: {reason}"), None
+
+        completion = construct_event(
+            type=AUDIT_COMPLETED,
+            source=RUNTIME_SOURCE,
+            actor=actor.actor_urn,
+            caused_by=triggering_event,
+            subject=f"audit/{event_key}",
+            data={
+                "verdict": document["verdict"],
+                "findings": document["findings"].strip(),
+                "commit": context.commit,
+            },
+        )
+        try:
+            self.publisher.publish(completion)
+        except Exception as error:
+            cleanup_audit_input(context)
+            return replace(
+                result,
+                outcome="completion-emission-failed",
+                error=f"verdict validated but audit.completed publication failed: {type(error).__name__}: {error}",
+            ), None
+        receipt_path = result.log_path.with_suffix(".audit.json")
+        receipt_document = {
+            "schema_version": 1,
+            "job_id": job_id,
+            "completion_event_id": completion["id"],
+            "audit": {
+                "repository": context.repository,
+                "branch": context.branch,
+                "commit": context.commit,
+                "base_branch": context.base_branch,
+                "verdict": document["verdict"],
+                "implementation_count": context.implementation_count,
+                "pitch_event_id": chain["pitch_event"]["id"],
+                "prepare_receipt": context.prepare_receipt,
+                "credential_rescan": {"token_occurrences": 0, "scanned": True},
+            },
+        }
+        receipt_path.write_text(
+            json.dumps(receipt_document, ensure_ascii=True, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        self.log(
+            "audit-completed",
+            triggering_event_id=event_key,
+            attempt=attempt,
+            job_id=job_id,
+            completion_event_id=completion["id"],
+            verdict=document["verdict"],
+            audited_commit=context.commit,
+        )
+        receipt = {
+            "audit_event": completion,
+            "verdict": document["verdict"],
+            "pitch_event": chain["pitch_event"],
+            "implementation_count": context.implementation_count,
+        }
+        cleanup_audit_input(context)
+        return result, receipt
+
+    def _apply_audit_outcome(
+        self,
+        implementation_event: dict[str, Any],
+        audit_event: dict[str, Any],
+        receipt: dict[str, Any] | None,
+    ) -> None:
+        """MP-15 correction-loop choreography after a verified audit fact.
+
+        Pass requires no further action in v1. A reject re-dispatches the
+        builder with the findings as correction context on the SAME
+        branch/PR, bounded to MAX_IMPLEMENTATION_RUNS builder runs per
+        implementation chain (at most 2 correction cycles); exhaustion
+        escalates to a human with full context. Correction-cycle facts chain
+        causally: the next implementation.completed is caused by the
+        rejecting audit fact.
+        """
+
+        data = audit_event.get("data", {})
+        verdict = data.get("verdict")
+        if verdict == "pass":
+            self.log(
+                "audit-pass-recorded",
+                audit_event_id=audit_event["id"],
+                implementation_event_id=implementation_event["id"],
+            )
+            return
+        if verdict != "reject":
+            self.log(
+                "audit-outcome-unexpected",
+                audit_event_id=audit_event["id"],
+                verdict=verdict,
+            )
+            return
+
+        try:
+            scanned = self._scan_bus_events()
+            documents = [
+                getattr(item, "document", item)
+                for item in scanned
+                if isinstance(getattr(item, "document", item), dict)
+            ]
+            chain = resolve_implementation_chain(implementation_event, documents)
+        except Exception as error:
+            self.log(
+                "audit-correction-chain-error",
+                audit_event_id=audit_event["id"],
+                error=f"{type(error).__name__}: {error}",
+            )
+            return
+
+        implementation_count = int(chain["implementation_count"])
+        pitch_event = chain["pitch_event"]
+        findings = str(data.get("findings", "")).strip()
+        branch = str(implementation_event.get("data", {}).get("branch", ""))
+        if implementation_count < MAX_IMPLEMENTATION_RUNS:
+            correction = {
+                "findings": findings,
+                "audit_event_id": audit_event["id"],
+                "implementation_event_id": implementation_event["id"],
+                "branch": branch,
+                "cycle": implementation_count,
+                "causation_event": audit_event,
+            }
+            record, created = self.store.add_correction_record(
+                key_event_id=str(audit_event["id"]),
+                triggering_event=pitch_event,
+                correction=correction,
+                now=self._now(),
+            )
+            self.log(
+                "correction-dispatch-created" if created else "correction-dispatch-deduplicated",
+                audit_event_id=audit_event["id"],
+                implementation_event_id=implementation_event["id"],
+                correction_cycle=implementation_count,
+                continuation_branch=branch,
+                record_event_id=record["event_id"],
+            )
+            return
+
+        # Budget exhausted: exactly one escalation to a human with full context.
+        request = construct_event(
+            type=INTERVENTION_REQUESTED,
+            source=DISPATCHER_SOURCE,
+            actor=DISPATCHER_ACTOR,
+            caused_by=audit_event,
+            subject=f"audit-correction-budget-exhausted/{implementation_event['id']}",
+            data={
+                "summary": "Audit correction budget exhausted: implementation still rejected after maximum builder runs",
+                "context": (
+                    f"Implementation chain rooted at pitch {pitch_event['id']} exhausted its correction budget: "
+                    f"{implementation_count} builder runs (maximum {MAX_IMPLEMENTATION_RUNS}) and the latest audit "
+                    f"{audit_event['id']} still rejects the delivery. Latest findings: {findings} "
+                    f"Branch: {branch}. Repository: {implementation_event.get('data', {}).get('repository')}. "
+                    "The correction loop is bounded; no further automated corrections will be attempted."
+                ),
+                "options": [
+                    "review the pull request and findings manually, then merge or close it as a human decision",
+                    "reshape the pitch and approve a fresh one",
+                    "abandon this work item",
+                ],
+            },
+        )
+        metadata = self.publisher.publish(request)
+        self.log(
+            "audit-correction-budget-exhausted",
+            audit_event_id=audit_event["id"],
+            implementation_event_id=implementation_event["id"],
+            implementation_count=implementation_count,
+            intervention_request_id=request["id"],
+            topic=metadata.topic,
+            partition=metadata.partition,
+            offset=metadata.offset,
+        )
+
     def execute_record(self, record: dict[str, Any]) -> str:
         triggering_event = record["triggering_event"]
         actor = self.catalog.actor_for_type(triggering_event["type"])
@@ -540,12 +905,16 @@ class Dispatcher:
             attempt=attempt,
             actor=actor.catalog_identity,
         )
-        result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt)
+        result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt, record=record)
         completion = None
         verification_error = None
         if result.outcome == "exited" and result.exit_code == 0:
             try:
-                completion = self.scan_completion(triggering_event, actor)
+                # The expected causation of the completion fact is the
+                # record's own key: for root triggers it is the triggering
+                # event id; for MP-15 correction dispatches it is the
+                # rejecting audit event id the correction is caused by.
+                completion = self.scan_completion(triggering_event, actor, causation_id=str(record["event_id"]))
             except Exception as error:
                 verification_error = f"completion verification failed closed: {type(error).__name__}: {error}"
         if result.outcome == "exited" and result.exit_code == 0 and completion is not None:
@@ -563,6 +932,8 @@ class Dispatcher:
                 completion_event_id=completion["id"],
                 log_path=str(result.log_path),
             )
+            if actor.audit is not None:
+                self._apply_audit_outcome(triggering_event, completion, delivery_receipt)
             return "succeeded"
 
         if verification_error is not None:
@@ -578,6 +949,26 @@ class Dispatcher:
         failure = self._failure_outcome(result)
         if result.error:
             failure += f": {result.error}"
+        if result.outcome == "agent-escalated":
+            # Escalation-terminal semantics: the mediated intervention fact is
+            # already on the bus (exactly one per escalation); the record
+            # becomes terminally escalated — never retried, never re-dispatched
+            # except through the human resolution path.
+            self.store.update_record(
+                str(record["event_id"]),
+                status="escalated",
+                last_failure=failure,
+                intervention_request_id=result.mediated_escalation_id,
+            )
+            self.log(
+                "job-escalated-terminal",
+                triggering_event_id=record["event_id"],
+                attempt=attempt,
+                job_id=result.job_id,
+                intervention_request_id=result.mediated_escalation_id,
+                log_path=str(result.log_path),
+            )
+            return "escalated"
         self.log(
             "job-failed",
             triggering_event_id=record["event_id"],

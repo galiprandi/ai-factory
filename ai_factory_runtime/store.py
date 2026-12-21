@@ -103,6 +103,44 @@ class DispatcherStore:
         self.save()
         return record, True
 
+    def add_correction_record(
+        self,
+        *,
+        key_event_id: str,
+        triggering_event: dict[str, Any],
+        correction: dict[str, Any],
+        now: float | None = None,
+    ) -> tuple[dict[str, Any], bool]:
+        """Insert one MP-15 correction-cycle dispatch record unless already present.
+
+        The record is keyed by the rejecting audit event id (unique per audit,
+        naturally idempotent). Its ``triggering_event`` is the original pitch
+        event so actor selection stays purely type-based; the ``correction``
+        object carries the findings, continuation branch, causation override,
+        and cycle number.
+        """
+
+        key = normalize_event_id(str(key_event_id))
+        if key in self.records:
+            return self.records[key], False
+        moment = time.time() if now is None else now
+        record = {
+            "event_id": str(key_event_id),
+            "status": "scheduled",
+            "attempts": 0,
+            "next_attempt_at": moment,
+            "triggering_event": triggering_event,
+            "correction": correction,
+            "intervention_request_id": None,
+            "redispatch_count": 0,
+            "last_failure": None,
+            "created_at": moment,
+            "updated_at": moment,
+        }
+        self.records[key] = record
+        self.save()
+        return record, True
+
     def update_record(self, event_id: str, **changes: Any) -> dict[str, Any]:
         key = normalize_event_id(event_id)
         if key not in self.records:

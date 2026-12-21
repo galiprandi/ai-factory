@@ -205,3 +205,105 @@ class GitLifecycleTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EscalatingMediator(FakeMediator):
+    """Stand-in for a job whose agent invoked request_human_help once."""
+
+    def __init__(self, *, publisher, triggering_event, actor_urn):
+        super().__init__(publisher=publisher, triggering_event=triggering_event, actor_urn=actor_urn)
+        self.requests = [
+            {
+                "event_id": fixed_uuid(9999),
+                "summary": "pitch impossible: requirements contradict each other",
+                "topic": "t",
+                "partition": 0,
+                "offset": 1,
+            }
+        ]
+
+
+def escalating_mediator_patch():
+    return unittest.mock.patch("ai_factory_runtime.dispatcher.HelpRequestMediator", EscalatingMediator)
+
+
+class EscalationTerminalTest(unittest.TestCase):
+    """Adjudicated MP-15 correction: mediated request_human_help escalation is
+    terminal — never retried as non-delivery, exactly one intervention per chain."""
+
+    def _run_escalating_job(self, tmp):
+        runtime = FakeRuntime([("exited", 0), ("exited", 0)])
+        dispatcher, pub = make_dispatcher(tmp, runtime)
+        trigger = pitch_event()
+        dispatcher.handle_event(trigger)
+        context = fake_context(Path(tmp) / "wd")
+        finalize_calls = []
+
+        def fake_finalize(*args, **kwargs):
+            finalize_calls.append(1)
+            raise AssertionError("finalize_delivery must never run for an escalated job")
+
+        with escalating_mediator_patch(), unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), \
+             unittest.mock.patch("ai_factory_runtime.dispatcher.prepare_delivery", return_value=context), \
+             unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_delivery"), \
+             unittest.mock.patch("ai_factory_runtime.dispatcher.finalize_delivery", side_effect=fake_finalize):
+            outcome = dispatcher.process_one_due_job()
+        return dispatcher, pub, runtime, trigger, outcome
+
+    def test_mediated_escalation_is_terminal_not_retried(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dispatcher, pub, runtime, trigger, outcome = self._run_escalating_job(tmp)
+            self.assertEqual(outcome, "escalated")
+            record = dispatcher.store.records[trigger["id"]]
+            self.assertEqual(record["status"], "escalated")
+            self.assertEqual(record["intervention_request_id"], fixed_uuid(9999))
+            self.assertIn("agent-escalated", record["last_failure"])
+            # terminal: no retry scheduled, so a second pass finds nothing due
+            self.assertIsNone(dispatcher.store.due_records(now=10**9) or None)
+            self.assertEqual(len(runtime.calls), 1)
+
+    def test_escalated_record_never_redispatches_without_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dispatcher, pub, runtime, trigger, outcome = self._run_escalating_job(tmp)
+            # force time forward far beyond any backoff: still nothing due
+            due = dispatcher.store.due_records(now=10**9)
+            self.assertEqual(due, [])
+            self.assertEqual(len(runtime.calls), 1)
+
+    def test_escalation_supersedes_even_clean_exit_and_delivery(self):
+        # the agent exited 0 but escalated: delivery must not be finalized,
+        # no completion fact emitted, exactly zero additional interventions
+        # published by the dispatcher itself (the mediator-published one is
+        # host-side and not part of this harness's publisher).
+        with tempfile.TemporaryDirectory() as tmp:
+            dispatcher, pub, runtime, trigger, outcome = self._run_escalating_job(tmp)
+            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v1"]
+            self.assertEqual(completions, [])
+            escalations = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
+            self.assertEqual(escalations, [])
+
+    def test_resolution_still_redispatches_escalated_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dispatcher, pub, runtime, trigger, outcome = self._run_escalating_job(tmp)
+            intervention = construct_event(
+                type="ai_factory.human_intervention.requested.v1",
+                source="urn:ai-factory:producer:test",
+                actor="urn:ai-factory:actor:test.operator",
+                data={"summary": "s", "context": "c"},
+                id=fixed_uuid(9999),
+                time="2026-01-02T03:04:30Z",
+            )
+            resolution = construct_event(
+                type="ai_factory.human_intervention.resolved.v1",
+                source="urn:ai-factory:producer:test",
+                actor="urn:ai-factory:actor:test.operator",
+                caused_by=intervention,
+                data={"resolution": "guidance provided"},
+                id=fixed_uuid(8888),
+                time="2026-01-02T03:05:00Z",
+            )
+            applied = dispatcher.handle_event(resolution)
+            self.assertEqual(applied, "resolution-applied")
+            record = dispatcher.store.records[trigger["id"]]
+            self.assertEqual(record["status"], "scheduled")
+            self.assertIsNone(record.get("intervention_request_id"))
