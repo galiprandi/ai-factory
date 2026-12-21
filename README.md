@@ -18,6 +18,8 @@ MP-11 phase 1 adds the minimal GitHub adapter in `ai_factory_github/` with its C
 
 MP-12/13 adds the first automated actor-runtime link: a strictly validated fixture actor catalog, a persistent one-job-at-a-time dispatcher, ephemeral non-privileged ACP container jobs, completion-fact verification, retry/escalation, and resolution re-dispatch. It adds no production actor and no deadletter behavior.
 
+MP-14 adds the first real actor: the Builder. The dispatcher reacts to `pitch.approved`, prepares a credential-free workdir through the MP-11 adapter, launches an ephemeral container running the real Devin CLI harness over ACP, and the deterministic delivery layer inspects the diff, pushes the branch, opens the PR, and emits `implementation.completed` — mechanically, with no semantic judgment anywhere in the runtime.
+
 ## MP-11 minimal GitHub adapter
 
 MP-11 implements the trust-boundary architecture journalized in
@@ -253,6 +255,89 @@ every artifact. Highlights:
   transport originally sent `Bearer`, which real GitHub rejects with 401;
   the adapter now sends the correct Basic `x-access-token` form (see the
   credential model section).
+
+## MP-14 Builder v1 — first real actor
+
+MP-14 puts a real occupant into the MP-12/13 runtime: the catalog gains the production entry `builder.devin.v1` reacting to `ai_factory.pitch.approved.v1` and expecting `ai_factory.implementation.completed.v1` as its completion fact. The runtime grows a git-delivery lifecycle wrapper around the ACP job for actors declared git-enabled; the MP-11 adapter performs every credentialed operation host-side. The agent inside the container is pure compute: code in, commits out, one mediated help channel, nothing else. There is no semantic validation of agent work anywhere in the runtime or dispatcher — that is a future Auditor actor's job.
+
+### Routing block format
+
+Approved pitch texts for automated work must start with a machine-readable routing block: a fence line that is exactly `---` on the very first line of the pitch text, `key: value` lines, then a closing `---` line:
+
+```text
+---
+target_repository: galiprandi/sudoku
+base_branch: main
+---
+```
+
+Required keys are exactly `target_repository` (`owner/repo`; absolute local paths are accepted only as the offline test seam mirroring the MP-11 adapter) and `base_branch`. Unknown keys, duplicates, missing keys, malformed lines, or a missing/unclosed fence are hard failures: the dispatch path parses the block deterministically in `ai_factory_runtime/routing.py` and fails closed (no dispatch) if absent or invalid — it never guesses. The failure becomes a job failure (`routing-invalid`) flowing into the unchanged retry/escalation machinery.
+
+### Git-enabled actor catalog entries
+
+Catalog schema v1 gains one optional actor field, `git`, whose presence declares the actor git-enabled:
+
+```json
+"git": {
+  "actor_name": "ai-factory-builder",
+  "actor_email": "ai-factory-builder@ai-factory.local",
+  "branch_prefix": "ai-factory"
+}
+```
+
+`actor_name`/`actor_email` are the git identity preconfigured in the workdir and enforced by the MP-11 diff policy; the delivery branch is deterministically `<branch_prefix>/<triggering-event-id>`. Target repository and base branch are never catalogued — they arrive per-pitch through the routing block. The builder entry uses image `ai-factory-builder-devin:local`, command `devin acp --model swe-2-1-medium`, and a generous real-build timeout of 3600 seconds.
+
+### Delivery lifecycle wrapper
+
+For git-enabled actors the job lifecycle in the dispatcher (`ai_factory_runtime/dispatcher.py` + `ai_factory_runtime/delivery.py`) is:
+
+1. parse the routing block from the pitch text (fail closed);
+2. `prepare_workdir` through the MP-11 adapter — clone with the PAT in memory only, scan-verify credential-free, preconfigure actor identity;
+3. mount the workdir read-write into the container at `/work` and run the agent;
+4. after exit: re-scan the workdir for credential material (any hit refuses delivery), `inspect_diff`, `push_branch` (the deterministic policy is re-evaluated inside the adapter; never force), `open_pr` (existing PRs are detected);
+5. after verified mechanical delivery the runtime emits exactly one `implementation.completed` caused by the triggering `pitch.approved`, carrying `repository`, `branch`, `commit` and a summary embedding the PR number and URL. Contract v1 is unchanged.
+
+An agent that exits cleanly without committed changes is a **non-delivery failure** (`non-delivery`); policy violations are `policy-violation`; adapter failures are `delivery-failed`. All of them flow into the existing MP-12/13 retry/escalation machinery unchanged — nothing bypasses verify/retry/escalate/resolution. A machine-readable delivery receipt is retained per job as `<job-id>.delivery.json` next to the job log.
+
+### Builder image and auth injection
+
+`actors/builder_devin/` contains the image build: Debian slim, git/python3/curl, the Devin CLI binary, and the mediated-channel dumb pipe. Build with:
+
+```sh
+bash actors/builder_devin/build-image.sh ai-factory-builder-devin:local
+```
+
+The script copies the host's local Devin CLI binary (`~/.local/share/devin/cli/_versions/current/bin/devin`, a static-pie ELF) into a temporary build context; the binary is proprietary and never committed. **Authentication is never baked into the image**: at job runtime the dispatcher bind-mounts the host's local auth material read-only at `/home/builder/.local/share/devin/credentials.toml` inside the ephemeral container home. If the host auth file is absent the job fails closed before launch. Job logs are scrubbed for harness credential material before persisting; neither the PAT nor Devin auth ever appears in the repository, the image, logs, or evidence artifacts.
+
+Model selection is `swe-2-1-medium`, pinned twice: `--model swe-2-1-medium` in the catalog command and `DEVIN_MODEL=swe-2-1-medium` in the container environment.
+
+### Mediated MCP channel v1
+
+The agent receives exactly one mediated tool: `request_human_help(summary, context)`. Wire mechanics: the runtime passes one MCP stdio server (`factory-mediator`) to the Devin ACP session; the in-container component (`/pipe/dumb_pipe_mcp.py`) is a dumb pipe that forwards invocations as JSON POSTs to a per-job host-side mediation service. All validation and publishing live host-side in `ai_factory_runtime/mediator.py`: payloads are validated against the `human_intervention.requested.v1` contract and published through the validated SDK path, caused by the triggering pitch. Invalid payloads are rejected with an error result and never published. The container never receives broker configuration of any kind.
+
+The runtime's ACP client auto-approves permission requests inside ephemeral jobs: there is no human in the loop inside a job, and the containment boundary is the container plus the credential-free workdir, not per-action interactive approval.
+
+### Prompt template
+
+The builder prompt (`build_prompt` in `ai_factory_runtime/delivery.py`) embeds the complete approved pitch text plus binding working instructions: work only inside `/work`; git identity is already configured; commit locally with `git -C /work`; never push/fetch/pull or touch remotes or credential helpers — delivery is not the agent's job; never read or use credentials; implement exactly the pitch, respect its out-of-scope section; use `request_human_help` when blocked, then finish.
+
+### Accepted egress risk (documented laboratory posture)
+
+Job containers run on the default bridge network with **unrestricted egress** in v1: the Devin harness needs internet access for inference, and no network restriction machinery exists yet. The credential boundary is closed (no git credentials, no broker configuration, no factory secrets enter the container), so the residual accepted risk is consumption or exfiltration of low-value secrets by a misbehaving agent. Hardening may be a future pitch.
+
+### End-to-end evidence reproduction
+
+The one-shot end-to-end evidence lives under `.factory/evidence/mp14/` (gitignored, regenerate with the harness):
+
+```sh
+# Positive: real Sudoku increment pitch -> real PR on galiprandi/sudoku
+.venv/bin/python scripts/events/mp14_evidence.py positive
+
+# Negative: scripted non-delivering pitch -> no completion fact, retry, escalate
+.venv/bin/python scripts/events/mp14_evidence.py negative
+```
+
+The positive harness starts the ingestion API and a dispatcher on the operational topic `ai-factory.events.v1` with `--start-at-end`, ingests `.factory/pitches/sudoku-inc-01-first-playable-board.pitch.md` through the existing CLI, waits for the terminal record state, and captures the dispatch record, job logs, diff inspection, push, PR reference, and the emitted fact chain. Real agent work takes real wall-clock time (minutes); the harness timeout is 45 minutes. The evidence input pitch is the shaper-authored artifact `.factory/pitches/sudoku-inc-01-first-playable-board.pitch.md`, which carries the routing block `target_repository: galiprandi/sudoku`, `base_branch: main`.
 
 ## MP-12/13 actor catalog, dispatcher, and ephemeral ACP runtime
 

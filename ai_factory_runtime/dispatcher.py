@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import uuid
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -16,14 +17,26 @@ from confluent_kafka import Consumer, KafkaError, TopicPartition
 from ai_factory_events import Contract, EventPublisher, construct_event, validate_event
 from ai_factory_events.consumption import replay_events
 from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC, SMOKE_TOPIC
+from ai_factory_github import AdapterError, PolicyViolationError, SecretUnavailableError, load_pat_secret
 from ai_factory_runtime.catalog import ActorCatalog, ActorEntry, load_actor_catalog
+from ai_factory_runtime.delivery import (
+    DeliveryError,
+    NonDeliveryError,
+    cleanup_delivery,
+    finalize_delivery,
+    prepare_delivery,
+)
+from ai_factory_runtime.mediator import HelpRequestMediator
+from ai_factory_runtime.routing import RoutingBlockError
 from ai_factory_runtime.runtime import AcpDockerRuntime, JobResult, check_docker_available
 from ai_factory_runtime.store import DispatcherStore, normalize_event_id, same_uuid
 
 DISPATCHER_SOURCE = "urn:ai-factory:producer:actor-dispatcher"
 DISPATCHER_ACTOR = "urn:ai-factory:actor:dispatcher"
+RUNTIME_SOURCE = "urn:ai-factory:producer:actor-runtime"
 INTERVENTION_REQUESTED = "ai_factory.human_intervention.requested.v1"
 INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
+IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
 ALLOWED_DISPATCH_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC})
 
 
@@ -43,6 +56,7 @@ class DispatcherConfig:
     catalog_path: Path | None = None
     fixture_mode: str = "success"
     job_log_root: Path = Path(".factory/dispatcher-state/job-logs")
+    workdir_root: Path = Path(".factory/dispatcher-state/workdirs")
 
 
 class Dispatcher:
@@ -118,6 +132,12 @@ class Dispatcher:
             else:
                 consumer.assign(partitions)
 
+        # Jobs run synchronously inside the poll loop by design (serial
+        # posture). The consumer must tolerate the longest possible job:
+        # max.poll.interval.ms covers the slowest catalogued actor timeout
+        # plus delivery/verification margin, floored at the client default.
+        max_timeout = max((actor.runtime.timeout_seconds for actor in self.catalog.actors), default=30.0)
+        max_poll_interval_ms = max(300000, int((max_timeout + 600.0) * 1000))
         try:
             return Consumer(
                 {
@@ -130,6 +150,7 @@ class Dispatcher:
                     "auto.offset.reset": "earliest",
                     "enable.partition.eof": True,
                     "socket.timeout.ms": 5000,
+                    "max.poll.interval.ms": max_poll_interval_ms,
                 }
             )
         except Exception as error:
@@ -329,6 +350,177 @@ class Dispatcher:
         )
         return request
 
+    def _write_lifecycle_failure_log(self, job_id: str, actor: ActorEntry, triggering_event: dict[str, Any], attempt: int, outcome: str, error: str) -> Path:
+        self.config.job_log_root.mkdir(parents=True, exist_ok=True)
+        log_path = self.config.job_log_root / f"{job_id}.json"
+        details = {
+            "schema_version": 1,
+            "job_id": job_id,
+            "outcome": outcome,
+            "exit_code": None,
+            "error": error,
+            "actor_catalog_identity": actor.catalog_identity,
+            "actor_identity": actor.actor_urn,
+            "triggering_event_id": str(triggering_event["id"]),
+            "attempt": attempt,
+            "lifecycle_stage": "pre-container",
+        }
+        temporary = log_path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(details, ensure_ascii=True, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(temporary, log_path)
+        return log_path
+
+    def _run_job_lifecycle(self, actor: ActorEntry, triggering_event: dict[str, Any], *, attempt: int) -> tuple[JobResult, dict[str, Any] | None]:
+        """Run one job, wrapping git-enabled actors in the MP-14 delivery lifecycle.
+
+        For git-enabled actors the lifecycle is: routing block parse (fail
+        closed, never guesses) -> prepare_workdir through the MP-11 adapter ->
+        mount and run the containerized agent -> credential re-scan ->
+        inspect_diff -> push_branch -> open_pr -> mechanical completion
+        emission. Every failure becomes a job failure outcome flowing into the
+        unchanged retry/escalation machinery.
+        """
+
+        if actor.git is None:
+            return self.runtime.run_job(actor, triggering_event, attempt=attempt), None
+
+        event_key = str(triggering_event["id"])
+        job_id = f"{event_key}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
+        started = self._now()
+
+        def pre_failure(outcome: str, error: str) -> tuple[JobResult, None]:
+            log_path = self._write_lifecycle_failure_log(job_id, actor, triggering_event, attempt, outcome, error)
+            finished = self._now()
+            return JobResult(
+                job_id=job_id,
+                outcome=outcome,
+                exit_code=None,
+                error=error,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+            ), None
+
+        try:
+            secret = load_pat_secret()
+        except SecretUnavailableError as error:
+            return pre_failure("secret-unavailable", str(error))
+        try:
+            context = prepare_delivery(
+                actor=actor,
+                triggering_event=triggering_event,
+                job_id=job_id,
+                workdir_root=self.config.workdir_root,
+                secret=secret,
+            )
+        except RoutingBlockError as error:
+            return pre_failure("routing-invalid", str(error))
+        except (AdapterError, DeliveryError) as error:
+            return pre_failure("prepare-failed", str(error))
+
+        mediator = HelpRequestMediator(
+            publisher=self.publisher,
+            triggering_event=triggering_event,
+            actor_urn=actor.actor_urn,
+        )
+        mediator_port = mediator.start()
+        mediator_url = f"http://host.docker.internal:{mediator_port}/help"
+        self.log(
+            "git-job-prepared",
+            triggering_event_id=event_key,
+            attempt=attempt,
+            job_id=job_id,
+            repository=context.routing.target_repository,
+            base_branch=context.routing.base_branch,
+            delivery_branch=context.branch,
+        )
+        try:
+            result = self.runtime.run_job(
+                actor,
+                triggering_event,
+                attempt=attempt,
+                delivery=context,
+                mediator_url=mediator_url,
+                job_id=job_id,
+            )
+        finally:
+            mediator.stop()
+        if mediator.requests:
+            self.log(
+                "builder-help-requests-mediated",
+                triggering_event_id=event_key,
+                job_id=job_id,
+                requests=mediator.requests,
+            )
+        if not (result.outcome == "exited" and result.exit_code == 0):
+            cleanup_delivery(context)
+            return result, None
+        try:
+            receipt = finalize_delivery(context, secret=secret)
+        except NonDeliveryError as error:
+            cleanup_delivery(context)
+            return replace(result, outcome="non-delivery", error=str(error)), None
+        except PolicyViolationError as error:
+            cleanup_delivery(context)
+            return replace(result, outcome="policy-violation", error=str(error)), None
+        except (AdapterError, DeliveryError) as error:
+            cleanup_delivery(context)
+            return replace(result, outcome="delivery-failed", error=str(error)), None
+
+        completion = construct_event(
+            type=IMPLEMENTATION_COMPLETED,
+            source=RUNTIME_SOURCE,
+            actor=actor.actor_urn,
+            caused_by=triggering_event,
+            subject=f"implementation/{event_key}",
+            data={
+                "outcome": "completed",
+                "summary": (
+                    "Mechanical delivery verified: agent-authored commits pushed to "
+                    f"{receipt['repository']} branch {receipt['branch']} at commit "
+                    f"{receipt['head_sha']}; pull request #{receipt['pull_request']['pr_number']} "
+                    f"open at {receipt['pull_request']['pr_url']} "
+                    f"(already_existed={receipt['pull_request']['already_existed']})."
+                ),
+                "repository": receipt["repository"],
+                "branch": receipt["branch"],
+                "commit": receipt["head_sha"],
+            },
+        )
+        try:
+            self.publisher.publish(completion)
+        except Exception as error:
+            cleanup_delivery(context)
+            return replace(
+                result,
+                outcome="completion-emission-failed",
+                error=f"delivery succeeded but completion fact publication failed: {type(error).__name__}: {error}",
+            ), None
+        receipt_path = result.log_path.with_suffix(".delivery.json")
+        receipt_document = {
+            "schema_version": 1,
+            "job_id": job_id,
+            "completion_event_id": completion["id"],
+            "delivery": receipt,
+        }
+        receipt_path.write_text(
+            json.dumps(receipt_document, ensure_ascii=True, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        self.log(
+            "git-delivery-completed",
+            triggering_event_id=event_key,
+            attempt=attempt,
+            job_id=job_id,
+            completion_event_id=completion["id"],
+            branch=receipt["branch"],
+            head_sha=receipt["head_sha"],
+            pr_number=receipt["pull_request"]["pr_number"],
+            pr_url=receipt["pull_request"]["pr_url"],
+        )
+        cleanup_delivery(context)
+        return result, receipt
+
     def execute_record(self, record: dict[str, Any]) -> str:
         triggering_event = record["triggering_event"]
         actor = self.catalog.actor_for_type(triggering_event["type"])
@@ -348,7 +540,7 @@ class Dispatcher:
             attempt=attempt,
             actor=actor.catalog_identity,
         )
-        result = self.runtime.run_job(actor, triggering_event, attempt=attempt)
+        result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt)
         completion = None
         verification_error = None
         if result.outcome == "exited" and result.exit_code == 0:

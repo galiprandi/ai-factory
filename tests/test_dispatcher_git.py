@@ -1,0 +1,207 @@
+"""Offline tests for the MP-14 git-delivery lifecycle inside the dispatcher."""
+
+from __future__ import annotations
+
+import io
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+from uuid import UUID
+
+from ai_factory_events import construct_event
+from ai_factory_runtime import Dispatcher, DispatcherConfig, JobResult
+from ai_factory_runtime.delivery import DeliveryContext, NonDeliveryError
+from ai_factory_runtime.routing import RoutingBlockError, RoutingConfig
+from ai_factory_runtime.store import DispatcherStore
+
+
+def fixed_uuid(number: int) -> str:
+    return str(UUID(int=number))
+
+
+def pitch_event(number: int = 2001) -> dict:
+    return construct_event(
+        type="ai_factory.pitch.approved.v1",
+        source="urn:ai-factory:producer:test",
+        actor="urn:ai-factory:actor:test.operator",
+        data={"title": "test pitch", "pitch_text": "pitch-body"},
+        id=fixed_uuid(number),
+        time="2026-01-02T03:04:05Z",
+    )
+
+
+class FakeRuntime:
+    def __init__(self, results):
+        self.results = list(results)
+        self.calls = []
+
+    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+        self.calls.append({"attempt": attempt, "delivery": delivery is not None, "mediator_url": mediator_url, "job_id": job_id})
+        outcome, exit_code = self.results.pop(0)
+        return JobResult(
+            job_id=job_id or f"fake-{attempt}",
+            outcome=outcome,
+            exit_code=exit_code,
+            error=None,
+            log_path=Path(tempfile.gettempdir()) / f"fake-git-job-{attempt}.json",
+            started_at=10.0,
+            finished_at=11.0,
+        )
+
+
+class FakePublisher:
+    def __init__(self):
+        self.published = []
+
+    def publish(self, event):
+        self.published.append(event)
+        return type("Delivery", (), {"topic": "ai-factory.smoke.v1", "partition": 0, "offset": 1})()
+
+
+def make_dispatcher(tmp: str, runtime, scanned=(), publisher=None):
+    store = DispatcherStore(Path(tmp) / "dedup.json")
+    pub = publisher or FakePublisher()
+    dispatcher = Dispatcher(
+        DispatcherConfig(
+            topic="ai-factory.smoke.v1",
+            bootstrap_servers=("offline.invalid:9092",),
+            backoff_seconds=(2.0, 4.0),
+            state_path=Path(tmp) / "dedup.json",
+            job_log_root=Path(tmp) / "job-logs",
+            workdir_root=Path(tmp) / "workdirs",
+        ),
+        store=store,
+        runtime=runtime,
+        consumer=object(),
+        publisher=pub,
+        replay_scanner=lambda: iter(scanned),
+        now=lambda: 100.0,
+        output=io.StringIO(),
+    )
+    return dispatcher, pub
+
+
+class FakeMediator:
+    """Offline stand-in: the real HTTP transport is exercised in live evidence."""
+
+    instances = []
+
+    def __init__(self, *, publisher, triggering_event, actor_urn):
+        self.requests = []
+        self.actor_urn = actor_urn
+        FakeMediator.instances.append(self)
+
+    def start(self) -> int:
+        return 18999
+
+    def stop(self) -> None:
+        pass
+
+
+def mediator_patch():
+    return unittest.mock.patch("ai_factory_runtime.dispatcher.HelpRequestMediator", FakeMediator)
+
+
+def fake_context(workdir: Path) -> DeliveryContext:
+    return DeliveryContext(
+        routing=RoutingConfig(target_repository="owner/repo", base_branch="main"),
+        workdir=workdir,
+        branch="ai-factory/x",
+        actor_name="ai-factory-builder",
+        actor_email="ai-factory-builder@ai-factory.local",
+        base_sha="0" * 40,
+        prepare_receipt={"credential_scan": {"token_occurrences": 0}},
+    )
+
+
+class GitLifecycleTest(unittest.TestCase):
+    def test_routing_invalid_is_job_failure_and_no_container_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            dispatcher, _pub = make_dispatcher(tmp, runtime)
+            trigger = pitch_event()
+            dispatcher.handle_event(trigger)
+            with mediator_patch(), unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), \
+                 unittest.mock.patch(
+                     "ai_factory_runtime.dispatcher.prepare_delivery",
+                     side_effect=RoutingBlockError("no block"),
+                 ):
+                outcome = dispatcher.process_one_due_job()
+            self.assertEqual(outcome, "retry-scheduled")
+            self.assertEqual(runtime.calls, [])
+            record = dispatcher.store.records[trigger["id"]]
+            self.assertIn("routing-invalid", record["last_failure"])
+
+    def test_non_delivery_failure_flows_into_retry_without_completion_emission(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([("exited", 0)])
+            dispatcher, pub = make_dispatcher(tmp, runtime)
+            trigger = pitch_event()
+            dispatcher.handle_event(trigger)
+            context = fake_context(Path(tmp) / "wd")
+            with mediator_patch(), unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.prepare_delivery", return_value=context), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_delivery"), \
+                 unittest.mock.patch(
+                     "ai_factory_runtime.dispatcher.finalize_delivery",
+                     side_effect=NonDeliveryError("nothing committed"),
+                 ):
+                outcome = dispatcher.process_one_due_job()
+            self.assertEqual(outcome, "retry-scheduled")
+            self.assertEqual(len(runtime.calls), 1)
+            self.assertTrue(runtime.calls[0]["delivery"])
+            self.assertIn("host.docker.internal", runtime.calls[0]["mediator_url"])
+            record = dispatcher.store.records[trigger["id"]]
+            self.assertIn("non-delivery", record["last_failure"])
+            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v1"]
+            self.assertEqual(completions, [])
+
+    def test_verified_delivery_emits_mechanical_completion_caused_by_pitch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([("exited", 0)])
+            dispatcher, pub = make_dispatcher(tmp, runtime)
+            trigger = pitch_event()
+            dispatcher.handle_event(trigger)
+            context = fake_context(Path(tmp) / "wd")
+            receipt = {
+                "repository": "owner/repo",
+                "branch": "ai-factory/x",
+                "head_sha": "abc123",
+                "pull_request": {"pr_number": 7, "pr_url": "https://example.test/pr/7", "already_existed": False},
+                "push": {"pushed": True},
+                "diff_report": {"summary": {"commit_count": 1}},
+                "credential_rescan": {"token_occurrences": 0},
+            }
+            with mediator_patch(), unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.prepare_delivery", return_value=context), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_delivery"), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.finalize_delivery", return_value=receipt):
+                # scan sees nothing yet: the completion emission happens inside the lifecycle,
+                # so make the scanner dynamic over the publisher.
+                dispatcher._replay_scanner = lambda: iter(
+                    type("Item", (), {"document": event})() for event in pub.published
+                )
+                outcome = dispatcher.process_one_due_job()
+            self.assertEqual(outcome, "succeeded")
+            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v1"]
+            self.assertEqual(len(completions), 1)
+            completion = completions[0]
+            self.assertEqual(completion["causationid"], trigger["id"])
+            self.assertEqual(completion["correlationid"], trigger["correlationid"])
+            self.assertEqual(completion["data"]["outcome"], "completed")
+            self.assertEqual(completion["data"]["repository"], "owner/repo")
+            self.assertEqual(completion["data"]["branch"], "ai-factory/x")
+            self.assertEqual(completion["data"]["commit"], "abc123")
+            self.assertIn("https://example.test/pr/7", completion["data"]["summary"])
+            self.assertIn("#7", completion["data"]["summary"])
+            record = dispatcher.store.records[trigger["id"]]
+            self.assertEqual(record["status"], "succeeded")
+            # The delivery receipt artifact was written next to the job log.
+            receipt_path = Path(tempfile.gettempdir()) / "fake-git-job-1.delivery.json"
+            # receipt path derives from the fake runtime log path suffix swap
+            self.assertTrue(receipt_path.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

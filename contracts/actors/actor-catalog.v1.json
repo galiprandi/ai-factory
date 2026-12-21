@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-12/13 fixture-only actor catalog. The single entry is deliberately non-production and proves dispatcher/runtime mechanics only.",
+  "description": "MP-12/13 fixture entry plus the MP-14 production builder entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -21,6 +21,34 @@
         "memory_limit": "128m",
         "pids_limit": 64,
         "timeout_seconds": 15
+      }
+    },
+    {
+      "catalog_identity": "builder.devin.v1",
+      "actor_identity_suffix": "builder.devin",
+      "reacts_to": [
+        "ai_factory.pitch.approved.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.implementation.completed.v1"
+      ],
+      "runtime": {
+        "image": "ai-factory-builder-devin:local",
+        "command": [
+          "devin",
+          "acp",
+          "--model",
+          "swe-2-1-medium"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "2g",
+        "pids_limit": 256,
+        "timeout_seconds": 3600
+      },
+      "git": {
+        "actor_name": "ai-factory-builder",
+        "actor_email": "ai-factory-builder@ai-factory.local",
+        "branch_prefix": "ai-factory"
       }
     }
   ]

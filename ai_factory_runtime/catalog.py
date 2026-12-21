@@ -38,12 +38,29 @@ class RuntimeSpec:
 
 
 @dataclass(frozen=True)
+class GitDeliverySpec:
+    """MP-14 catalog schema extension: declares an actor git-enabled.
+
+    Presence of this spec on an actor entry switches the job lifecycle to the
+    git-delivery wrapper: prepare_workdir -> mount -> agent run -> inspect ->
+    push -> open PR -> mechanical completion emission. The target repository
+    and base branch are never catalogued here; they arrive per-pitch through
+    the deterministic routing block.
+    """
+
+    actor_name: str
+    actor_email: str
+    branch_prefix: str
+
+
+@dataclass(frozen=True)
 class ActorEntry:
     catalog_identity: str
     actor_identity_suffix: str
     reacts_to: tuple[str, ...]
     expected_completion_fact_types: tuple[str, ...]
     runtime: RuntimeSpec
+    git: GitDeliverySpec | None = None
 
     @property
     def actor_urn(self) -> str:
@@ -131,17 +148,18 @@ def load_actor_catalog(
     for index, raw_actor in enumerate(actors_value):
         label = f"actors[{index}]"
         actor_doc = _required_object(raw_actor, label, catalog_path)
-        allowed_actor = {
+        required_actor = {
             "catalog_identity",
             "actor_identity_suffix",
             "reacts_to",
             "expected_completion_fact_types",
             "runtime",
         }
+        allowed_actor = required_actor | {"git"}
         unknown_actor = sorted(set(actor_doc) - allowed_actor)
         if unknown_actor:
             _fail(catalog_path, f"{label} has unknown fields: {', '.join(unknown_actor)}")
-        missing = sorted(allowed_actor - set(actor_doc))
+        missing = sorted(required_actor - set(actor_doc))
         if missing:
             _fail(catalog_path, f"{label} misses required fields: {', '.join(missing)}")
 
@@ -188,12 +206,30 @@ def load_actor_catalog(
             _fail(catalog_path, f"{label}.runtime.pids_limit must be a positive integer")
         if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
             _fail(catalog_path, f"{label}.runtime.timeout_seconds must be positive")
+        git_spec: GitDeliverySpec | None = None
+        if "git" in actor_doc:
+            git_doc = _required_object(actor_doc["git"], f"{label}.git", catalog_path)
+            allowed_git = {"actor_name", "actor_email", "branch_prefix"}
+            unknown_git = sorted(set(git_doc) - allowed_git)
+            if unknown_git:
+                _fail(catalog_path, f"{label}.git has unknown fields: {', '.join(unknown_git)}")
+            missing_git = sorted(allowed_git - set(git_doc))
+            if missing_git:
+                _fail(catalog_path, f"{label}.git misses required fields: {', '.join(missing_git)}")
+            actor_name = _nonempty_string(git_doc["actor_name"], f"{label}.git.actor_name", catalog_path)
+            actor_email = _nonempty_string(git_doc["actor_email"], f"{label}.git.actor_email", catalog_path)
+            branch_prefix = _nonempty_string(git_doc["branch_prefix"], f"{label}.git.branch_prefix", catalog_path)
+            if branch_prefix.endswith("/") or branch_prefix.startswith("/") or ".." in branch_prefix or " " in branch_prefix:
+                _fail(catalog_path, f"{label}.git.branch_prefix has unsupported syntax")
+            git_spec = GitDeliverySpec(actor_name=actor_name, actor_email=actor_email, branch_prefix=branch_prefix)
+
         actors.append(
             ActorEntry(
                 catalog_identity=catalog_identity,
                 actor_identity_suffix=suffix,
                 reacts_to=reacts_to,
                 expected_completion_fact_types=expected,
+                git=git_spec,
                 runtime=RuntimeSpec(
                     image=image,
                     command=command,
