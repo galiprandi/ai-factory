@@ -1,0 +1,273 @@
+{
+  "records": {
+    "248847e8-570c-40c7-a120-2db676e46e6f": {
+      "attempts": 1,
+      "completion_event_id": "cee903f0-7904-49e5-aceb-b356138f66d8",
+      "created_at": 1797971505.6180758,
+      "event_id": "248847e8-570c-40c7-a120-2db676e46e6f",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797971505.6180758,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:auditor.devin",
+        "causationid": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+        "correlationid": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+        "data": {
+          "commit": "3c1fbb226c04260b7e375a154479e22465a276d6",
+          "findings": "Checked the approved pitch against the delivered diff and repository state. The implementation adds a Notes on/off toggle; while notes mode is active, digit entry on empty editable cells calls toggleCandidate rather than writing a final value, supports multiple candidates through per-cell Sets, and repeat entry removes a candidate. Entering a final digit calls clearCandidates for that cell. Candidates are rendered in small spans inside a top-left-positioned .cell__notes grid, visually distinct from final values. Candidate entry returns before correctness comparison or mistake increment, and candidates are not represented in entries, so they do not affect solution state or validation. validate.sh was extended to require toggleNotesMode, toggleCandidate, and clearCandidates. No framework, build step, external dependency, automatic candidate computation, candidate highlighting feature, or candidate persistence was added; the service-worker cache version bump is implementation support for the changed static shell rather than a separate product feature. Evidence: './validate.sh' completed successfully ('all validations passed'), and a Node DOM behavior harness confirmed notes entry, multiple candidates, toggle-off behavior, zero mistakes from notes, no completion triggered by notes, final entry after toggling notes off, candidate clearing on final entry, and exactly one mistake for a wrong final digit.",
+          "verdict": "pass"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:audit.completed.v1",
+        "id": "248847e8-570c-40c7-a120-2db676e46e6f",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "audit/5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+        "time": "2026-12-22T20:31:45.526882Z",
+        "type": "ai_factory.audit.completed.v1"
+      },
+      "updated_at": 1797971533.7871192
+    },
+    "2a49a810-4135-4fdd-899b-72336b1ea1a9": {
+      "attempts": 1,
+      "completion_event_id": "c59136cb-3224-4f43-96ed-670f36b36239",
+      "created_at": 1797970661.9938173,
+      "event_id": "2a49a810-4135-4fdd-899b-72336b1ea1a9",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797970661.9938173,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:builder.devin",
+        "causationid": "92ec4125-656c-4158-8155-31458c4b8d7f",
+        "correlationid": "92ec4125-656c-4158-8155-31458c4b8d7f",
+        "data": {
+          "branch": "ai-factory/92ec4125-656c-4158-8155-31458c4b8d7f",
+          "commit": "f36aaf5282375b20f469153cf473c98273009464",
+          "outcome": "completed",
+          "repository": "galiprandi/sudoku",
+          "summary": "Mechanical delivery verified: agent-authored commits pushed to galiprandi/sudoku branch ai-factory/92ec4125-656c-4158-8155-31458c4b8d7f at commit f36aaf5282375b20f469153cf473c98273009464; pull request #16 open at https://github.com/galiprandi/sudoku/pull/16 (already_existed=False)."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:implementation.completed.v1",
+        "id": "2a49a810-4135-4fdd-899b-72336b1ea1a9",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "implementation/92ec4125-656c-4158-8155-31458c4b8d7f",
+        "time": "2026-12-22T20:17:41.779328Z",
+        "type": "ai_factory.implementation.completed.v1"
+      },
+      "updated_at": 1797970702.86525
+    },
+    "5a93913e-2889-4bd8-a7d2-19f1674e5dac": {
+      "attempts": 1,
+      "completion_event_id": "248847e8-570c-40c7-a120-2db676e46e6f",
+      "created_at": 1797971410.6947694,
+      "event_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797971410.6947694,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:builder.devin",
+        "causationid": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+        "correlationid": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+        "data": {
+          "branch": "ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+          "commit": "3c1fbb226c04260b7e375a154479e22465a276d6",
+          "outcome": "completed",
+          "repository": "galiprandi/sudoku",
+          "summary": "Mechanical delivery verified: agent-authored commits pushed to galiprandi/sudoku branch ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4 at commit 3c1fbb226c04260b7e375a154479e22465a276d6; pull request #17 open at https://github.com/galiprandi/sudoku/pull/17 (already_existed=False)."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:implementation.completed.v1",
+        "id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "implementation/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+        "time": "2026-12-22T20:30:10.484939Z",
+        "type": "ai_factory.implementation.completed.v1"
+      },
+      "updated_at": 1797971505.617161
+    },
+    "92ec4125-656c-4158-8155-31458c4b8d7f": {
+      "attempts": 1,
+      "completion_event_id": "2a49a810-4135-4fdd-899b-72336b1ea1a9",
+      "created_at": 1797970397.3822916,
+      "event_id": "92ec4125-656c-4158-8155-31458c4b8d7f",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797970397.3822916,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:human.mp18-builder-operator",
+        "correlationid": "92ec4125-656c-4158-8155-31458c4b8d7f",
+        "data": {
+          "pitch_text": "---\ntarget_repository: galiprandi/sudoku\nbase_branch: main\n---\n\n# Sudoku experiment increment \u2014 mistake counter\n\n## Goal\n\nAdd error pressure to the game: track mistakes and end the game after too many.\n\n## Requirements\n\n1. Every wrong digit entry increments a visible mistake counter (max 3 displayed as e.g. \"Mistakes: 1/3\").\n2. At 3 mistakes the game enters a lost state: board input disabled, visible game-over message, and a restart action that resets the board.\n3. The counter resets on restart.\n4. validate.sh extended to check the mistake-limit constant exists and equals 3.\n5. No frameworks, no build step, no external dependencies.\n\n## Out of scope\n\n- No difficulty-dependent limits, no persistence of mistake count across reloads.\n",
+          "title": "Sudoku experiment increment 02 \u2014 mistake counter"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+        "id": "92ec4125-656c-4158-8155-31458c4b8d7f",
+        "source": "urn:ai-factory:producer:ingestion-api",
+        "specversion": "1.0",
+        "time": "2026-12-22T20:13:16.295978Z",
+        "type": "ai_factory.pitch.approved.v1"
+      },
+      "updated_at": 1797970661.9923763
+    },
+    "941a7f9a-4228-4ebb-89a6-832a2eaff751": {
+      "attempts": 1,
+      "completion_event_id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+      "created_at": 1797969765.38093,
+      "event_id": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797969765.38093,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:builder.devin",
+        "causationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+        "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+        "data": {
+          "branch": "ai-factory/ce122522-5720-46f2-81e9-f98113f5ac51",
+          "commit": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+          "outcome": "completed",
+          "repository": "galiprandi/sudoku",
+          "summary": "Mechanical delivery verified: agent-authored commits pushed to galiprandi/sudoku branch ai-factory/ce122522-5720-46f2-81e9-f98113f5ac51 at commit bdf22aecd8b3dad7014844260f7ee4919e4bdf06; pull request #15 open at https://github.com/galiprandi/sudoku/pull/15 (already_existed=False)."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:implementation.completed.v1",
+        "id": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "implementation/ce122522-5720-46f2-81e9-f98113f5ac51",
+        "time": "2026-12-22T20:02:45.154262Z",
+        "type": "ai_factory.implementation.completed.v1"
+      },
+      "updated_at": 1797969891.0299504
+    },
+    "c59136cb-3224-4f43-96ed-670f36b36239": {
+      "attempts": 1,
+      "completion_event_id": "ab110c11-5f06-4f60-97e8-8764dfb6d7cf",
+      "created_at": 1797970702.8661475,
+      "event_id": "c59136cb-3224-4f43-96ed-670f36b36239",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797970702.8661475,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:auditor.devin",
+        "causationid": "2a49a810-4135-4fdd-899b-72336b1ea1a9",
+        "correlationid": "92ec4125-656c-4158-8155-31458c4b8d7f",
+        "data": {
+          "commit": "f36aaf5282375b20f469153cf473c98273009464",
+          "findings": "Checked the approved pitch against the delivered diff and repository state at f36aaf5282375b20f469153cf473c98273009464. Requirement 1 is met: app.js defines MISTAKE_LIMIT = 3, increments mistakeCount for each entered digit that differs from the solution, and render() visibly updates the counter as `Mistakes: ${mistakeCount}/${MISTAKE_LIMIT}` in the always-present #mistake-counter element. Requirement 2 is met: when mistakeCount reaches 3, gameLost becomes true, updateCell disables every board button, enterDigit and clearEntry return early, a visible game-over message is rendered, and the restart button is unhidden. Requirement 3 is met: restartGame() restores entries from SUDOKU_PUZZLE, clears selection, resets mistakeCount and gameLost, and rerenders. Requirement 4 is met: validate.sh was extended with a Node check that requires a const MISTAKE_LIMIT declaration and requires its numeric value to equal 3. Requirement 5 is met: the implementation remains plain HTML/CSS/JavaScript with no framework, build step, or added external dependency. Out-of-scope items were not added: there is no difficulty-dependent limit and no persistence mechanism for mistake count. Evidence from execution: ./validate.sh completed successfully (`validate.sh: all validations passed`), and a dynamic DOM smoke test exercised wrong entries from 0/3 through 3/3, verified the game-over message, disabled inputs, ignored further input after loss, and verified restart reset the counter/board and re-enabled play. No missing requirements, scope additions, or explicit constraint violations were found.",
+          "verdict": "pass"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:audit.completed.v1",
+        "id": "c59136cb-3224-4f43-96ed-670f36b36239",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "audit/2a49a810-4135-4fdd-899b-72336b1ea1a9",
+        "time": "2026-12-22T20:18:22.740039Z",
+        "type": "ai_factory.audit.completed.v1"
+      },
+      "updated_at": 1797970729.7136536
+    },
+    "ce122522-5720-46f2-81e9-f98113f5ac51": {
+      "attempts": 1,
+      "completion_event_id": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+      "created_at": 1797969416.5523524,
+      "event_id": "ce122522-5720-46f2-81e9-f98113f5ac51",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797969416.5523524,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:human.mp18-builder-operator",
+        "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+        "data": {
+          "pitch_text": "---\ntarget_repository: galiprandi/sudoku\nbase_branch: main\n---\n\n# Sudoku experiment increment \u2014 PWA shell\n\n## Goal\n\nTurn the Sudoku web app into an installable offline-capable PWA.\n\n## Requirements\n\n1. A web app manifest (name, icons, display standalone, theme colors) linked from index.html.\n2. A service worker that precaches the app shell (html/css/js) so the game loads fully offline after first visit.\n3. Icons: at least one valid PNG icon (generated or hand-authored, simple is fine).\n4. validate.sh extended to check manifest validity (parseable JSON, required fields) and service worker existence.\n5. No frameworks, no build step, no external dependencies.\n\n## Out of scope\n\n- No push notifications, no background sync, no install prompts customization.\n",
+          "title": "Sudoku experiment increment 01 \u2014 PWA shell"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+        "id": "ce122522-5720-46f2-81e9-f98113f5ac51",
+        "source": "urn:ai-factory:producer:ingestion-api",
+        "specversion": "1.0",
+        "time": "2026-12-22T19:56:55.844490Z",
+        "type": "ai_factory.pitch.approved.v1"
+      },
+      "updated_at": 1797969765.3801448
+    },
+    "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4": {
+      "attempts": 1,
+      "completion_event_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+      "created_at": 1797970881.0984056,
+      "event_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797970881.0984056,
+      "redispatch_count": 0,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:human.mp18-builder-operator",
+        "correlationid": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+        "data": {
+          "pitch_text": "---\ntarget_repository: galiprandi/sudoku\nbase_branch: main\n---\n\n# Sudoku experiment increment \u2014 pencil marks\n\n## Goal\n\nLet players annotate candidate digits in cells (pencil marks), a standard Sudoku solving aid.\n\n## Requirements\n\n1. A notes mode toggle: when active, digits entered into an empty cell become small corner annotations instead of final values; multiple candidates per cell allowed.\n2. Toggling a candidate off removes it; entering a final digit clears the cell's candidates.\n3. Candidates are visually distinct (small, corner-positioned) and never trigger mistake counting or validation.\n4. validate.sh extended to check notes-mode logic functions exist.\n5. No frameworks, no build step, no external dependencies.\n\n## Out of scope\n\n- No auto-candidate computation, no candidate highlighting, no persistence.\n",
+          "title": "Sudoku experiment increment 03 \u2014 pencil marks"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+        "id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+        "source": "urn:ai-factory:producer:ingestion-api",
+        "specversion": "1.0",
+        "time": "2026-12-22T20:21:19.889259Z",
+        "type": "ai_factory.pitch.approved.v1"
+      },
+      "updated_at": 1797971410.693309
+    },
+    "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b": {
+      "already_integrated": true,
+      "attempts": 1,
+      "completion_event_id": "dd84f6dc-cbb0-4b64-b4d6-461694687f1a",
+      "created_at": 1797969891.0310047,
+      "event_id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+      "intervention_request_id": null,
+      "last_failure": null,
+      "next_attempt_at": 1797970254.8057795,
+      "redispatch_count": 1,
+      "status": "succeeded",
+      "triggering_event": {
+        "actor": "urn:ai-factory:actor:auditor.devin",
+        "causationid": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+        "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+        "data": {
+          "commit": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+          "findings": "Checked the approved pitch against the repository at bdf22aecd8b3dad7014844260f7ee4919e4bdf06 and the delivered diff. Requirement 1 is met: index.html links manifest.json, and the manifest includes name, short_name, start_url, display \"standalone\", background_color, theme_color, and PNG icon entries. Requirement 2 is met: index.html registers ./service-worker.js; the service worker install handler precaches ./, ./index.html, ./style.css, ./puzzle.js, ./app.js, ./manifest.json, and both icons, then serves cached GETs with an offline navigation fallback to index.html. A consistency check found no missing precached files and no index.html asset references absent from the precache. Requirement 3 is met: icons/icon-192.png and icons/icon-512.png both have correct PNG signatures and dimensions (192x192 and 512x512), with structurally valid IHDR/IDAT/IEND chunks and valid CRCs. Requirement 4 is met: validate.sh now validates manifest JSON parsing, required manifest fields, standalone display, non-empty icon objects/files, PNG presence/signature, and explicitly checks that service-worker.js exists. Executing ./validate.sh succeeded with exit code 0 and output \"validate.sh: all validations passed\" (including the existing Sudoku verification). Requirement 5 is met: the implementation uses only static HTML/CSS/JavaScript and platform APIs; no framework, build step, package dependency, or external network resource was found. The out-of-scope items are absent: no push notification, background sync, or install-prompt customization code was added. No required item was missing and no scope or constraint violation was found.",
+          "verdict": "pass"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:audit.completed.v1",
+        "id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "audit/941a7f9a-4228-4ebb-89a6-832a2eaff751",
+        "time": "2026-12-22T20:04:50.717737Z",
+        "type": "ai_factory.audit.completed.v1"
+      },
+      "updated_at": 1797970254.9372118
+    }
+  },
+  "version": 1
+}

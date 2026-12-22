@@ -1,0 +1,99 @@
+{
+  "completion_event_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+  "delivery": {
+    "branch": "ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "diff_report": {
+      "base_sha": "d886f02541eee4a564b1f26be11ea7f11c669a8f",
+      "commits": [
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "3c1fbb226c04260b7e375a154479e22465a276d6",
+          "subject": "Validate notes-mode logic functions"
+        },
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "f81f5341cb591612fdf105d494291cd4e4edcf9b",
+          "subject": "Add pencil-mark notes mode"
+        }
+      ],
+      "files": [
+        {
+          "additions": 80,
+          "binary": false,
+          "deletions": 2,
+          "path": "app.js"
+        },
+        {
+          "additions": 2,
+          "binary": false,
+          "deletions": 1,
+          "path": "index.html"
+        },
+        {
+          "additions": 1,
+          "binary": false,
+          "deletions": 1,
+          "path": "service-worker.js"
+        },
+        {
+          "additions": 54,
+          "binary": false,
+          "deletions": 0,
+          "path": "style.css"
+        },
+        {
+          "additions": 21,
+          "binary": false,
+          "deletions": 0,
+          "path": "validate.sh"
+        }
+      ],
+      "head_sha": "3c1fbb226c04260b7e375a154479e22465a276d6",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 2,
+        "file_count": 5,
+        "total_additions": 158,
+        "total_deletions": 4
+      },
+      "workdir": ".factory/dispatcher-state/mp18/workdirs/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4-attempt-1-468278fb"
+    },
+    "head_sha": "3c1fbb226c04260b7e375a154479e22465a276d6",
+    "pull_request": {
+      "already_existed": false,
+      "base": "main",
+      "branch": "ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+      "created": true,
+      "pr_number": 17,
+      "pr_url": "https://github.com/galiprandi/sudoku/pull/17"
+    },
+    "push": {
+      "branch": "ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+      "force": false,
+      "head_sha": "3c1fbb226c04260b7e375a154479e22465a276d6",
+      "policy_passed": true,
+      "pushed": true,
+      "ref": "refs/heads/ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+      "remote_url": "https://github.com/galiprandi/sudoku.git"
+    },
+    "repository": "galiprandi/sudoku"
+  },
+  "job_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4-attempt-1-468278fb",
+  "schema_version": 1
+}

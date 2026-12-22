@@ -1,0 +1,38 @@
+[
+ {
+  "offset": 77,
+  "id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+  "type": "ai_factory.pitch.approved.v1",
+  "causationid": null,
+  "time": "2026-12-22T20:21:19.889259Z",
+  "actor": "urn:ai-factory:actor:human.mp18-builder-operator",
+  "subject": null
+ },
+ {
+  "offset": 78,
+  "id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+  "type": "ai_factory.implementation.completed.v1",
+  "causationid": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+  "time": "2026-12-22T20:30:10.484939Z",
+  "actor": "urn:ai-factory:actor:builder.devin",
+  "subject": "implementation/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4"
+ },
+ {
+  "offset": 79,
+  "id": "248847e8-570c-40c7-a120-2db676e46e6f",
+  "type": "ai_factory.audit.completed.v1",
+  "causationid": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+  "time": "2026-12-22T20:31:45.526882Z",
+  "actor": "urn:ai-factory:actor:auditor.devin",
+  "subject": "audit/5a93913e-2889-4bd8-a7d2-19f1674e5dac"
+ },
+ {
+  "offset": 80,
+  "id": "cee903f0-7904-49e5-aceb-b356138f66d8",
+  "type": "ai_factory.merge.completed.v1",
+  "causationid": "248847e8-570c-40c7-a120-2db676e46e6f",
+  "time": "2026-12-22T20:32:13.777632Z",
+  "actor": "urn:ai-factory:actor:merger.devin",
+  "subject": "merge/248847e8-570c-40c7-a120-2db676e46e6f"
+ }
+]

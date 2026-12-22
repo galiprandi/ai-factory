@@ -185,6 +185,106 @@ class AuditTriggerAcceptanceTest(unittest.TestCase):
             self.assertEqual(dispatcher.handle_event(caused), "caused-fact-ignored")
 
 
+
+class MP18ReplayDedupTest(unittest.TestCase):
+    """F3 regression: causal output dedup survives restart/group identity loss."""
+
+    def test_completed_lifecycle_inputs_do_not_reprocess_with_empty_local_store(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pitch_event()
+            impl = implementation_event(3001, p)
+            audit = audit_event(3002, impl, verdict="pass")
+            runtime = FakeRuntime([])
+            dispatcher, _pub = make_dispatcher(tmp, runtime, scanned=[p, impl, audit])
+
+            # Simulates a dispatcher restart with a different Kafka consumer
+            # group: full bus replay, empty/unavailable local dedup memory.
+            self.assertEqual(dispatcher.handle_event(p), "deduplicated")
+            self.assertEqual(dispatcher.handle_event(impl), "deduplicated")
+            self.assertNotIn(p["id"], dispatcher.store.records)
+            self.assertNotIn(impl["id"], dispatcher.store.records)
+            self.assertEqual(runtime.calls, [])
+
+    def test_intervention_publication_is_idempotent_across_restart_replay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pitch_event()
+            impl = implementation_event(3001, p)
+            intervention = construct_event(
+                type="ai_factory.human_intervention.requested.v1",
+                source="urn:ai-factory:producer:actor-dispatcher",
+                actor="urn:ai-factory:actor:dispatcher",
+                caused_by=impl,
+                subject=f"dispatcher-retry-exhaustion/{impl['id']}",
+                data={
+                    "summary": "Automated actor retries exhausted",
+                    "context": "pre-existing intervention",
+                    "options": ["approve re-dispatch of the original triggering event"],
+                },
+                id=fixed_uuid(3999),
+                time="2026-01-02T03:04:09Z",
+            )
+            dispatcher, pub = make_dispatcher(tmp, FakeRuntime([]), scanned=[p, impl, intervention])
+            self.assertEqual(dispatcher.handle_event(impl), "deduplicated")
+            repeated = dispatcher.publish_escalation(impl, "exit-error: same failure", ["/tmp/log.json"])
+            self.assertEqual(repeated["id"], intervention["id"])
+            self.assertEqual(pub.published, [], "replay must not manufacture a second intervention fact")
+
+    def test_intervention_subject_idempotence_is_chain_scoped_not_causation_scoped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pitch_event()
+            impl = implementation_event(3001, p)
+            audit1 = audit_event(3002, impl, verdict="pass")
+            audit2 = audit_event(3008, impl, verdict="pass")
+            subject = f"merger-escalation/{impl['id']}"
+            existing = construct_event(
+                type="ai_factory.human_intervention.requested.v1",
+                source="urn:ai-factory:producer:actor-runtime",
+                actor="urn:ai-factory:actor:merger.devin",
+                caused_by=audit1,
+                subject=subject,
+                data={"summary": "Merger risk arbitration escalates integration to a human", "context": "existing"},
+                id=fixed_uuid(3998),
+                time="2026-01-02T03:04:09Z",
+            )
+            dispatcher, pub = make_dispatcher(tmp, FakeRuntime([]), scanned=[p, impl, audit1, audit2, existing])
+            duplicate_candidate = dict(existing)
+            duplicate_candidate["id"] = fixed_uuid(3997)
+            duplicate_candidate["causationid"] = audit2["id"]
+            returned, metadata, created = dispatcher.publish_intervention_event_once(duplicate_candidate)
+            self.assertFalse(created)
+            self.assertIsNone(metadata)
+            self.assertEqual(returned["id"], existing["id"])
+            self.assertEqual(pub.published, [])
+
+
+
+class MP18InterruptedRecordTest(unittest.TestCase):
+    def test_running_record_reconciles_to_existing_completion_without_rerun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pitch_event()
+            impl = implementation_event(3001, p)
+            audit = audit_event(3002, impl, verdict="pass")
+            dispatcher, _pub = make_dispatcher(tmp, FakeRuntime([]), scanned=[p, impl, audit])
+            record, _created = dispatcher.store.add_trigger(impl, now=100.0)
+            dispatcher.store.update_record(impl["id"], status="running", attempts=1)
+            dispatcher.reconcile_interrupted_records()
+            record = dispatcher.store.records[impl["id"]]
+            self.assertEqual(record["status"], "succeeded")
+            self.assertEqual(record["completion_event_id"], audit["id"])
+
+    def test_running_record_without_output_resumes_same_attempt_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pitch_event()
+            impl = implementation_event(3001, p)
+            dispatcher, _pub = make_dispatcher(tmp, FakeRuntime([]), scanned=[p, impl])
+            record, _created = dispatcher.store.add_trigger(impl, now=100.0)
+            dispatcher.store.update_record(impl["id"], status="running", attempts=2)
+            dispatcher.reconcile_interrupted_records()
+            record = dispatcher.store.records[impl["id"]]
+            self.assertEqual(record["status"], "scheduled")
+            self.assertEqual(record["attempts"], 2)
+            self.assertIn("interrupted", record["last_failure"])
+
 class AuditLifecycleTest(unittest.TestCase):
     def _run_audit_job(self, tmp, runtime, verdict_doc, verdict="pass", findings="f"):
         dispatcher, pub = make_dispatcher(tmp, runtime)

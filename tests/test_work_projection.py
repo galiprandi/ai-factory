@@ -111,6 +111,33 @@ def audit(number: int, caused_by: dict, verdict: str) -> dict:
     )
 
 
+def merge(number: int, caused_by: dict) -> dict:
+    return make_event(
+        "ai_factory.merge.completed.v1",
+        {"repository": "ai-factory/penguin", "summary": "synthetic merge fact"},
+        number,
+        caused_by=caused_by,
+    )
+
+
+def intervention(number: int, caused_by: dict) -> dict:
+    return make_event(
+        "ai_factory.human_intervention.requested.v1",
+        {"summary": "synthetic intervention", "context": "synthetic context"},
+        number,
+        caused_by=caused_by,
+    )
+
+
+def resolution(number: int, caused_by: dict) -> dict:
+    return make_event(
+        "ai_factory.human_intervention.resolved.v1",
+        {"resolution": "synthetic resolution"},
+        number,
+        caused_by=caused_by,
+    )
+
+
 def replayed(event_or_raw, offset: int):
     raw = (
         event_or_raw
@@ -199,6 +226,45 @@ class StateFoldTest(unittest.TestCase):
         )
         self.assertEqual(item.state, "implemented")
 
+    def test_merge_completed_is_terminal_merged_state(self):
+        root = pitch(1, "merged fixture")
+        impl = implementation(2, root)
+        audit_pass = audit(3, impl, "pass")
+        merged = merge(4, audit_pass)
+        item = only_item(derive_work_projection(replayed_chain([root, impl, audit_pass, merged])))
+        self.assertEqual(item.state, "merged")
+        self.assertEqual(item.last_event_type, "ai_factory.merge.completed.v1")
+
+    def test_unresolved_intervention_is_escalated_state(self):
+        root = pitch(1, "escalated fixture")
+        request = intervention(2, root)
+        item = only_item(derive_work_projection(replayed_chain([root, request])))
+        self.assertEqual(item.state, "escalated")
+
+    def test_resolved_intervention_reveals_underlying_state(self):
+        root = pitch(1, "resolved fixture")
+        impl = implementation(2, root)
+        request = intervention(3, impl)
+        resolved = resolution(4, request)
+        item = only_item(derive_work_projection(replayed_chain([root, impl, request, resolved])))
+        self.assertEqual(item.state, "implemented")
+
+    def test_later_lifecycle_progress_supersedes_stale_intervention(self):
+        root = pitch(1, "progress fixture")
+        request = intervention(2, root)
+        impl = implementation(3, root)
+        item = only_item(derive_work_projection(replayed_chain([root, request, impl])))
+        self.assertEqual(item.state, "implemented")
+
+    def test_merge_dominates_spurious_post_merge_intervention(self):
+        root = pitch(1, "post-merge noise fixture")
+        impl = implementation(2, root)
+        audit_pass = audit(3, impl, "pass")
+        merged = merge(4, audit_pass)
+        spurious = intervention(5, audit_pass)
+        item = only_item(derive_work_projection(replayed_chain([root, impl, audit_pass, merged, spurious])))
+        self.assertEqual(item.state, "merged")
+
     def test_unknown_type_is_ignored_for_state_but_counted(self):
         root = pitch(1, "unknown fixture")
         unknown = make_event(
@@ -283,7 +349,7 @@ class StateFoldTest(unittest.TestCase):
             sorted(outcomes),
         )
         self.assertTrue(all(item.state in {
-            "approved", "implemented", "audit-passed", "audit-rejected", "blocked"
+            "approved", "implemented", "audit-passed", "audit-rejected", "blocked", "merged", "escalated"
         } for item in projection.work_items))
 
 

@@ -15,6 +15,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+from ai_factory_events import construct_event
 from ai_factory_runtime import Dispatcher, DispatcherConfig, JobResult
 from ai_factory_runtime.merger import (
     MERGER_MAX_RECHECKS,
@@ -46,7 +47,7 @@ def green_report(state="pass"):
         "state": state,
         "signal_count": 1,
         "signals": [
-            {"kind": "check_run", "name": "validate", "status": "completed", "conclusion": "success", "classification": "pass"}
+            {"kind": "workflow_run", "name": "validate", "status": "completed", "conclusion": "success", "classification": "pass"}
         ],
     }
 
@@ -432,6 +433,49 @@ class MergerLifecycleTest(unittest.TestCase):
             self.assertEqual(outcome, "correction-dispatched", "one shared-budget cycle remains")
             correction = dispatcher.store.records[a2["id"]]["correction"]
             self.assertEqual(correction["cycle"], 2, "cycle count reflects total builder runs, not per-kind counts")
+
+
+    def test_replayed_duplicate_audit_is_terminal_when_chain_already_merged(self):
+        """MP-18/F3 regression: duplicate audit after merge never arbitrates/escalates."""
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            dispatcher, pub = make_dispatcher(tmp, runtime)
+            p = pitch_event()
+            impl = implementation_event(3001, p)
+            original_audit = audit_event(3002, impl, verdict="pass")
+            merge = construct_event(
+                type="ai_factory.merge.completed.v1",
+                source="urn:ai-factory:producer:actor-runtime",
+                actor="urn:ai-factory:actor:merger.devin",
+                caused_by=original_audit,
+                subject=f"merge/{original_audit['id']}",
+                data={
+                    "repository": "owner/repo",
+                    "summary": "merged",
+                    "branch": "ai-factory/x",
+                    "merge_commit": "ef" * 20,
+                    "commit": COMMIT,
+                    "pr_number": 7,
+                    "pr_url": "https://x/7",
+                },
+                id=fixed_uuid(3007),
+                time="2026-01-02T03:04:08Z",
+            )
+            duplicate_audit = audit_event(3008, impl, verdict="pass")
+            seed = [p, impl, original_audit, merge, duplicate_audit]
+            dispatcher._replay_scanner = lambda: iter(seed)
+            self.assertEqual(dispatcher.handle_event(duplicate_audit), "accepted")
+            read_checks = unittest.mock.Mock(side_effect=AssertionError("checks must not be read for integrated work"))
+            with unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.read_check_states", read_checks):
+                outcome = dispatcher.process_one_due_job()
+            self.assertEqual(outcome, "already-merged")
+            self.assertEqual(runtime.calls, [], "risk arbitration never fires for already-integrated work")
+            self.assertEqual(pub.published, [], "no duplicate merge or escalation publication")
+            record = dispatcher.store.records[duplicate_audit["id"]]
+            self.assertEqual(record["status"], "succeeded")
+            self.assertEqual(record["completion_event_id"], merge["id"])
+            self.assertTrue(record["already_integrated"])
 
     def test_merge_time_reverification_not_green_blocks_merge(self):
         with tempfile.TemporaryDirectory() as tmp:

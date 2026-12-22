@@ -1,0 +1,14 @@
+# MP-18 Correction B focused regression run
+command: .venv/bin/python -m unittest tests.test_dispatcher_audit.MP18ReplayDedupTest tests.test_dispatcher_audit.MP18InterruptedRecordTest tests.test_merger.MergerLifecycleTest.test_replayed_duplicate_audit_is_terminal_when_chain_already_merged -v
+
+test_completed_lifecycle_inputs_do_not_reprocess_with_empty_local_store (tests.test_dispatcher_audit.MP18ReplayDedupTest.test_completed_lifecycle_inputs_do_not_reprocess_with_empty_local_store) ... ok
+test_intervention_publication_is_idempotent_across_restart_replay (tests.test_dispatcher_audit.MP18ReplayDedupTest.test_intervention_publication_is_idempotent_across_restart_replay) ... ok
+test_running_record_reconciles_to_existing_completion_without_rerun (tests.test_dispatcher_audit.MP18InterruptedRecordTest.test_running_record_reconciles_to_existing_completion_without_rerun) ... ok
+test_running_record_without_output_resumes_same_attempt_budget (tests.test_dispatcher_audit.MP18InterruptedRecordTest.test_running_record_without_output_resumes_same_attempt_budget) ... ok
+test_replayed_duplicate_audit_is_terminal_when_chain_already_merged (tests.test_merger.MergerLifecycleTest.test_replayed_duplicate_audit_is_terminal_when_chain_already_merged)
+MP-18/F3 regression: duplicate audit after merge never arbitrates/escalates. ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.023s
+
+OK

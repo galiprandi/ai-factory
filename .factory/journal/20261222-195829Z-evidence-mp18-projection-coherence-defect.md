@@ -1,0 +1,5 @@
+# Evidence: MP-18 projection coherence defect and integration-critical correction
+
+While preparing sustained operation, the live MP-07 projection was rebuilt against `ai-factory.events.v1`. Chains whose terminal bus fact was `merge.completed` still projected as `audit-passed`, and chains whose terminal fact was `human_intervention.requested` still projected as earlier lifecycle states. This directly contradicted MP-18 appetite item 6 (projection coherence) and would have made the experiment account unreliable.
+
+Correction within MP-18 integration-critical scope: extend the disposable projection fold to understand the already-registered `merge.completed`, `human_intervention.requested`, and `human_intervention.resolved` event types; add `merged` and `escalated` projection states; preserve full-rebuild/disposable-cache semantics. No event contract, actor, or event type was added or mutated. Regression coverage is in `tests/test_work_projection.py`, including terminal merge dominance over spurious post-merge intervention noise and resolution revealing the underlying lifecycle state.

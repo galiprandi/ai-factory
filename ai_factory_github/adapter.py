@@ -634,14 +634,15 @@ _FAILING_CONCLUSIONS = frozenset(
 CHECK_FAILURE_OUTPUT_LIMIT = 8000
 
 
-def _classify_check_run(run: dict) -> str:
-    """Classify one GitHub check run conservatively."""
+def _classify_workflow_run(run: dict) -> str:
+    """Classify one GitHub Actions workflow run conservatively."""
 
     if not isinstance(run, dict):
         return CHECK_STATE_UNKNOWN
     status = run.get("status")
     if status != "completed":
-        # queued / in_progress / anything unexpected: validation not conclusive.
+        # queued / requested / waiting / in_progress / anything unexpected:
+        # repository validation is not yet conclusive.
         return CHECK_STATE_PENDING
     conclusion = run.get("conclusion")
     if conclusion == "success":
@@ -653,21 +654,6 @@ def _classify_check_run(run: dict) -> str:
     return CHECK_STATE_UNKNOWN
 
 
-def _classify_commit_status(status: dict) -> str:
-    """Classify one legacy commit status context conservatively."""
-
-    if not isinstance(status, dict):
-        return CHECK_STATE_UNKNOWN
-    state = status.get("state")
-    if state == "success":
-        return CHECK_STATE_PASS
-    if state in ("failure", "error"):
-        return CHECK_STATE_FAIL
-    if state == "pending":
-        return CHECK_STATE_PENDING
-    return CHECK_STATE_UNKNOWN
-
-
 def read_check_states(
     *,
     repo: str,
@@ -675,16 +661,20 @@ def read_check_states(
     secret: PatSecret,
     api: GitHubApi | None = None,
 ) -> dict:
-    """Read and classify all check signals for one commit through the credentialed boundary.
+    """Read and classify Actions workflow runs for one commit.
 
-    Combines the GitHub check-runs API and the legacy combined commit-status
-    API. Both families count: the factory does not presume which check system
-    the target repository uses. Deterministic conservative interpretation:
+    MP-18 correction A replaces the unusable Checks API with the Actions
+    workflow-runs API, the check surface readable with the sanctioned
+    fine-grained PAT (Actions:read). The factory still performs no validation
+    execution and no semantic judgment: it reads repository-owned workflow
+    results through the credentialed boundary and classifies them
+    deterministically. Conservative degradation is unchanged:
 
-    - ``pass``: at least one check signal exists and every signal is green.
-    - ``fail``: at least one signal is an unambiguous failure.
-    - ``pending``: no failure, but at least one signal is still running/queued.
-    - ``missing``: no check runs and no commit statuses exist at all.
+    - ``pass``: at least one workflow run exists for the exact head commit and
+      every run completed successfully.
+    - ``fail``: at least one run is an unambiguous failure.
+    - ``pending``: no failure, but at least one run is incomplete.
+    - ``missing``: no workflow runs exist for the commit at all.
     - ``unknown``: anything else — unrecognized conclusions, malformed API
       payloads, partial results. Never mergeable.
 
@@ -696,61 +686,48 @@ def read_check_states(
     owner, repo_name = _owner_repo(repo)
     api = api if api is not None else GitHubApi(secret)
 
-    check_runs: list[dict] = []
+    workflow_runs: list[dict] = []
     per_page = 100
     page = 1
+    head_sha = urllib.parse.quote(commit, safe="")
     while True:
         _status, payload = api.request(
             "GET",
-            f"/repos/{owner}/{repo_name}/commits/{commit}/check-runs?per_page={per_page}&page={page}",
+            f"/repos/{owner}/{repo_name}/actions/runs?head_sha={head_sha}&per_page={per_page}&page={page}",
         )
-        if not isinstance(payload, dict) or not isinstance(payload.get("check_runs"), list):
+        if not isinstance(payload, dict) or not isinstance(payload.get("workflow_runs"), list):
             raise AdapterError(
-                f"unexpected GitHub check-runs response shape for {owner}/{repo_name}@{commit[:12]}; "
+                f"unexpected GitHub workflow-runs response shape for {owner}/{repo_name}@{commit[:12]}; "
                 "degrading would be silent, failing closed"
             )
-        check_runs.extend(run for run in payload["check_runs"] if isinstance(run, dict))
+        workflow_runs.extend(run for run in payload["workflow_runs"] if isinstance(run, dict))
         total = payload.get("total_count")
-        if not isinstance(total, int) or len(check_runs) >= total or not payload["check_runs"]:
+        if not isinstance(total, int) or len(workflow_runs) >= total or not payload["workflow_runs"]:
             break
         page += 1
         if page > 10:
-            raise AdapterError("check-runs pagination exceeded 10 pages; failing closed")
-
-    _status, combined = api.request(
-        "GET", f"/repos/{owner}/{repo_name}/commits/{commit}/status"
-    )
-    statuses: list[dict] = []
-    if isinstance(combined, dict) and isinstance(combined.get("statuses"), list):
-        statuses = [item for item in combined["statuses"] if isinstance(item, dict)]
-    elif combined not in (None, {}):
-        raise AdapterError(
-            f"unexpected GitHub commit-status response shape for {owner}/{repo_name}@{commit[:12]}; failing closed"
-        )
+            raise AdapterError("workflow-runs pagination exceeded 10 pages; failing closed")
 
     signals: list[dict] = []
-    for run in check_runs:
+    for run in workflow_runs:
+        # The endpoint is queried by head_sha, but the adapter verifies the
+        # exact commit on every item rather than trusting query semantics:
+        # anything unexpected is ambiguity and therefore never mergeable.
+        exact_commit = str(run.get("head_sha", "")).lower() == commit.lower()
+        classification = _classify_workflow_run(run) if exact_commit else CHECK_STATE_UNKNOWN
         signals.append(
             {
-                "kind": "check_run",
-                "name": str(run.get("name", "")),
+                "kind": "workflow_run",
+                "name": str(run.get("name") or run.get("display_title") or ""),
                 "status": run.get("status"),
                 "conclusion": run.get("conclusion"),
-                "classification": _classify_check_run(run),
-                "details_url": run.get("details_url"),
+                "classification": classification,
+                "details_url": run.get("html_url"),
                 "id": run.get("id"),
-            }
-        )
-    for item in statuses:
-        signals.append(
-            {
-                "kind": "commit_status",
-                "name": str(item.get("context", "")),
-                "status": item.get("state"),
-                "conclusion": item.get("state"),
-                "classification": _classify_commit_status(item),
-                "details_url": item.get("target_url"),
-                "id": item.get("id"),
+                "workflow_id": run.get("workflow_id"),
+                "run_number": run.get("run_number"),
+                "event": run.get("event"),
+                "head_sha": run.get("head_sha"),
             }
         )
 
@@ -774,58 +751,41 @@ def read_check_states(
         "signal_count": len(signals),
         "signals": signals,
         "interpretation": (
-            "pass: all signals green; fail: any unambiguous failure; pending: any signal incomplete; "
-            "missing: no signals at all; unknown: ambiguous/partial/unrecognized — never mergeable"
+            "workflow-runs API: pass means at least one exact-head workflow run exists and all are green; "
+            "fail means any unambiguous failure; pending means any run incomplete; missing means no runs; "
+            "unknown means ambiguous/partial/unrecognized — never mergeable"
         ),
     }
 
 
-def _fetch_check_annotations(api: GitHubApi, owner: str, repo_name: str, check_run_id: int) -> str:
-    """Read a check run's annotations (failure-level first) as compact text. Best-effort:
-    annotation reading failure never breaks failure-output composition."""
+def _fetch_workflow_run_jobs(
+    api: GitHubApi, owner: str, repo_name: str, run_id: int
+) -> list[dict]:
+    """Read the job list for one workflow run. Raises closed on malformed shape."""
 
-    try:
-        _status, annotations = api.request(
-            "GET", f"/repos/{owner}/{repo_name}/check-runs/{check_run_id}/annotations?per_page=50"
+    jobs: list[dict] = []
+    page = 1
+    while True:
+        _status, payload = api.request(
+            "GET",
+            f"/repos/{owner}/{repo_name}/actions/runs/{run_id}/jobs?per_page=100&page={page}",
         )
-    except AdapterError:
-        return ""
-    if not isinstance(annotations, list):
-        return ""
-    lines: list[str] = []
-    ordered = sorted(
-        (a for a in annotations if isinstance(a, dict)),
-        key=lambda a: 0 if a.get("annotation_level") == "failure" else 1,
-    )
-    for annotation in ordered:
-        level = annotation.get("annotation_level")
-        message = annotation.get("message")
-        path = annotation.get("path")
-        if isinstance(message, str) and message.strip():
-            prefix = f"[{level}]" if isinstance(level, str) else "[annotation]"
-            location = f" ({path})" if isinstance(path, str) and path else ""
-            lines.append(f"{prefix}{location} {message.strip()}")
-    if not lines:
-        return ""
-    return "annotations:\n" + "\n".join(lines)
+        if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
+            raise AdapterError(f"unexpected workflow-run jobs response shape for run {run_id}")
+        jobs.extend(job for job in payload["jobs"] if isinstance(job, dict))
+        total = payload.get("total_count")
+        if not isinstance(total, int) or len(jobs) >= total or not payload["jobs"]:
+            return jobs
+        page += 1
+        if page > 10:
+            raise AdapterError(f"workflow-run jobs pagination exceeded 10 pages for run {run_id}")
 
 
-def _fetch_actions_job_log_tail(
-    api: GitHubApi, owner: str, repo_name: str, run: dict, *, tail_chars: int = 4000
+def _fetch_actions_job_log_tail_by_id(
+    api: GitHubApi, owner: str, repo_name: str, job_id: int, *, tail_chars: int = 4000
 ) -> str:
-    """Best-effort tail of the Actions job log behind a check run's details_url.
+    """Best-effort plain-text tail of one Actions job log."""
 
-    The details_url of an Actions-produced check run ends in ``/job/<job-id>``. The job
-    logs endpoint answers plain text (the API client follows the redirect). Failure to
-    read logs never breaks failure-output composition — annotations still carry signal.
-    """
-
-    details_url = run.get("details_url")
-    if not isinstance(details_url, str) or "/job/" not in details_url:
-        return ""
-    job_id = details_url.rsplit("/job/", 1)[-1].split("?", 1)[0].strip("/")
-    if not job_id.isdigit():
-        return ""
     try:
         text = api.request_text("GET", f"/repos/{owner}/{repo_name}/actions/jobs/{job_id}/logs")
     except AdapterError:
@@ -835,7 +795,7 @@ def _fetch_actions_job_log_tail(
     tail = text[-tail_chars:]
     if len(text) > tail_chars:
         tail = f"[...log tail — last {tail_chars} of {len(text)} characters]\n" + tail
-    return "job log tail:\n" + tail
+    return tail
 
 
 def fetch_check_failure_output(
@@ -846,13 +806,14 @@ def fetch_check_failure_output(
     api: GitHubApi | None = None,
     max_chars: int = CHECK_FAILURE_OUTPUT_LIMIT,
 ) -> str:
-    """Fetch failed-check output for the correction loop, truncated deterministically.
+    """Fetch failed workflow/job output for the correction loop.
 
-    Uses the check-run output fields (title/summary/text) exposed by the
-    GitHub API — the factory never executes validation itself and never
-    scrapes CI systems beyond their API. Output is concatenated in a stable
-    order and truncated at ``max_chars`` with an explicit truncation marker.
-    Redaction applies to the composed text.
+    MP-18 correction A sources failure detail from the Actions API: the
+    failing workflow runs for the exact commit, their job lists, and the
+    plain-text job logs behind failed jobs. The factory never executes
+    validation itself and never scrapes CI systems beyond their API. Output
+    is concatenated in a stable order and truncated at ``max_chars`` with an
+    explicit truncation marker. Redaction applies to the composed text.
     """
 
     report = read_check_states(repo=repo, commit=commit, secret=secret, api=api)
@@ -864,37 +825,41 @@ def fetch_check_failure_output(
     owner, repo_name = _owner_repo(repo)
     api = api if api is not None else GitHubApi(secret)
     sections: list[str] = []
-    for signal in sorted(failing, key=lambda item: (item["kind"], item["name"])):
-        header = f"--- failing {signal['kind']}: {signal['name']} (conclusion={signal['conclusion']}) ---"
-        body = ""
-        if signal["kind"] == "check_run" and isinstance(signal.get("id"), int):
-            _status, run = api.request(
-                "GET", f"/repos/{owner}/{repo_name}/check-runs/{signal['id']}"
-            )
-            if isinstance(run, dict) and isinstance(run.get("output"), dict):
-                output = run["output"]
-                parts = [
-                    str(output.get(key))
-                    for key in ("title", "summary", "text")
-                    if isinstance(output.get(key), str) and output.get(key)
-                ]
-                body = "\n".join(parts)
-            # GitHub Actions check runs carry no output fields; their machine-readable
-            # failure detail lives in annotations and the job log. Both are read through
-            # the same credentialed API boundary — never scraped, never executed locally.
-            annotations = _fetch_check_annotations(api, owner, repo_name, signal["id"])
-            if annotations:
-                body = (body + "\n" if body else "") + annotations
-            job_log = _fetch_actions_job_log_tail(api, owner, repo_name, run if isinstance(run, dict) else {})
-            if job_log:
-                body = (body + "\n" if body else "") + job_log
-        sections.append(header + ("\n" + body if body else ""))
+    for signal in sorted(failing, key=lambda item: (item["kind"], item["name"], str(item.get("id")))):
+        header = f"--- failing workflow_run: {signal['name']} (conclusion={signal['conclusion']}) ---"
+        body_parts: list[str] = []
+        run_id = signal.get("id")
+        if isinstance(run_id, int):
+            try:
+                jobs = _fetch_workflow_run_jobs(api, owner, repo_name, run_id)
+            except AdapterError as error:
+                body_parts.append(f"job list unavailable through Actions API: {error}")
+                jobs = []
+            failed_jobs = [
+                job for job in jobs
+                if job.get("conclusion") in _FAILING_CONCLUSIONS or job.get("status") != "completed"
+            ]
+            if not failed_jobs and jobs:
+                # The run failed even if individual job conclusions are
+                # unexpected; include every job rather than silently dropping
+                # machine feedback.
+                failed_jobs = jobs
+            for job in sorted(failed_jobs, key=lambda item: (str(item.get("name", "")), int(item.get("id") or 0))):
+                job_name = str(job.get("name") or "unnamed-job")
+                job_header = (
+                    f"job: {job_name} (status={job.get('status')}, conclusion={job.get('conclusion')})"
+                )
+                job_id = job.get("id")
+                log_tail = ""
+                if isinstance(job_id, int):
+                    log_tail = _fetch_actions_job_log_tail_by_id(api, owner, repo_name, job_id)
+                body_parts.append(job_header + ("\n" + log_tail if log_tail else ""))
+        sections.append(header + ("\n" + "\n".join(body_parts) if body_parts else ""))
     text = "\n\n".join(sections)
     text = secret.redact(text)
     if len(text) > max_chars:
         text = text[:max_chars] + f"\n[...truncated deterministically at {max_chars} characters]"
     return text
-
 
 def get_pr(
     *,

@@ -161,7 +161,17 @@ class DispatcherOfflineTest(unittest.TestCase):
                 time="2026-01-02T03:04:06Z",
             )
             runtime = FakeRuntime([("exited", 0)])
-            dispatcher, _publisher, _output = self.make_dispatcher(tmp, runtime, scanned=[completion])
+            scans = {"count": 0}
+
+            def dynamic_scans():
+                scans["count"] += 1
+                # The first causal-dedup scan happens when the input is
+                # accepted, before the completion legitimately exists. Later
+                # completion-verification scans see the published fact.
+                return iter(() if scans["count"] == 1 else (completion,))
+
+            dispatcher, _publisher, _output = self.make_dispatcher(tmp, runtime)
+            dispatcher._replay_scanner = dynamic_scans
             dispatcher.handle_event(trigger)
             self.assertEqual(dispatcher.process_one_due_job(), "succeeded")
             self.assertEqual(dispatcher.store.records[trigger["id"]]["completion_event_id"], completion["id"])
@@ -183,7 +193,12 @@ class DispatcherOfflineTest(unittest.TestCase):
             store = DispatcherStore(Path(tmp) / "dedup.json")
             output = io.StringIO()
 
+            scan_calls = {"count": 0}
+
             def broken_scan():
+                scan_calls["count"] += 1
+                if scan_calls["count"] == 1:
+                    return iter(())
                 raise RuntimeError("broker replay unavailable")
 
             dispatcher = Dispatcher(

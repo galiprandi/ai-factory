@@ -1,0 +1,36 @@
+{
+  "audit": {
+    "base_branch": "main",
+    "branch": "ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+    "commit": "3c1fbb226c04260b7e375a154479e22465a276d6",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "implementation_count": 1,
+    "pitch_event_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+    "prepare_receipt": {
+      "actor_identity": {
+        "email": "ai-factory-auditor@ai-factory.local",
+        "name": "ai-factory-auditor"
+      },
+      "base_sha": "d886f02541eee4a564b1f26be11ea7f11c669a8f",
+      "checkout_ref": "3c1fbb226c04260b7e375a154479e22465a276d6",
+      "checkout_sha": "3c1fbb226c04260b7e375a154479e22465a276d6",
+      "credential_scan": {
+        "scanned": true,
+        "token_occurrences": 0
+      },
+      "diff_bytes": 9417,
+      "empty_repository": false,
+      "remote_url": "https://github.com/galiprandi/sudoku.git",
+      "repo": "galiprandi/sudoku",
+      "workdir": ".factory/dispatcher-state/mp18/workdirs/5a93913e-2889-4bd8-a7d2-19f1674e5dac-attempt-1-ae59431c/repo"
+    },
+    "repository": "galiprandi/sudoku",
+    "verdict": "pass"
+  },
+  "completion_event_id": "248847e8-570c-40c7-a120-2db676e46e6f",
+  "job_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac-attempt-1-ae59431c",
+  "schema_version": 1
+}

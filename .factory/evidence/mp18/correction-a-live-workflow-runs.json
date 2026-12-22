@@ -1,0 +1,47 @@
+{
+  "all_assertions_pass": true,
+  "assertions": {
+    "main_head_state_pass": true,
+    "no_check_runs_api_used": true,
+    "signals_are_workflow_runs": true,
+    "workflow_runs_api_read_with_real_pat": true
+  },
+  "credential": "sops-encrypted factory fine-grained PAT decrypted in memory only; Actions:read live path",
+  "failure_output_live_probe": {
+    "attempted": true,
+    "commit": "01aa8a211a699a9703aa3a3fa876d5b7e5446397",
+    "contains_job_log_or_job_header": true,
+    "found_failure": true,
+    "output_chars": 4052,
+    "output_excerpt_redacted": "--- failing workflow_run: validate (conclusion=failure) ---\njob: validate (status=completed, conclusion=failure)\n[...log tail \u2014 last 4000 of 13191 characters]\n026-12-22T12:43:48.2607490Z Attempting to download 20...\n2026-12-22T12:43:48.2729151Z (node:2142) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.\n2026-12-22T12:43:48.2736011Z (Use `node --trace-deprecation ...` to show where the warning was created)\n2026-12-22T12:43:49.2638681Z Acquiring 20.20.2 - x64 from https://github.com/actions/node-versions/releases/download/20.20.2-23521894959/node-20.20.2-linux-x64.tar.gz\n2026-12-22T12:43:50.0599272Z Extracting ...\n2026-12-22T12:43:50.0732227Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/c8ffbb01-4e82-46b7-8587-0ea314aa4330 -f /home/runner/work/_temp/5513e94f-0754-4fe3-a107-ac0e8e46b3aa\n2026-12-22T12:43:50.9385731Z Adding to the cache ...\n2026-12-22T12:43:53.7642752Z ##[group]Environment details\n2026-12-22T12:43:54.0728291Z node: v20.20.2\n2026-12-22T12:43:54.0729361Z npm: 10.8.2\n2026-12-22T12:43:54.0729848Z yarn: 1.22.22\n2026-12-22T12:43:54.0730878Z ##[endgroup]\n2026",
+    "signal_count": 1,
+    "state": "fail",
+    "workflow_run_id": 51060493833,
+    "workflow_run_name": "validate"
+  },
+  "main_head_commit": "e8de4602956e40d18aba1711a77f10319f5eb4da",
+  "main_head_report": {
+    "commit": "e8de4602956e40d18aba1711a77f10319f5eb4da",
+    "interpretation": "workflow-runs API: pass means at least one exact-head workflow run exists and all are green; fail means any unambiguous failure; pending means any run incomplete; missing means no runs; unknown means ambiguous/partial/unrecognized \u2014 never mergeable",
+    "repository": "galiprandi/sudoku",
+    "signal_count": 1,
+    "signals": [
+      {
+        "classification": "pass",
+        "conclusion": "success",
+        "details_url": "https://github.com/galiprandi/sudoku/actions/runs/51063325896",
+        "event": "push",
+        "head_sha": "e8de4602956e40d18aba1711a77f10319f5eb4da",
+        "id": 51063325896,
+        "kind": "workflow_run",
+        "name": "validate",
+        "run_number": 18,
+        "status": "completed",
+        "workflow_id": 463848406
+      }
+    ],
+    "state": "pass"
+  },
+  "repository": "galiprandi/sudoku",
+  "verified_at_unix": 1797969161.4642696
+}

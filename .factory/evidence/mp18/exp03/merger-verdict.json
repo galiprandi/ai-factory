@@ -1,0 +1,41 @@
+{
+  "completion_event_id": "cee903f0-7904-49e5-aceb-b356138f66d8",
+  "job_id": "248847e8-570c-40c7-a120-2db676e46e6f-attempt-1-9ee6eb81",
+  "merger": {
+    "branch": "ai-factory/e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+    "check_state_at_merge_time": "pass",
+    "commit": "3c1fbb226c04260b7e375a154479e22465a276d6",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "implementation_count": 1,
+    "merge_commit": "4bc900ff9b7a91d1e6d9bac0444ed30cbd9b91fc",
+    "merge_method": "squash",
+    "pitch_event_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+    "pr_number": 17,
+    "pr_url": "https://github.com/galiprandi/sudoku/pull/17",
+    "prepare_receipt": {
+      "actor_identity": {
+        "email": "ai-factory-merger@ai-factory.local",
+        "name": "ai-factory-merger"
+      },
+      "base_sha": "d886f02541eee4a564b1f26be11ea7f11c669a8f",
+      "checkout_ref": "3c1fbb226c04260b7e375a154479e22465a276d6",
+      "checkout_sha": "3c1fbb226c04260b7e375a154479e22465a276d6",
+      "credential_scan": {
+        "scanned": true,
+        "token_occurrences": 0
+      },
+      "diff_bytes": 9417,
+      "empty_repository": false,
+      "remote_url": "https://github.com/galiprandi/sudoku.git",
+      "repo": "galiprandi/sudoku",
+      "workdir": ".factory/dispatcher-state/mp18/workdirs/248847e8-570c-40c7-a120-2db676e46e6f-attempt-1-9ee6eb81/repo"
+    },
+    "rationale": "The 290-line diff is a localized, additive UI increment for a dependency-free browser Sudoku game: it adds in-memory candidate state and notes-mode handlers in app.js, one toggle button in index.html, presentational CSS, a service-worker cache-name bump from sudoku-shell-v1 to v2, and static validation checks in validate.sh. It does not touch authentication, authorization, secrets, persistence, data migration or destruction, networking, backend logic, CI/deployment configuration, or dependencies. Existing behavior changes are narrow and understandable (final entry or clearing a cell clears only that cell's candidates; restart clears all local in-memory candidates), so the blast radius is limited to the client-side game shell. Given the independent semantic pass and green validation for this exact commit, this is a low-integration-risk change suitable for machine integration.",
+    "repository": "galiprandi/sudoku",
+    "verdict": "auto-merge"
+  },
+  "schema_version": 1
+}

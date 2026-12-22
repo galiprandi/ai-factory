@@ -1,0 +1,5 @@
+{"authentication":"none-v1-laboratory-posture","deliveryTimeoutMs":5000,"endpoint":"/v1/pitch-approvals","host":"127.0.0.1","maxRequestBytes":1048576,"port":18080,"publishTopic":"ai-factory.events.v1","status":"listening"}
+127.0.0.1 - - [22/Dec/2026 19:56:56] "POST /v1/pitch-approvals HTTP/1.1" 201 -
+127.0.0.1 - - [22/Dec/2026 20:13:12] "POST /v1/pitch-approvals HTTP/1.1" 411 -
+127.0.0.1 - - [22/Dec/2026 20:13:17] "POST /v1/pitch-approvals HTTP/1.1" 201 -
+127.0.0.1 - - [22/Dec/2026 20:21:21] "POST /v1/pitch-approvals HTTP/1.1" 201 -

@@ -332,6 +332,64 @@ The one-shot end-to-end evidence lives under `.factory/evidence/mp15/` (gitignor
 
 Phases: `positive` audits the existing real PR #2 `implementation.completed` on galiprandi/sudoku through the automated chain (historical bus facts are pre-seeded into the evidence dedup store as already-processed consumer onboarding — they were genuinely processed in MP-14 evidence or earlier; only the audit trigger is new work). `correction` ingests the shaper-authored `.factory/pitches/sudoku-inc-02-hint-system.pitch.md` live and captures the full chain: build, audit, correction cycles, convergence or budget-exhaustion escalation — whichever occurs, honestly. Real agent work takes real wall-clock time; the harness timeouts span hours, not seconds.
 
+## MP-18 hardened sustained operation
+
+MP-18 corrects the two prerequisites exposed before sustained operation and uses the corrected factory in regime over a series of real Sudoku increments.
+
+### Correction A — workflow-runs check consumption
+
+`read_check_states` no longer uses the GitHub Checks API. Fine-grained PATs cannot use check-runs/check-suites at all; the sanctioned factory credential instead has `Actions:read`, and the repository-owned validation surface for the experiment is GitHub Actions. The adapter now reads `/repos/{owner}/{repo}/actions/runs?head_sha=<commit>` through the same credentialed boundary, verifies every returned run is for the exact requested head commit, and classifies conservatively:
+
+- **pass**: at least one exact-head workflow run exists and every run completed with `success`.
+- **fail**: any run has an unambiguous failing conclusion (`failure`, `cancelled`, `timed_out`, `action_required`, `startup_failure`, `stale`).
+- **pending**: no failure, but at least one run is incomplete.
+- **missing**: no workflow runs exist for the commit.
+- **unknown**: wrong-head, unrecognized, malformed, partial, or ambiguous data. **Never mergeable.**
+
+Failure feedback is likewise Actions-native: `fetch_check_failure_output` reads the failing workflow run's job list and the plain-text job logs behind failed jobs, orders them deterministically, redacts credential material, and truncates at the same 8000-character bound. Missing/pending/unknown validation remains never mergeable; transient API ambiguity still degrades to bounded re-verification, never to merge.
+
+Live evidence for this exact operation with the real sops-encrypted factory PAT is `.factory/evidence/mp18/correction-a-live-workflow-runs.json`: main-head validation reads green through the workflow-runs API, and a real historical failing run produces job-log-derived failure output. No decrypted credential material is present in evidence.
+
+### Correction B — restart/replay robustness
+
+Dispatcher dedup now has two layers with distinct roles:
+
+1. the local JSON store remains attempt scheduling/redispatch state;
+2. the immutable bus is the cross-restart causal output witness.
+
+When a dispatcher restarts or its Kafka consumer-group identity changes and history replays, an input whose completion/intervention output is already caused by it on the bus is not accepted as new work. This covers pitch → implementation, implementation → audit, audit → merge/correction, and escalation terminal facts. Records left `running` by process interruption reconcile at startup: an existing caused output is folded into terminal state without rerunning; absent output resumes the same persisted attempt budget rather than silently stalling. If an interrupted audit fact already exists, its deterministic correction-loop consequence is re-applied idempotently.
+
+Human-intervention publication is causal-idempotent: before publishing, the dispatcher checks for an existing intervention caused by the same trigger; repeat publication is suppressed after crashes, restarts, or consumer-group replay. The per-job help mediator also returns the original request for repeated in-job calls instead of manufacturing duplicate facts.
+
+The merger has already-integrated terminality. After chain correlation but before check reading or risk arbitration, it walks the bus for `merge.completed` rooted in the same pitch chain. A replayed/duplicate audit pass for already-integrated work terminates as `already-merged`: no arbiter run, no merge retry, no escalation spam. The F3 replay scenario is covered by `.factory/evidence/mp18/correction-b-f3-regression-tests.txt`.
+
+### Projection coherence
+
+The MP-07 disposable projection now understands `merge.completed`, `human_intervention.requested`, and `human_intervention.resolved` as registered lifecycle facts. Its state set is extended with:
+
+- `merged`: a valid merge fact exists in the correlation chain; integration reality dominates spurious post-merge noise.
+- `escalated`: the latest valid intervention request is neither resolved nor superseded by later lifecycle progress.
+
+SQLite remains a disposable full-rebuild cache, never a source. The schema marker is `mp18-work-projection-v2`.
+
+### Sustained experiment reproduction
+
+The experiment evidence root is `.factory/evidence/mp18/`. Operational reproduction posture:
+
+```sh
+# terminal 1 — ingestion API
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' .venv/bin/python scripts/events/ingestion_api.py --host 127.0.0.1 --port 18080
+
+# terminal 2 — dispatcher, fresh group initialized at the current end for the experiment
+mkdir -p .factory/dispatcher-state/mp18/{job-logs,workdirs}
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' .venv/bin/python scripts/events/dispatcher_cli.py run   --topic ai-factory.events.v1   --group-id ai-factory-actor-dispatcher-mp18   --state-path .factory/dispatcher-state/mp18/dedup-store.json   --job-log-root .factory/dispatcher-state/mp18/job-logs   --workdir-root .factory/dispatcher-state/mp18/workdirs   --start-at-end
+
+# approve one experiment pitch through the real CLI path (repeat only after the prior chain is terminal)
+.venv/bin/python scripts/events/event_cli.py ingest   --pitch-file .factory/pitches/sudoku-exp01-pwa-shell.pitch.md   --title 'Sudoku experiment increment 01 — PWA shell'   --actor human.mp18-builder-operator
+```
+
+The series is intentionally paced one pitch at a time so each increment builds on the integrated result of the previous one. The human role is limited to approval and intervention resolution; every intervention resolution must itself be published as a `human_intervention.resolved` fact and documented in the experiment account. The final account artifact is `.factory/evidence/mp18/EXPERIMENT-ACCOUNT.md`, derived from the bus rather than narrative memory.
+
 ## MP-16/17 repository-owned validation consumption + Merger
 
 MP-16/17 closes the pull-request lifecycle. Two independent witnesses must agree on the same commit before any integration is even considered: the semantic auditor (MP-15) and the target repository's own continuous validation. Then the Merger — the factory's last auditor — weighs the change itself and decides who integrates it: the machine for simple safe work, the human for everything sensitive.
@@ -342,13 +400,13 @@ The factory gains **no validation infrastructure at all**: no validation runner,
 
 ### Check consumption semantics
 
-The adapter extension `read_check_states` reads commit check signals through the credentialed boundary: both the GitHub check-runs API and the legacy combined commit-status API — the factory does not presume which check system the target repository uses. Interpretation is deliberately conservative:
+**MP-18 supersedes this subsection's original check-runs implementation.** The initial MP-16/17 implementation read both the GitHub check-runs API and the legacy combined commit-status API. That design was empirically incompatible with fine-grained PATs; the operative workflow-runs semantics are documented in the MP-18 section above. The conservative classification contract remains:
 
-- **pass**: at least one check signal exists and every signal is green (completed check runs with `success` conclusion, commit statuses in `success` state).
-- **fail**: at least one signal is an unambiguous failure (`failure`, `cancelled`, `timed_out`, `action_required`, `startup_failure`, `stale` conclusions; `failure`/`error` status states).
-- **pending**: no failure, but at least one signal is incomplete (queued, in progress, pending).
-- **missing**: no check runs and no commit statuses exist at all.
-- **unknown**: anything else — `neutral`/`skipped`/unrecognized conclusions, malformed API payloads, partial results. **Never mergeable.**
+- **pass**: at least one exact-head validation signal exists and every signal is green.
+- **fail**: at least one signal is an unambiguous failure.
+- **pending**: no failure, but at least one signal is incomplete.
+- **missing**: no validation signals exist at all.
+- **unknown**: anything else — unrecognized conclusions, malformed API payloads, partial or ambiguous results. **Never mergeable.**
 
 Missing, pending, failed, stale, or ambiguous validation is never mergeable — the validated invariant. Only `fail` feeds the correction loop; the other non-pass states reschedule a bounded re-verification (12 rechecks, 5 minutes apart), after which the chain closes unmerged — loudly, never silently, never merged. Transient check-read API failures degrade to the same bounded re-verification, never to a merge.
 
@@ -376,15 +434,15 @@ For a validated `escalate-human` verdict, exactly one `human_intervention.reques
 
 ### Check-fail correction loop and the shared budget
 
-When repository validation fails for a delivered commit whose semantic audit passed, the failure output is fetched through the API (check-run output fields, redacted, truncated deterministically at 8000 characters) and composed into a Builder correction dispatch on the SAME branch/PR — the CI correction prompt instructs fixing the root cause, never weakening or gaming the validation. The correction budget is **shared** with semantic audit rejects: at most 2 correction cycles (3 builder runs) per implementation chain in total, counted by the same causation walk regardless of whether rejects were semantic or mechanical — interleavings cannot stretch the budget. Exhaustion publishes exactly one escalation with full context. The merger record itself transforms into the correction dispatch (same causal key), keeping correction completions causally chained: pitch → implementation₁ → audit₁(pass) → [CI fail] → implementation₂ → audit₂ → …
+When repository validation fails for a delivered commit whose semantic audit passed, the failure output is fetched through the API (Actions job-list/job-log output, redacted, truncated deterministically at 8000 characters) and composed into a Builder correction dispatch on the SAME branch/PR — the CI correction prompt instructs fixing the root cause, never weakening or gaming the validation. The correction budget is **shared** with semantic audit rejects: at most 2 correction cycles (3 builder runs) per implementation chain in total, counted by the same causation walk regardless of whether rejects were semantic or mechanical — interleavings cannot stretch the budget. Exhaustion publishes exactly one escalation with full context. The merger record itself transforms into the correction dispatch (same causal key), keeping correction completions causally chained: pitch → implementation₁ → audit₁(pass) → [CI fail] → implementation₂ → audit₂ → …
 
 ### Validation bootstrap for the sudoku experiment (disclosed setup)
 
 The sudoku repository's validation lives IN that repository: `validate.sh` (JavaScript syntax via `node --check`, JSON parseability, and the repository's own `verify.js` when present) plus `.github/workflows/validate.yml` running it on pull requests and pushes to main. The bootstrap is disclosed one-time experiment setup, not factory machinery — documented including its chicken-and-egg resolution in `.factory/evidence/mp1617/bootstrap-receipt.json`: validation must exist on `main` before any factory PR can be validated, actor pushes can never touch `.github/workflows/` by policy, and machine tokens cannot push workflow files at all (verified empirically). `validate.sh` was pushed through the adapter boundary; the workflow commit was pushed through operator SSH authentication; the setup PR merged only after its own CI passed green on its head — the validation machinery validated itself. No `merge.completed` was emitted for it; every subsequent merge goes through the merger machinery.
 
-### Credential provisioning deviation (honest, material)
+### Credential provisioning deviation (honest, material; resolved by MP-18)
 
-The provisioned factory fine-grained PAT cannot read check states — verified HTTP 403 on the check-runs, commit-status, and statuses endpoints (it lacks Checks/Commit-statuses repository permissions) — nor push workflow files. Live evidence therefore ran with `AI_FACTORY_GITHUB_PAT_FILE` pointing at an operator-scoped credential (gh OAuth token, `repo` scope) sops-encrypted at `~/secrets/ai-factory-github-pat-evidence` — same adapter boundary, same redaction, same credential-free-container invariants. This is an evidence-time substitution disclosed for audit; production operation requires re-provisioning the factory PAT with Checks:read (and Commit statuses:read).
+MP-16/17 live evidence ran with an operator-scoped credential because the then-provisioned factory fine-grained PAT could not read Checks endpoints at all. That substitution was disclosed for audit. MP-18 resolves the production-credential path differently: the factory PAT gained `Actions:read` and check consumption moved to the workflow-runs API, so no Checks permission or operator-credential substitution is required for current operation. The PAT still cannot push workflow files; the sudoku workflow bootstrap remains disclosed one-time setup.
 
 ### End-to-end evidence reproduction
 
@@ -540,7 +598,7 @@ Important options:
 
 The dispatcher does pure type→actor selection. Caused facts are treated as consequences of existing work rather than independent stimuli; only root events enter the trigger dedup store. This conservative causality guard is required because the fixture completion fact intentionally uses the same fixture type as the trigger. It is not payload routing, priority logic, chain awareness, or supervisor behavior.
 
-Persistent dedup/retry state is infrastructure state in the JSON store, normally `.factory/dispatcher-state/dedup-store.json`. It is not a projection and not a second event log. Writes are atomic file replacements. The key is the semantic normalized triggering event UUID. A crash while a job is marked `running` cannot be automatically reconciled in v0; the accepted narrow duplicate/stall window is documented by the pitch and visible in the store rather than hidden.
+Persistent dedup/retry state is infrastructure state in the JSON store, normally `.factory/dispatcher-state/dedup-store.json`. It is not a projection and not a second event log. Writes are atomic file replacements. The key is the semantic normalized triggering event UUID. Since MP-18, the store is not the sole idempotence boundary: causal outputs already visible on the bus dedup replayed inputs across process restarts and consumer-group identity changes. A crash while a job is marked `running` is reconciled at startup — existing caused output becomes terminal without rerunning; absent output resumes the same persisted attempt budget.
 
 ### Execution, completion verification, retries, and escalation
 
@@ -1140,8 +1198,10 @@ A correlation chain becomes a work item when it contains a contract-valid `ai_fa
 | `audit-passed` | the latest valid audit fact caused by the latest completed implementation has verdict `pass` |
 | `audit-rejected` | the latest valid audit fact caused by the latest completed implementation has verdict `reject` |
 | `blocked` | the latest valid implementation fact has outcome `blocked` |
+| `merged` | a valid merge fact exists in the correlation chain; integration is terminal and dominates spurious post-merge noise |
+| `escalated` | the latest valid intervention request is neither resolved nor superseded by later lifecycle progress |
 
-“Latest” implementation means latest in the replayed log sequence. A newer implementation supersedes prior implementation and audit state; in a correction loop, the corrected implementation is caused by the rejecting audit and therefore returns the item to `implemented` until an audit of that newer implementation exists. Audits whose `causationid` identifies a superseded implementation do not change the state of the newer implementation. The projection reports these causal facts; it does not enforce workflow correctness or judge whether actors followed process.
+“Latest” implementation means latest in the replayed log sequence. A newer implementation supersedes prior implementation and audit state; in a correction loop, the corrected implementation is caused by the rejecting audit and therefore returns the item to `implemented` until an audit of that newer implementation exists. Audits whose `causationid` identifies a superseded implementation do not change the state of the newer implementation. `merge.completed` is terminal integration reality. A resolved intervention no longer blocks the chain; resolution reveals the underlying lifecycle state until redispatched work produces newer facts. The projection reports these causal facts; it does not enforce workflow correctness or judge whether actors followed process.
 
 UUID identity is semantic, matching the contract and the SDK validator: hex letter casing never affects chain grouping or causal matching, so `id`/`correlationid`/`causationid` values compare by UUID value (canonical lowercase form), not raw text. The reported `correlationId` preserves the pitch envelope's original text.
 

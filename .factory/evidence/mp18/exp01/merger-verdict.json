@@ -1,0 +1,31 @@
+{
+  "job_id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b-attempt-1-1dfad2bd",
+  "merger": {
+    "branch": "ai-factory/ce122522-5720-46f2-81e9-f98113f5ac51",
+    "check_state": "pass",
+    "commit": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+    "intervention_request_id": "6878eb27-d241-4bef-8cd5-815dc3781bde",
+    "prepare_receipt": {
+      "actor_identity": {
+        "email": "ai-factory-merger@ai-factory.local",
+        "name": "ai-factory-merger"
+      },
+      "base_sha": "e8de4602956e40d18aba1711a77f10319f5eb4da",
+      "checkout_ref": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+      "checkout_sha": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+      "credential_scan": {
+        "scanned": true,
+        "token_occurrences": 0
+      },
+      "diff_bytes": 6438,
+      "empty_repository": false,
+      "remote_url": "https://github.com/galiprandi/sudoku.git",
+      "repo": "galiprandi/sudoku",
+      "workdir": ".factory/dispatcher-state/mp18/workdirs/efa3bcf0-a2d5-4177-a533-536a7d3ddc3b-attempt-1-1dfad2bd/repo"
+    },
+    "rationale": "Although the diff is small and largely additive, it introduces a service worker that persistently changes production request handling for every GET. The worker registers from index.html, calls skipWaiting() during install and clients.claim() during activation, so it can take control of existing clients immediately. Its fetch handler is cache-first: any cached response is returned before network access, while CACHE_NAME is fixed as sudoku-shell-v1 and the precached shell is never refreshed in-place. Consequently, future deployments of index.html/style.css/app.js that do not also change service-worker.js may continue serving stale application code indefinitely; activation also deletes every other cache for the origin. These persistent client-side caching and update-semantics effects have a broader production blast radius than the small diff suggests and merit human review even though validation is green.",
+    "repository": "galiprandi/sudoku",
+    "verdict": "escalate-human"
+  },
+  "schema_version": 1
+}

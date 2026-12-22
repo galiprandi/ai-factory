@@ -1,0 +1,93 @@
+{
+  "completion_event_id": "2a49a810-4135-4fdd-899b-72336b1ea1a9",
+  "delivery": {
+    "branch": "ai-factory/92ec4125-656c-4158-8155-31458c4b8d7f",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "diff_report": {
+      "base_sha": "b917e881fca4d06ef6cea11a513e8714e90efa1a",
+      "commits": [
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "f36aaf5282375b20f469153cf473c98273009464",
+          "subject": "Validate the mistake limit constant"
+        },
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "038acda738b5dfc2e94f0b80c3a46826bc7d0903",
+          "subject": "Add mistake limit and restart flow"
+        }
+      ],
+      "files": [
+        {
+          "additions": 36,
+          "binary": false,
+          "deletions": 4,
+          "path": "app.js"
+        },
+        {
+          "additions": 3,
+          "binary": false,
+          "deletions": 1,
+          "path": "index.html"
+        },
+        {
+          "additions": 36,
+          "binary": false,
+          "deletions": 0,
+          "path": "style.css"
+        },
+        {
+          "additions": 27,
+          "binary": false,
+          "deletions": 0,
+          "path": "validate.sh"
+        }
+      ],
+      "head_sha": "f36aaf5282375b20f469153cf473c98273009464",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 2,
+        "file_count": 4,
+        "total_additions": 102,
+        "total_deletions": 5
+      },
+      "workdir": ".factory/dispatcher-state/mp18/workdirs/92ec4125-656c-4158-8155-31458c4b8d7f-attempt-1-65fc1004"
+    },
+    "head_sha": "f36aaf5282375b20f469153cf473c98273009464",
+    "pull_request": {
+      "already_existed": false,
+      "base": "main",
+      "branch": "ai-factory/92ec4125-656c-4158-8155-31458c4b8d7f",
+      "created": true,
+      "pr_number": 16,
+      "pr_url": "https://github.com/galiprandi/sudoku/pull/16"
+    },
+    "push": {
+      "branch": "ai-factory/92ec4125-656c-4158-8155-31458c4b8d7f",
+      "force": false,
+      "head_sha": "f36aaf5282375b20f469153cf473c98273009464",
+      "policy_passed": true,
+      "pushed": true,
+      "ref": "refs/heads/ai-factory/92ec4125-656c-4158-8155-31458c4b8d7f",
+      "remote_url": "https://github.com/galiprandi/sudoku.git"
+    },
+    "repository": "galiprandi/sudoku"
+  },
+  "job_id": "92ec4125-656c-4158-8155-31458c4b8d7f-attempt-1-65fc1004",
+  "schema_version": 1
+}

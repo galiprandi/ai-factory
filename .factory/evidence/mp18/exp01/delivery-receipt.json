@@ -1,0 +1,113 @@
+{
+  "completion_event_id": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+  "delivery": {
+    "branch": "ai-factory/ce122522-5720-46f2-81e9-f98113f5ac51",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "diff_report": {
+      "base_sha": "e8de4602956e40d18aba1711a77f10319f5eb4da",
+      "commits": [
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+          "subject": "Validate PWA manifest and service worker"
+        },
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "85b500939c641c637452c0c093f592a836416092",
+          "subject": "Add offline app shell service worker"
+        },
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "3503ede8743823d6c73b3622f0638ecc26588764",
+          "subject": "Use PNG icons in the web app manifest"
+        }
+      ],
+      "files": [
+        {
+          "additions": 0,
+          "binary": true,
+          "deletions": 0,
+          "path": "icons/icon-192.png"
+        },
+        {
+          "additions": 0,
+          "binary": true,
+          "deletions": 0,
+          "path": "icons/icon-512.png"
+        },
+        {
+          "additions": 8,
+          "binary": false,
+          "deletions": 0,
+          "path": "index.html"
+        },
+        {
+          "additions": 13,
+          "binary": false,
+          "deletions": 5,
+          "path": "manifest.json"
+        },
+        {
+          "additions": 54,
+          "binary": false,
+          "deletions": 0,
+          "path": "service-worker.js"
+        },
+        {
+          "additions": 80,
+          "binary": false,
+          "deletions": 0,
+          "path": "validate.sh"
+        }
+      ],
+      "head_sha": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 3,
+        "file_count": 6,
+        "total_additions": 155,
+        "total_deletions": 5
+      },
+      "workdir": ".factory/dispatcher-state/mp18/workdirs/ce122522-5720-46f2-81e9-f98113f5ac51-attempt-1-365985c6"
+    },
+    "head_sha": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+    "pull_request": {
+      "already_existed": false,
+      "base": "main",
+      "branch": "ai-factory/ce122522-5720-46f2-81e9-f98113f5ac51",
+      "created": true,
+      "pr_number": 15,
+      "pr_url": "https://github.com/galiprandi/sudoku/pull/15"
+    },
+    "push": {
+      "branch": "ai-factory/ce122522-5720-46f2-81e9-f98113f5ac51",
+      "force": false,
+      "head_sha": "bdf22aecd8b3dad7014844260f7ee4919e4bdf06",
+      "policy_passed": true,
+      "pushed": true,
+      "ref": "refs/heads/ai-factory/ce122522-5720-46f2-81e9-f98113f5ac51",
+      "remote_url": "https://github.com/galiprandi/sudoku.git"
+    },
+    "repository": "galiprandi/sudoku"
+  },
+  "job_id": "ce122522-5720-46f2-81e9-f98113f5ac51-attempt-1-365985c6",
+  "schema_version": 1
+}

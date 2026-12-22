@@ -55,6 +55,11 @@ class HelpRequestMediator:
         return True, ""
 
     def _publish_help_request(self, payload: dict[str, Any]) -> dict[str, Any]:
+        # The tool is exactly-once per job/chain even if the agent invokes it
+        # repeatedly while waiting. Repeated invocations receive the original
+        # bus fact id rather than manufacturing intervention spam.
+        if self.requests:
+            return self.requests[0]
         event = construct_event(
             type=INTERVENTION_REQUESTED,
             source=MEDIATOR_SOURCE,

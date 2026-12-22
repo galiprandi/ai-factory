@@ -166,6 +166,54 @@ def verify_pass_correlation(
     }
 
 
+def find_already_integrated_merge(
+    *,
+    pitch_event: dict[str, Any],
+    events: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Find bus proof that this implementation chain already integrated.
+
+    ``merge.completed`` is terminal causality, not merely a success message.
+    A duplicated/replayed audit pass for a chain whose root pitch already has
+    a merge completion must never re-enter risk arbitration or escalation.
+    The comparison is chain-rooted rather than only causation-adjacent so a
+    duplicate audit fact (a new event id for the same implementation) still
+    recognizes the original merge as terminal for the same chain.
+    """
+
+    from ai_factory_runtime.audit import index_events_by_id, resolve_implementation_chain
+
+    indexed = index_events_by_id(events)
+    pitch_id = str(pitch_event.get("id", ""))
+    if not pitch_id:
+        return None
+    for event in events:
+        if not isinstance(event, dict) or event.get("type") != MERGE_COMPLETED:
+            continue
+        causation = event.get("causationid")
+        if not isinstance(causation, str):
+            continue
+        audit = indexed.get(causation)
+        if not isinstance(audit, dict) or audit.get("type") != AUDIT_COMPLETED:
+            continue
+        implementation_causation = audit.get("causationid")
+        if not isinstance(implementation_causation, str):
+            continue
+        implementation = indexed.get(implementation_causation)
+        if not isinstance(implementation, dict) or implementation.get("type") != IMPLEMENTATION_COMPLETED:
+            continue
+        try:
+            chain = resolve_implementation_chain(implementation, events)
+        except Exception:
+            # A partial replay cannot prove terminality. Absence of proof is
+            # not treated as integration; conservative preconditions continue.
+            continue
+        merged_pitch = chain.get("pitch_event", {})
+        if str(merged_pitch.get("id", "")) == pitch_id:
+            return event
+    return None
+
+
 def prepare_merger_input(
     *,
     audit_event: dict[str, Any],

@@ -1,0 +1,62 @@
+[
+ {
+  "offset": 67,
+  "id": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "type": "ai_factory.pitch.approved.v1",
+  "causationid": null,
+  "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "time": "2026-12-22T19:56:55.844490Z",
+  "actor": "urn:ai-factory:actor:human.mp18-builder-operator",
+  "subject": null
+ },
+ {
+  "offset": 68,
+  "id": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+  "type": "ai_factory.implementation.completed.v1",
+  "causationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "time": "2026-12-22T20:02:45.154262Z",
+  "actor": "urn:ai-factory:actor:builder.devin",
+  "subject": "implementation/ce122522-5720-46f2-81e9-f98113f5ac51"
+ },
+ {
+  "offset": 69,
+  "id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+  "type": "ai_factory.audit.completed.v1",
+  "causationid": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+  "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "time": "2026-12-22T20:04:50.717737Z",
+  "actor": "urn:ai-factory:actor:auditor.devin",
+  "subject": "audit/941a7f9a-4228-4ebb-89a6-832a2eaff751"
+ },
+ {
+  "offset": 70,
+  "id": "6878eb27-d241-4bef-8cd5-815dc3781bde",
+  "type": "ai_factory.human_intervention.requested.v1",
+  "causationid": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+  "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "time": "2026-12-22T20:05:19.272028Z",
+  "actor": "urn:ai-factory:actor:merger.devin",
+  "subject": "merger-escalation/941a7f9a-4228-4ebb-89a6-832a2eaff751"
+ },
+ {
+  "offset": 71,
+  "id": "dd84f6dc-cbb0-4b64-b4d6-461694687f1a",
+  "type": "ai_factory.merge.completed.v1",
+  "causationid": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+  "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "time": "2026-12-22T20:10:44.820230Z",
+  "actor": "urn:ai-factory:actor:human.mp18-operator",
+  "subject": "merge/galiprandi-sudoku-inc01"
+ },
+ {
+  "offset": 72,
+  "id": "f97aa1b2-cd6f-4aea-86ca-8cf9e6243a9b",
+  "type": "ai_factory.human_intervention.resolved.v1",
+  "causationid": "6878eb27-d241-4bef-8cd5-815dc3781bde",
+  "correlationid": "ce122522-5720-46f2-81e9-f98113f5ac51",
+  "time": "2026-12-22T20:10:54.232792Z",
+  "actor": "urn:ai-factory:actor:human.mp18-operator",
+  "subject": "intervention-resolution/mp18-exp01-merger-escalation"
+ }
+]

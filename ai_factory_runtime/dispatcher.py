@@ -53,6 +53,7 @@ from ai_factory_runtime.merger import (
     MERGER_RECHECK_BACKOFF_SECONDS,
     MergerError,
     cleanup_merger_input,
+    find_already_integrated_merge,
     prepare_merger_input,
     read_merge_verdict_artifact,
     validate_merge_verdict_artifact,
@@ -71,6 +72,12 @@ IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
 AUDIT_COMPLETED = "ai_factory.audit.completed.v1"
 MERGE_COMPLETED = "ai_factory.merge.completed.v1"
 ALLOWED_DISPATCH_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC})
+# Caused facts that prove a trigger has already been processed. The bus itself
+# is the cross-restart, cross-consumer-group dedup witness; the local store is
+# retry scheduling state, not the only idempotence boundary.
+CAUSED_OUTPUT_FACT_TYPES = frozenset(
+    {INTERVENTION_REQUESTED, IMPLEMENTATION_COMPLETED, AUDIT_COMPLETED, MERGE_COMPLETED}
+)
 
 
 class DispatcherError(RuntimeError):
@@ -140,6 +147,7 @@ class Dispatcher:
         self._output = output if output is not None else sys.stdout
         self._assigned_at_end = False
         self._closed = False
+        self._caused_output_index: dict[str, dict[str, dict[str, Any]]] | None = None
 
     def log(self, event: str, **fields: Any) -> None:
         payload = {"time_unix": self._now(), "component": "actor-dispatcher", "event": event, **fields}
@@ -221,6 +229,178 @@ class Dispatcher:
             self._publisher = EventPublisher(topic=self.config.topic)
         return self._publisher
 
+    def _caused_output_fact_types(self) -> set[str]:
+        types = {INTERVENTION_REQUESTED}
+        for actor in self.catalog.actors:
+            types.update(actor.expected_completion_fact_types)
+        return types
+
+    def _observe_bus_event(self, event: dict[str, Any]) -> None:
+        """Fold one consumed/published caused output into the causal dedup index."""
+
+        if self._caused_output_index is None or not isinstance(event, dict):
+            return
+        if event.get("type") not in self._caused_output_fact_types():
+            return
+        causation = event.get("causationid")
+        event_id = event.get("id")
+        if not isinstance(causation, str) or not isinstance(event_id, str):
+            return
+        try:
+            key = normalize_event_id(causation)
+        except (ValueError, TypeError, AttributeError):
+            return
+        self._caused_output_index.setdefault(key, {})[event_id] = event
+
+    def _caused_outputs(self) -> dict[str, dict[str, dict[str, Any]]]:
+        """Bus-derived causal output index, initialized once per dispatcher process.
+
+        Restarting with a new consumer group re-reads the bus and rebuilds this
+        index, so already-processed historical triggers do not become new work
+        merely because Kafka offsets or local retry scheduling state are absent.
+        The index is then maintained from facts flowing through this consumer
+        and from facts this process publishes itself.
+        """
+
+        if self._caused_output_index is None:
+            index: dict[str, dict[str, dict[str, Any]]] = {}
+            scanned = self._scan_bus_events()
+            for item in scanned:
+                document = getattr(item, "document", item)
+                if not isinstance(document, dict):
+                    continue
+                if document.get("type") not in self._caused_output_fact_types():
+                    continue
+                causation = document.get("causationid")
+                event_id = document.get("id")
+                if not isinstance(causation, str) or not isinstance(event_id, str):
+                    continue
+                try:
+                    key = normalize_event_id(causation)
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                index.setdefault(key, {})[event_id] = document
+            self._caused_output_index = index
+        return self._caused_output_index
+
+    def _outputs_caused_by_event_id(self, event_id: str) -> list[dict[str, Any]]:
+        try:
+            key = normalize_event_id(event_id)
+        except (ValueError, TypeError, AttributeError):
+            return []
+        return list(self._caused_outputs().get(key, {}).values())
+
+    def _publish_and_observe(self, event: dict[str, Any]) -> Any:
+        metadata = self.publisher.publish(event)
+        self._observe_bus_event(event)
+        return metadata
+
+    def publish_intervention_event_once(self, request: dict[str, Any]) -> tuple[dict[str, Any], Any | None, bool]:
+        """Publish an intervention unless one already exists for its causation.
+
+        Exactly-once is causal, not merely in-memory: after a restart or a
+        consumer-group change the pre-existing bus fact is visible again and
+        suppresses a duplicate publication. Returns ``(event, metadata,
+        created)``; metadata is None when publication was idempotently
+        suppressed.
+        """
+
+        causation = request.get("causationid")
+        subject = request.get("subject")
+        candidates: list[dict[str, Any]] = []
+        if isinstance(causation, str):
+            candidates.extend(self._outputs_caused_by_event_id(causation))
+        if isinstance(subject, str) and subject:
+            # Several chain-level escalation subjects are keyed by the stable
+            # implementation id rather than by one possibly-duplicated audit
+            # fact. Subject equality therefore supplies the per-chain
+            # idempotence that causation equality cannot provide under replay.
+            for outputs in self._caused_outputs().values():
+                candidates.extend(outputs.values())
+        seen: set[str] = set()
+        for existing in candidates:
+            if existing.get("type") != INTERVENTION_REQUESTED:
+                continue
+            existing_id = str(existing.get("id"))
+            if existing_id in seen:
+                continue
+            seen.add(existing_id)
+            same_causation = isinstance(causation, str) and same_uuid(str(existing.get("causationid", "")), causation)
+            same_subject = isinstance(subject, str) and subject and existing.get("subject") == subject
+            if same_causation or same_subject:
+                return existing, None, False
+        metadata = self._publish_and_observe(request)
+        return request, metadata, True
+
+    def reconcile_interrupted_records(self) -> None:
+        """Reconcile records left ``running`` by a dispatcher interruption.
+
+        A bus-visible completion/intervention proves the interrupted job was
+        already processed and is folded into terminal state without rerunning.
+        Absence of such proof means the work was incomplete, so the persisted
+        attempt budget resumes instead of either silently stalling or creating
+        an independent duplicate record.
+        """
+
+        interrupted = [record for record in self.store.records.values() if record.get("status") == "running"]
+        for record in interrupted:
+            event_id = str(record["event_id"])
+            outputs = self._outputs_caused_by_event_id(event_id)
+            interventions = [event for event in outputs if event.get("type") == INTERVENTION_REQUESTED]
+            if interventions:
+                intervention = interventions[0]
+                self.store.update_record(
+                    event_id,
+                    status="escalated",
+                    intervention_request_id=intervention["id"],
+                    last_failure=str(record.get("last_failure") or "interrupted job reconciled to existing escalation"),
+                )
+                self.log(
+                    "interrupted-job-reconciled",
+                    triggering_event_id=event_id,
+                    reconciled_status="escalated",
+                    output_event_id=intervention["id"],
+                )
+                continue
+            triggering_event = record.get("triggering_event", {})
+            actor = self.catalog.actor_for_type(str(triggering_event.get("type", "")))
+            expected = set(actor.expected_completion_fact_types) if actor is not None else set()
+            completions = [event for event in outputs if event.get("type") in expected]
+            if completions:
+                completion = completions[0]
+                self.store.update_record(
+                    event_id,
+                    status="succeeded",
+                    completion_event_id=completion["id"],
+                    last_failure=None,
+                )
+                self.log(
+                    "interrupted-job-reconciled",
+                    triggering_event_id=event_id,
+                    reconciled_status="succeeded",
+                    output_event_id=completion["id"],
+                )
+                if actor is not None and actor.audit is not None:
+                    # The audit fact is already bus reality; re-running the
+                    # auditor would duplicate it, but its deterministic
+                    # correction-loop consequence may have been lost in the
+                    # interruption window. Re-applying it is idempotent:
+                    # correction records key by audit id and interventions are
+                    # causally deduplicated.
+                    self._apply_audit_outcome(triggering_event, completion, None)
+                continue
+            self.store.update_record(
+                event_id,
+                status="scheduled",
+                next_attempt_at=self._now(),
+                last_failure="dispatcher interrupted while job was running; incomplete work resumed from persisted attempt budget",
+            )
+            self.log(
+                "interrupted-job-resumed",
+                triggering_event_id=event_id,
+                attempts=int(record.get("attempts", 0)),
+            )
+
     def startup_validate(self) -> None:
         # Catalog loading already happened in __init__. Docker is an explicit
         # startup dependency because every actor in this pitch is containerized.
@@ -238,6 +418,7 @@ class Dispatcher:
             raise DispatcherError(
                 f"broker metadata startup check failed closed for {self.config.topic}: {detail}"
             )
+        self.reconcile_interrupted_records()
         self.log(
             "startup-validated",
             topic=self.config.topic,
@@ -290,6 +471,11 @@ class Dispatcher:
         return True
 
     def handle_event(self, event: dict[str, Any]) -> str:
+        # Initialize/observe the bus-derived causal output index before making
+        # any acceptance decision. If the bus cannot be replayed, acceptance
+        # fails closed rather than risking replay duplication.
+        self._caused_outputs()
+        self._observe_bus_event(event)
         if event["type"] == INTERVENTION_RESOLVED:
             return "resolution-applied" if self.handle_resolution(event) else "resolution-unmatched"
 
@@ -305,6 +491,17 @@ class Dispatcher:
                 return "caused-fact-ignored"
         if actor is None:
             return "type-unmatched"
+        existing_outputs = self._outputs_caused_by_event_id(str(event["id"]))
+        if existing_outputs:
+            self.log(
+                "trigger-output-deduplicated",
+                event_id=event["id"],
+                event_type=event["type"],
+                actor=actor.catalog_identity,
+                output_event_ids=[str(output.get("id")) for output in existing_outputs],
+                output_types=[str(output.get("type")) for output in existing_outputs],
+            )
+            return "deduplicated"
         record, created = self.store.add_trigger(event, now=self._now())
         self.log(
             "trigger-accepted" if created else "trigger-deduplicated",
@@ -387,15 +584,22 @@ class Dispatcher:
                 ],
             },
         )
-        metadata = self.publisher.publish(request)
-        self.log(
-            "intervention-request-published",
-            intervention_request_id=request["id"],
-            triggering_event_id=triggering_event["id"],
-            topic=metadata.topic,
-            partition=metadata.partition,
-            offset=metadata.offset,
-        )
+        request, metadata, created = self.publish_intervention_event_once(request)
+        if created:
+            self.log(
+                "intervention-request-published",
+                intervention_request_id=request["id"],
+                triggering_event_id=triggering_event["id"],
+                topic=metadata.topic,
+                partition=metadata.partition,
+                offset=metadata.offset,
+            )
+        else:
+            self.log(
+                "intervention-request-publication-deduplicated",
+                intervention_request_id=request["id"],
+                triggering_event_id=triggering_event["id"],
+            )
         return request
 
     def _write_lifecycle_failure_log(self, job_id: str, actor: ActorEntry, triggering_event: dict[str, Any], attempt: int, outcome: str, error: str) -> Path:
@@ -573,7 +777,7 @@ class Dispatcher:
             },
         )
         try:
-            self.publisher.publish(completion)
+            self._publish_and_observe(completion)
         except Exception as error:
             cleanup_delivery(context)
             return replace(
@@ -726,7 +930,25 @@ class Dispatcher:
         repository = str(implementation_event.get("data", {}).get("repository", "") or "")
         branch = str(implementation_event.get("data", {}).get("branch", "") or "")
 
-        # Gate 2: repository-owned validation state for the same commit, read
+        # Gate 2: already-merged terminality. A merge.completed fact anywhere
+        # in this same causal chain is terminal reality. Replayed or duplicated
+        # audit passes must never re-enter arbitration, retry merge execution,
+        # or manufacture escalation spam for work that is already integrated.
+        existing_merge = find_already_integrated_merge(pitch_event=pitch_event, events=documents)
+        if existing_merge is not None:
+            self.log(
+                "merger-already-integrated-terminal",
+                triggering_event_id=event_key,
+                merge_event_id=existing_merge["id"],
+                commit=existing_merge.get("data", {}).get("commit"),
+                merge_commit=existing_merge.get("data", {}).get("merge_commit"),
+            )
+            return success_result(), {
+                "merger_outcome": "already-merged",
+                "merge_event": existing_merge,
+            }
+
+        # Gate 3: repository-owned validation state for the same commit, read
         # through the credentialed boundary. API/network ambiguity degrades to
         # bounded re-verification, never to a merge.
         try:
@@ -818,16 +1040,17 @@ class Dispatcher:
                     ],
                 },
             )
-            metadata = self.publisher.publish(request)
-            self.log(
-                "merger-ci-correction-budget-exhausted",
-                triggering_event_id=event_key,
-                implementation_count=implementation_count,
-                intervention_request_id=request["id"],
-                topic=metadata.topic,
-                partition=metadata.partition,
-                offset=metadata.offset,
-            )
+            request, metadata, created = self.publish_intervention_event_once(request)
+            log_fields = {
+                "triggering_event_id": event_key,
+                "implementation_count": implementation_count,
+                "intervention_request_id": request["id"],
+            }
+            if created:
+                log_fields.update({"topic": metadata.topic, "partition": metadata.partition, "offset": metadata.offset})
+            else:
+                log_fields["publication"] = "deduplicated-existing-causal-intervention"
+            self.log("merger-ci-correction-budget-exhausted", **log_fields)
             return success_result(), {
                 "merger_outcome": "escalated",
                 "intervention_request": request,
@@ -940,17 +1163,18 @@ class Dispatcher:
                     ],
                 },
             )
-            metadata = self.publisher.publish(request)
-            self.log(
-                "merger-escalated-to-human",
-                triggering_event_id=event_key,
-                job_id=job_id,
-                intervention_request_id=request["id"],
-                commit=commit,
-                topic=metadata.topic,
-                partition=metadata.partition,
-                offset=metadata.offset,
-            )
+            request, metadata, created = self.publish_intervention_event_once(request)
+            log_fields = {
+                "triggering_event_id": event_key,
+                "job_id": job_id,
+                "intervention_request_id": request["id"],
+                "commit": commit,
+            }
+            if created:
+                log_fields.update({"topic": metadata.topic, "partition": metadata.partition, "offset": metadata.offset})
+            else:
+                log_fields["publication"] = "deduplicated-existing-causal-intervention"
+            self.log("merger-escalated-to-human", **log_fields)
             receipt_path = result.log_path.with_suffix(".merger.json")
             receipt_path.write_text(
                 json.dumps(
@@ -1065,7 +1289,7 @@ class Dispatcher:
             },
         )
         try:
-            self.publisher.publish(completion)
+            self._publish_and_observe(completion)
         except Exception as error:
             cleanup_merger_input(context)
             return replace(
@@ -1138,6 +1362,23 @@ class Dispatcher:
 
         outcome = str(receipt["merger_outcome"])
         event_id = str(record["event_id"])
+        if outcome == "already-merged":
+            merge_event = receipt["merge_event"]
+            self.store.update_record(
+                event_id,
+                status="succeeded",
+                last_failure=None,
+                completion_event_id=merge_event["id"],
+                already_integrated=True,
+            )
+            self.log(
+                "job-succeeded",
+                triggering_event_id=event_id,
+                attempt=attempt,
+                completion_event_id=merge_event["id"],
+                merger_outcome="already-merged",
+            )
+            return "already-merged"
         if outcome == "merged":
             completion = receipt["completion"]
             self.store.update_record(
@@ -1392,7 +1633,7 @@ class Dispatcher:
             },
         )
         try:
-            self.publisher.publish(completion)
+            self._publish_and_observe(completion)
         except Exception as error:
             cleanup_audit_input(context)
             return replace(
@@ -1541,17 +1782,18 @@ class Dispatcher:
                 ],
             },
         )
-        metadata = self.publisher.publish(request)
-        self.log(
-            "audit-correction-budget-exhausted",
-            audit_event_id=audit_event["id"],
-            implementation_event_id=implementation_event["id"],
-            implementation_count=implementation_count,
-            intervention_request_id=request["id"],
-            topic=metadata.topic,
-            partition=metadata.partition,
-            offset=metadata.offset,
-        )
+        request, metadata, created = self.publish_intervention_event_once(request)
+        log_fields = {
+            "audit_event_id": audit_event["id"],
+            "implementation_event_id": implementation_event["id"],
+            "implementation_count": implementation_count,
+            "intervention_request_id": request["id"],
+        }
+        if created:
+            log_fields.update({"topic": metadata.topic, "partition": metadata.partition, "offset": metadata.offset})
+        else:
+            log_fields["publication"] = "deduplicated-existing-causal-intervention"
+        self.log("audit-correction-budget-exhausted", **log_fields)
 
     def execute_record(self, record: dict[str, Any]) -> str:
         triggering_event = record["triggering_event"]
