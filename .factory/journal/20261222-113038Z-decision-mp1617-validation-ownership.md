@@ -1,0 +1,5 @@
+# Decision: deterministic validation belongs to the target repository, not the factory
+
+User correction during MP-16/17 shaping, endorsed by the shaper: deterministic validators are part of the target repository's own machinery (its CI — e.g. GitHub Actions running repo-declared validation), NOT factory infrastructure. The factory's only validation is semantic. This restores the original vision: the factory imposes no tooling and integrates frictionlessly; deterministic validation is commoditized CI, while the factory's unique value is stochastic semantic validation.
+
+Consequences: the factory never executes deterministic validation — it consumes check results through the GitHub API. No validation-runner infrastructure exists. No `validation.completed` factory event — the factory does not emit validation it did not produce; the Merger correlates same-commit audit pass + green checks read via API. Missing checks = missing validation = never mergeable (validated invariant unchanged). Validator-fail correction loops consume check output through the API as correction context.
