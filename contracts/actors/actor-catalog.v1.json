@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-12/13 fixture entry, the MP-14 production builder entry, and the MP-15 auditor entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper; the auditor reacts to implementation.completed facts and emits validated audit.completed verdicts.",
+  "description": "MP-12/13 fixture entry, the MP-14 production builder entry, the MP-15 auditor entry, and the MP-16/17 merger entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper; the auditor reacts to implementation.completed facts and emits validated audit.completed verdicts; the merger reacts to audit.completed pass facts, arbitrates integration risk, and executes or escalates the merge.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -74,6 +74,30 @@
         "timeout_seconds": 3600
       },
       "audit": {}
+    },
+    {
+      "catalog_identity": "merger.devin.v1",
+      "actor_identity_suffix": "merger.devin",
+      "reacts_to": [
+        "ai_factory.audit.completed.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.merge.completed.v1"
+      ],
+      "runtime": {
+        "image": "ai-factory-merger-devin:local",
+        "command": [
+          "devin",
+          "acp",
+          "--model",
+          "swe-2-1-medium"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "2g",
+        "pids_limit": 256,
+        "timeout_seconds": 3600
+      },
+      "merger": {}
     }
   ]
 }

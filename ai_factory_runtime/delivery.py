@@ -149,13 +149,25 @@ def prepare_delivery(
         pitch_title=str(triggering_event.get("data", {}).get("title", "approved pitch")),
     )
     if correction is not None:
-        from ai_factory_runtime.audit import build_correction_prompt
+        if correction.get("feedback_kind") == "ci-failure":
+            # MP-16/17: mechanical CI failure feedback composes a different
+            # correction prompt than semantic audit findings; the bounded
+            # correction budget accounting is shared either way.
+            from ai_factory_runtime.merger import build_ci_correction_prompt
 
-        context.prompt = build_correction_prompt(
-            pitch_text=pitch_text,
-            findings=str(correction["findings"]),
-            cycle=int(correction["cycle"]),
-        )
+            context.prompt = build_ci_correction_prompt(
+                pitch_text=pitch_text,
+                failure_output=str(correction["findings"]),
+                cycle=int(correction["cycle"]),
+            )
+        else:
+            from ai_factory_runtime.audit import build_correction_prompt
+
+            context.prompt = build_correction_prompt(
+                pitch_text=pitch_text,
+                findings=str(correction["findings"]),
+                cycle=int(correction["cycle"]),
+            )
         context.causation_event = correction.get("causation_event")
         context.pre_agent_head = receipt.get("checkout_sha") or None
         context.correction_cycle = int(correction["cycle"])

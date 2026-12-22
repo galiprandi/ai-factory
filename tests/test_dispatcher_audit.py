@@ -153,13 +153,19 @@ class AuditTriggerAcceptanceTest(unittest.TestCase):
             self.assertEqual(dispatcher.handle_event(impl), "accepted")
             self.assertEqual(dispatcher.handle_event(impl), "deduplicated")
 
-    def test_caused_audit_completed_is_not_a_trigger(self):
+    def test_caused_audit_completed_is_accepted_as_merger_trigger(self):
+        # MP-16/17 integration change: audit.completed remains a caused fact,
+        # but it is now the merger actor's trigger type — the merger reacts to
+        # audit verdicts. It must therefore be accepted as new work even
+        # though it is caused (the merger's own completion type is
+        # merge.completed, so no self-loop exists).
         with tempfile.TemporaryDirectory() as tmp:
             dispatcher, _pub = make_dispatcher(tmp, FakeRuntime([]))
             p = pitch_event()
             impl = implementation_event(3001, p)
             audit = audit_event(3002, impl, verdict="pass")
-            self.assertEqual(dispatcher.handle_event(audit), "caused-fact-ignored")
+            self.assertEqual(dispatcher.handle_event(audit), "accepted")
+            self.assertEqual(dispatcher.handle_event(audit), "deduplicated")
 
     def test_caused_fixture_completion_type_does_not_retrigger_own_actor(self):
         with tempfile.TemporaryDirectory() as tmp:

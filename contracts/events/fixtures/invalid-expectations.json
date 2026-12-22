@@ -428,6 +428,54 @@
       "required_codes": [
         "payload-unknown-field"
       ]
+    },
+    "merge-completed-missing-repository.json": {
+      "covers": "merge.completed payload missing required repository",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-completed-missing-summary.json": {
+      "covers": "merge.completed payload missing required summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-completed-empty-repository.json": {
+      "covers": "merge.completed payload with empty repository",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-completed-empty-summary.json": {
+      "covers": "merge.completed payload with empty summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-completed-extra-field.json": {
+      "covers": "merge.completed payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "merge-completed-wrong-type-pr-number.json": {
+      "covers": "merge.completed payload with non-integer pr_number",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-completed-invalid-pr-number.json": {
+      "covers": "merge.completed payload with pr_number below minimum 1",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-completed-empty-merge-commit.json": {
+      "covers": "merge.completed payload with empty optional merge_commit when present",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
     }
   }
 }

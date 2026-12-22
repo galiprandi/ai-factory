@@ -50,6 +50,14 @@
       "operational": true,
       "status": "operational",
       "purpose": "Record human resolution of a previously requested intervention, caused by the intervention request."
+    },
+    {
+      "type": "ai_factory.merge.completed.v1",
+      "dataschema": "urn:ai-factory:schema:merge.completed.v1",
+      "payload_schema_file": "schemas/payloads/merge.completed.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the integration of a verified implementation chain into the target repository base branch by the Merger, the factory's last auditor, as a self-contained immutable factory fact."
     }
   ]
 }

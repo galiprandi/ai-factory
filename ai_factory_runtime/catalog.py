@@ -54,6 +54,20 @@ class GitDeliverySpec:
 
 
 @dataclass(frozen=True)
+class MergerSpec:
+    """MP-16/17 catalog schema extension: declares an actor the merger.
+
+    Presence of this spec switches the job lifecycle to the merger wrapper:
+    deterministic precondition correlation (same-commit same-chain audit pass
+    AND green check states) -> merge input acquisition through the adapter ->
+    containerized stochastic risk arbitration -> mechanical verdict validation
+    -> merge execution or exactly-one human escalation. The spec carries no
+    semantic configuration; it is a lifecycle marker. Unknown fields are
+    rejected fail-closed.
+    """
+
+
+@dataclass(frozen=True)
 class AuditSpec:
     """MP-15 catalog schema extension: declares an actor an auditor.
 
@@ -74,6 +88,7 @@ class ActorEntry:
     runtime: RuntimeSpec
     git: GitDeliverySpec | None = None
     audit: AuditSpec | None = None
+    merger: MergerSpec | None = None
 
     @property
     def actor_urn(self) -> str:
@@ -168,7 +183,7 @@ def load_actor_catalog(
             "expected_completion_fact_types",
             "runtime",
         }
-        allowed_actor = required_actor | {"git", "audit"}
+        allowed_actor = required_actor | {"git", "audit", "merger"}
         unknown_actor = sorted(set(actor_doc) - allowed_actor)
         if unknown_actor:
             _fail(catalog_path, f"{label} has unknown fields: {', '.join(unknown_actor)}")
@@ -243,6 +258,14 @@ def load_actor_catalog(
             if git_spec is not None:
                 _fail(catalog_path, f"{label} cannot be both git-enabled and an auditor")
             audit_spec = AuditSpec()
+        merger_spec: MergerSpec | None = None
+        if "merger" in actor_doc:
+            merger_doc = _required_object(actor_doc["merger"], f"{label}.merger", catalog_path)
+            if merger_doc:
+                _fail(catalog_path, f"{label}.merger carries unknown fields: {', '.join(sorted(merger_doc))}")
+            if git_spec is not None or audit_spec is not None:
+                _fail(catalog_path, f"{label} cannot combine the merger lifecycle with git/audit lifecycles")
+            merger_spec = MergerSpec()
 
         actors.append(
             ActorEntry(
@@ -252,6 +275,7 @@ def load_actor_catalog(
                 expected_completion_fact_types=expected,
                 git=git_spec,
                 audit=audit_spec,
+                merger=merger_spec,
                 runtime=RuntimeSpec(
                     image=image,
                     command=command,

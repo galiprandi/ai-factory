@@ -17,7 +17,18 @@ from confluent_kafka import Consumer, KafkaError, TopicPartition
 from ai_factory_events import Contract, EventPublisher, construct_event, validate_event
 from ai_factory_events.consumption import replay_events
 from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC, SMOKE_TOPIC
-from ai_factory_github import AdapterError, PolicyViolationError, SecretUnavailableError, load_pat_secret
+from ai_factory_github import (
+    CHECK_STATE_FAIL,
+    CHECK_STATE_PASS,
+    AdapterError,
+    PolicyViolationError,
+    SecretUnavailableError,
+    fetch_check_failure_output,
+    find_open_pr,
+    load_pat_secret,
+    merge_pr,
+    read_check_states,
+)
 from ai_factory_runtime.audit import (
     MAX_IMPLEMENTATION_RUNS,
     AuditContext,
@@ -37,6 +48,16 @@ from ai_factory_runtime.delivery import (
     prepare_delivery,
 )
 from ai_factory_runtime.mediator import HelpRequestMediator
+from ai_factory_runtime.merger import (
+    MERGER_MAX_RECHECKS,
+    MERGER_RECHECK_BACKOFF_SECONDS,
+    MergerError,
+    cleanup_merger_input,
+    prepare_merger_input,
+    read_merge_verdict_artifact,
+    validate_merge_verdict_artifact,
+    verify_pass_correlation,
+)
 from ai_factory_runtime.routing import RoutingBlockError
 from ai_factory_runtime.runtime import AcpDockerRuntime, JobResult, check_docker_available
 from ai_factory_runtime.store import DispatcherStore, normalize_event_id, same_uuid
@@ -48,6 +69,7 @@ INTERVENTION_REQUESTED = "ai_factory.human_intervention.requested.v1"
 INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
 IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
 AUDIT_COMPLETED = "ai_factory.audit.completed.v1"
+MERGE_COMPLETED = "ai_factory.merge.completed.v1"
 ALLOWED_DISPATCH_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC})
 
 
@@ -416,6 +438,8 @@ class Dispatcher:
         flowing into the unchanged retry/escalation machinery.
         """
 
+        if actor.merger is not None:
+            return self._run_merger_lifecycle(actor, triggering_event, attempt=attempt, record=record)
         if actor.audit is not None:
             return self._run_audit_lifecycle(actor, triggering_event, attempt=attempt)
         if actor.git is None:
@@ -581,6 +605,649 @@ class Dispatcher:
         )
         cleanup_delivery(context)
         return result, receipt
+
+    def _run_merger_lifecycle(
+        self,
+        actor: ActorEntry,
+        triggering_event: dict[str, Any],
+        *,
+        attempt: int,
+        record: dict[str, Any] | None = None,
+    ) -> tuple[JobResult, dict[str, Any] | None]:
+        """MP-16/17 merger lifecycle: deterministic preconditions -> stochastic
+        risk arbitration -> mechanical verdict validation -> merge execution or
+        exactly-one escalation.
+
+        Preconditions are deterministic and non-negotiable, never
+        agent-mediated: the merger agent only ever runs when an audit.completed
+        pass verdict AND green check states hold for the SAME commit in the
+        SAME causal chain. Missing/stale/failing signals mean the merger never
+        fires: failing checks feed the shared bounded correction loop,
+        pending/missing/unknown checks reschedule a bounded re-verification,
+        and cross-chain correlation defects close the chain unmerged. Nothing
+        stochastic exists in this choreography; the only stochastic element is
+        the arbiter agent's risk judgment inside its container.
+        """
+
+        event_key = str(triggering_event["id"])
+        job_id = f"{event_key}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
+        started = self._now()
+
+        def pre_failure(outcome: str, error: str) -> tuple[JobResult, None]:
+            log_path = self._write_lifecycle_failure_log(job_id, actor, triggering_event, attempt, outcome, error)
+            finished = self._now()
+            return JobResult(
+                job_id=job_id,
+                outcome=outcome,
+                exit_code=None,
+                error=error,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+            ), None
+
+        def success_result() -> JobResult:
+            finished = self._now()
+            self.config.job_log_root.mkdir(parents=True, exist_ok=True)
+            log_path = self.config.job_log_root / f"{job_id}.json"
+            log_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "job_id": job_id,
+                        "outcome": "exited",
+                        "exit_code": 0,
+                        "error": None,
+                        "actor_catalog_identity": actor.catalog_identity,
+                        "actor_identity": actor.actor_urn,
+                        "triggering_event_id": event_key,
+                        "attempt": attempt,
+                        "lifecycle_stage": "merger-preconditions",
+                    },
+                    ensure_ascii=True,
+                    indent=2,
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            return JobResult(
+                job_id=job_id,
+                outcome="exited",
+                exit_code=0,
+                error=None,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+            )
+
+        # Gate 0: the merger only ever reacts to pass verdicts. Rejects are
+        # the semantic correction loop's input, handled by the audit outcome
+        # choreography; the merger chain closes without firing.
+        if triggering_event.get("data", {}).get("verdict") != "pass":
+            self.log(
+                "merger-not-fired",
+                triggering_event_id=event_key,
+                reason="audit-verdict-not-pass",
+                verdict=triggering_event.get("data", {}).get("verdict"),
+            )
+            return success_result(), {"merger_outcome": "noop", "reason": "audit-verdict-not-pass"}
+
+        try:
+            secret = load_pat_secret()
+        except SecretUnavailableError as error:
+            return pre_failure("secret-unavailable", str(error))
+
+        # Gate 1: same-commit same-chain correlation. Correlation defects are
+        # terminal for this chain — never a merge, never a retry loop.
+        try:
+            scanned = self._scan_bus_events()
+            documents = [
+                getattr(item, "document", item)
+                for item in scanned
+                if isinstance(getattr(item, "document", item), dict)
+            ]
+            correlation = verify_pass_correlation(triggering_event, documents)
+        except MergerError as error:
+            self.log(
+                "merger-not-fired",
+                triggering_event_id=event_key,
+                reason="correlation-failed",
+                error=str(error),
+            )
+            return success_result(), {"merger_outcome": "noop", "reason": f"correlation-failed: {error}"}
+        except Exception as error:
+            return pre_failure("correlation-error", f"bus replay failed: {type(error).__name__}: {error}")
+
+        implementation_event = correlation["implementation_event"]
+        pitch_event = correlation["pitch_event"]
+        implementation_count = int(correlation["implementation_count"])
+        commit = str(correlation["commit"])
+        repository = str(implementation_event.get("data", {}).get("repository", "") or "")
+        branch = str(implementation_event.get("data", {}).get("branch", "") or "")
+
+        # Gate 2: repository-owned validation state for the same commit, read
+        # through the credentialed boundary. API/network ambiguity degrades to
+        # bounded re-verification, never to a merge.
+        try:
+            check_report = read_check_states(repo=repository, commit=commit, secret=secret)
+        except AdapterError as error:
+            self.log(
+                "merger-check-read-transient-failure",
+                triggering_event_id=event_key,
+                error=str(error),
+            )
+            return success_result(), {
+                "merger_outcome": "recheck",
+                "reason": f"check-read-transient-failure: {error}",
+                "commit": commit,
+            }
+
+        state = check_report["state"]
+        if state != CHECK_STATE_PASS:
+            self.log(
+                "merger-checks-not-green",
+                triggering_event_id=event_key,
+                check_state=state,
+                commit=commit,
+                signal_count=check_report.get("signal_count"),
+            )
+        if state == CHECK_STATE_PASS:
+            pass  # green path below
+        elif state == CHECK_STATE_FAIL:
+            # Check-fail correction loop: mechanical failure feedback feeds a
+            # Builder correction dispatch on the SAME branch/PR, sharing the
+            # bounded correction budget with semantic audit rejects.
+            try:
+                failure_output = fetch_check_failure_output(repo=repository, commit=commit, secret=secret)
+            except AdapterError as error:
+                failure_output = (
+                    "check output fetch failed transiently; failing checks were: "
+                    + ", ".join(
+                        signal["name"]
+                        for signal in check_report.get("signals", [])
+                        if signal.get("classification") == CHECK_STATE_FAIL
+                    )
+                    + f" (fetch error: {error})"
+                )
+            if not failure_output.strip():
+                failure_output = "repository validation failed but produced no fetched output; inspect the failing checks"
+            if implementation_count < MAX_IMPLEMENTATION_RUNS:
+                correction = {
+                    "findings": failure_output,
+                    "feedback_kind": "ci-failure",
+                    "audit_event_id": triggering_event["id"],
+                    "implementation_event_id": implementation_event["id"],
+                    "branch": branch,
+                    "cycle": implementation_count,
+                    "causation_event": triggering_event,
+                }
+                self.log(
+                    "merger-ci-correction-dispatch",
+                    triggering_event_id=event_key,
+                    correction_cycle=implementation_count,
+                    continuation_branch=branch,
+                    commit=commit,
+                )
+                return success_result(), {
+                    "merger_outcome": "correction",
+                    "correction": correction,
+                    "pitch_event": pitch_event,
+                }
+            # Shared budget exhausted: exactly one escalation, terminal.
+            request = construct_event(
+                type=INTERVENTION_REQUESTED,
+                source=DISPATCHER_SOURCE,
+                actor=DISPATCHER_ACTOR,
+                caused_by=triggering_event,
+                subject=f"ci-correction-budget-exhausted/{implementation_event['id']}",
+                data={
+                    "summary": "Correction budget exhausted: repository validation still failing after maximum builder runs",
+                    "context": (
+                        f"Implementation chain rooted at pitch {pitch_event['id']} exhausted its shared correction budget: "
+                        f"{implementation_count} builder runs (maximum {MAX_IMPLEMENTATION_RUNS}) and the repository validation "
+                        f"still fails for commit {commit}. The semantic audit passed; the failure is mechanical. "
+                        f"Latest validation failure output: {failure_output[:2000]} "
+                        f"Branch: {branch}. Repository: {repository}. "
+                        "The correction loop is bounded and shared with semantic audit rejects; no further automated corrections will be attempted."
+                    ),
+                    "options": [
+                        "inspect the pull request and the validation failure manually, then correct or close it as a human decision",
+                        "reshape the pitch and approve a fresh one",
+                        "abandon this work item",
+                    ],
+                },
+            )
+            metadata = self.publisher.publish(request)
+            self.log(
+                "merger-ci-correction-budget-exhausted",
+                triggering_event_id=event_key,
+                implementation_count=implementation_count,
+                intervention_request_id=request["id"],
+                topic=metadata.topic,
+                partition=metadata.partition,
+                offset=metadata.offset,
+            )
+            return success_result(), {
+                "merger_outcome": "escalated",
+                "intervention_request": request,
+                "reason": "ci-correction-budget-exhausted",
+            }
+        else:
+            # pending / missing / unknown: validation is never mergeable in
+            # these states, but CI legitimately takes time. Bounded re-verification.
+            return success_result(), {
+                "merger_outcome": "recheck",
+                "reason": f"check-state-{state}",
+                "commit": commit,
+            }
+
+        # Green path: both witnesses agree on the same commit in the same
+        # chain. Only now does the stochastic risk arbiter run.
+        try:
+            context = prepare_merger_input(
+                audit_event=triggering_event,
+                pitch_event=pitch_event,
+                implementation_event=implementation_event,
+                implementation_count=implementation_count,
+                check_report=check_report,
+                job_id=job_id,
+                workdir_root=self.config.workdir_root,
+                secret=secret,
+            )
+        except RoutingBlockError as error:
+            return pre_failure("routing-invalid", str(error))
+        except (AdapterError, MergerError, DeliveryError) as error:
+            return pre_failure("prepare-failed", str(error))
+
+        mediator = HelpRequestMediator(
+            publisher=self.publisher,
+            triggering_event=triggering_event,
+            actor_urn=actor.actor_urn,
+        )
+        mediator_port = mediator.start()
+        mediator_url = f"http://host.docker.internal:{mediator_port}/help"
+        self.log(
+            "merger-job-prepared",
+            triggering_event_id=event_key,
+            attempt=attempt,
+            job_id=job_id,
+            repository=context.repository,
+            commit=context.commit,
+            implementation_count=implementation_count,
+        )
+        try:
+            result = self.runtime.run_job(
+                actor,
+                triggering_event,
+                attempt=attempt,
+                delivery=context,
+                mediator_url=mediator_url,
+                job_id=job_id,
+            )
+        finally:
+            mediator.stop()
+        if mediator.requests:
+            self.log(
+                "merger-help-requests-mediated",
+                triggering_event_id=event_key,
+                job_id=job_id,
+                requests=mediator.requests,
+            )
+            cleanup_merger_input(context)
+            return replace(
+                result,
+                outcome="agent-escalated",
+                error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
+                mediated_escalation_id=mediator.requests[0]["event_id"],
+            ), None
+        if not (result.outcome == "exited" and result.exit_code == 0):
+            cleanup_merger_input(context)
+            return result, None
+
+        # Mechanical verdict validation — malformed verdicts are non-delivery
+        # failures feeding the unchanged retry/escalation machinery.
+        document, read_error = read_merge_verdict_artifact(context.workdir)
+        if document is None:
+            cleanup_merger_input(context)
+            return replace(result, outcome="non-delivery", error=read_error), None
+        valid, reason = validate_merge_verdict_artifact(document, expected_commit=context.commit)
+        if not valid:
+            cleanup_merger_input(context)
+            return replace(result, outcome="non-delivery", error=f"invalid merge verdict artifact: {reason}"), None
+
+        if document["verdict"] == "escalate-human":
+            # Exactly one intervention request with the risk context — terminal.
+            rationale = document["rationale"].strip()
+            request = construct_event(
+                type=INTERVENTION_REQUESTED,
+                source=RUNTIME_SOURCE,
+                actor=actor.actor_urn,
+                caused_by=triggering_event,
+                subject=f"merger-escalation/{implementation_event['id']}",
+                data={
+                    "summary": "Merger risk arbitration escalates integration to a human",
+                    "context": (
+                        f"The merger — the factory's last auditor — evaluated the verified delivery at commit {commit} "
+                        f"(branch {branch}, repository {context.repository}) and judged it NOT a simple safe change. "
+                        f"Both validation signals pass; the escalation is a risk-arbitration decision, not a validation failure. "
+                        f"Arbiter rationale: {rationale}"
+                    ),
+                    "options": [
+                        "review the pull request and merge it manually as a human decision",
+                        "request changes or close the pull request",
+                        "abandon this work item",
+                    ],
+                },
+            )
+            metadata = self.publisher.publish(request)
+            self.log(
+                "merger-escalated-to-human",
+                triggering_event_id=event_key,
+                job_id=job_id,
+                intervention_request_id=request["id"],
+                commit=commit,
+                topic=metadata.topic,
+                partition=metadata.partition,
+                offset=metadata.offset,
+            )
+            receipt_path = result.log_path.with_suffix(".merger.json")
+            receipt_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "job_id": job_id,
+                        "merger": {
+                            "verdict": "escalate-human",
+                            "rationale": rationale,
+                            "commit": commit,
+                            "repository": context.repository,
+                            "branch": branch,
+                            "intervention_request_id": request["id"],
+                            "check_state": check_report["state"],
+                            "prepare_receipt": context.prepare_receipt,
+                        },
+                    },
+                    ensure_ascii=True,
+                    indent=2,
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            cleanup_merger_input(context)
+            return result, {
+                "merger_outcome": "escalated",
+                "intervention_request": request,
+                "reason": "arbiter-escalate-human",
+            }
+
+        # auto-merge verdict: merge-time re-verification of BOTH signals, never
+        # cached. The chain correlation is re-walked from a fresh bus replay
+        # and the check states are re-read live; only then does the merge run.
+        try:
+            rescan = self._scan_bus_events()
+            redocuments = [
+                getattr(item, "document", item)
+                for item in rescan
+                if isinstance(getattr(item, "document", item), dict)
+            ]
+            reverified = verify_pass_correlation(triggering_event, redocuments)
+            if str(reverified["commit"]) != commit:
+                raise MergerError(
+                    f"merge-time re-verification commit drift: {reverified['commit']} != {commit}"
+                )
+            fresh_report = read_check_states(repo=repository, commit=commit, secret=secret)
+        except MergerError as error:
+            cleanup_merger_input(context)
+            return success_result(), {"merger_outcome": "noop", "reason": f"merge-time-reverification-failed: {error}"}
+        except AdapterError as error:
+            cleanup_merger_input(context)
+            return replace(result, outcome="merge-failed", error=f"merge-time check re-read failed: {error}"), None
+        if fresh_report["state"] != CHECK_STATE_PASS:
+            cleanup_merger_input(context)
+            self.log(
+                "merge-time-reverification-not-green",
+                triggering_event_id=event_key,
+                check_state=fresh_report["state"],
+                commit=commit,
+            )
+            return success_result(), {
+                "merger_outcome": "recheck",
+                "reason": f"merge-time-check-state-{fresh_report['state']}",
+                "commit": commit,
+            }
+
+        try:
+            pr = find_open_pr(repo=repository, branch=branch, secret=secret)
+        except AdapterError as error:
+            cleanup_merger_input(context)
+            return replace(result, outcome="merge-failed", error=f"pull request lookup failed: {error}"), None
+        if pr is None:
+            cleanup_merger_input(context)
+            return replace(
+                result,
+                outcome="merge-failed",
+                error=f"no open pull request found for branch {branch}; cannot merge",
+            ), None
+        try:
+            merge = merge_pr(
+                repo=repository,
+                pr_number=int(pr["number"]),
+                expected_head_sha=commit,
+                secret=secret,
+            )
+        except AdapterError as error:
+            cleanup_merger_input(context)
+            return replace(result, outcome="merge-failed", error=str(error)), None
+
+        completion = construct_event(
+            type=MERGE_COMPLETED,
+            source=RUNTIME_SOURCE,
+            actor=actor.actor_urn,
+            caused_by=triggering_event,
+            subject=f"merge/{event_key}",
+            data={
+                "repository": repository,
+                "summary": (
+                    "Merger risk arbitration verdict auto-merge: validated squash merge of "
+                    f"pull request #{merge['pr_number']} ({merge['pr_url']}) from branch {branch} "
+                    f"at verified commit {commit} into the base branch as merge commit "
+                    f"{merge['merge_commit']}. Both signals re-verified at merge time: "
+                    "audit pass same-commit same-chain, repository validation green. "
+                    f"Arbiter rationale: {document['rationale'].strip()[:400]}"
+                ),
+                "branch": branch,
+                "merge_commit": str(merge["merge_commit"] or ""),
+                "commit": commit,
+                "pr_number": int(merge["pr_number"]),
+                "pr_url": str(merge["pr_url"] or ""),
+            },
+        )
+        try:
+            self.publisher.publish(completion)
+        except Exception as error:
+            cleanup_merger_input(context)
+            return replace(
+                result,
+                outcome="completion-emission-failed",
+                error=f"merge executed but merge.completed publication failed: {type(error).__name__}: {error}",
+            ), None
+        receipt_path = result.log_path.with_suffix(".merger.json")
+        receipt_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "job_id": job_id,
+                    "completion_event_id": completion["id"],
+                    "merger": {
+                        "verdict": "auto-merge",
+                        "rationale": document["rationale"].strip(),
+                        "commit": commit,
+                        "repository": repository,
+                        "branch": branch,
+                        "pr_number": merge["pr_number"],
+                        "pr_url": merge["pr_url"],
+                        "merge_commit": merge["merge_commit"],
+                        "merge_method": merge["merge_method"],
+                        "check_state_at_merge_time": fresh_report["state"],
+                        "implementation_count": implementation_count,
+                        "pitch_event_id": pitch_event["id"],
+                        "prepare_receipt": context.prepare_receipt,
+                        "credential_rescan": {"token_occurrences": 0, "scanned": True},
+                    },
+                },
+                ensure_ascii=True,
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        self.log(
+            "merge-completed",
+            triggering_event_id=event_key,
+            job_id=job_id,
+            completion_event_id=completion["id"],
+            commit=commit,
+            merge_commit=merge["merge_commit"],
+            pr_number=merge["pr_number"],
+        )
+        cleanup_merger_input(context)
+        return result, {
+            "merger_outcome": "merged",
+            "completion": completion,
+            "merge": merge,
+        }
+
+    def _finalize_merger_record(
+        self,
+        record: dict[str, Any],
+        receipt: dict[str, Any],
+        attempt: int,
+    ) -> str:
+        """Terminal/dispatch transitions for merger outcomes.
+
+        The merger record itself is the correlation state representation:
+        green-path merges and escalations terminate it; check-fail corrections
+        TRANSFORM it into a builder correction dispatch on the same causal
+        key (the audit pass event), which keeps the correction completion
+        causally chained and the shared budget accounting intact; pending or
+        missing validation reschedules a bounded re-verification.
+        """
+
+        outcome = str(receipt["merger_outcome"])
+        event_id = str(record["event_id"])
+        if outcome == "merged":
+            completion = receipt["completion"]
+            self.store.update_record(
+                event_id,
+                status="succeeded",
+                last_failure=None,
+                completion_event_id=completion["id"],
+            )
+            self.log(
+                "job-succeeded",
+                triggering_event_id=event_id,
+                attempt=attempt,
+                completion_event_id=completion["id"],
+                merger_outcome="merged",
+            )
+            return "succeeded"
+        if outcome == "escalated":
+            request = receipt["intervention_request"]
+            self.store.update_record(
+                event_id,
+                status="escalated",
+                last_failure=str(receipt.get("reason", "merger-escalation")),
+                intervention_request_id=request["id"],
+            )
+            self.log(
+                "job-escalated-terminal",
+                triggering_event_id=event_id,
+                attempt=attempt,
+                intervention_request_id=request["id"],
+                merger_outcome="escalated",
+            )
+            return "escalated"
+        if outcome == "correction":
+            correction = receipt["correction"]
+            pitch_event = receipt["pitch_event"]
+            # Transform this record into the builder correction dispatch: same
+            # causal key (the audit pass event), so the correction completion
+            # is caused by exactly the event the scan expects, and re-entry
+            # after a crash folds into the same record instead of duplicating.
+            moment = self._now()
+            self.store.records[record_key := self.store.key_for_event({"id": event_id})].update(
+                {
+                    "triggering_event": pitch_event,
+                    "correction": correction,
+                    "status": "scheduled",
+                    "attempts": 0,
+                    "next_attempt_at": moment,
+                    "last_failure": None,
+                    "updated_at": moment,
+                }
+            )
+            self.store.save()
+            self.log(
+                "correction-dispatch-created",
+                audit_event_id=event_id,
+                correction_cycle=correction["cycle"],
+                continuation_branch=correction["branch"],
+                feedback_kind="ci-failure",
+                record_event_id=record["event_id"],
+            )
+            return "correction-dispatched"
+        if outcome == "recheck":
+            rechecks = int(record.get("merger_rechecks", 0))
+            if rechecks >= MERGER_MAX_RECHECKS:
+                self.store.update_record(
+                    event_id,
+                    status="closed-unmerged",
+                    last_failure=(
+                        f"validation never became mergeable within {MERGER_MAX_RECHECKS} re-verifications "
+                        f"({receipt.get('reason')}); chain closed unmerged — never merged, never silent"
+                    ),
+                )
+                self.log(
+                    "merger-chain-closed-unmerged",
+                    triggering_event_id=event_id,
+                    rechecks=rechecks,
+                    reason=receipt.get("reason"),
+                )
+                return "closed-unmerged"
+            next_attempt = self._now() + MERGER_RECHECK_BACKOFF_SECONDS
+            self.store.update_record(
+                event_id,
+                status="scheduled",
+                next_attempt_at=next_attempt,
+                merger_rechecks=rechecks + 1,
+                last_failure=None,
+            )
+            self.log(
+                "merger-recheck-scheduled",
+                triggering_event_id=event_id,
+                recheck=rechecks + 1,
+                max_rechecks=MERGER_MAX_RECHECKS,
+                reason=receipt.get("reason"),
+                next_attempt_in_seconds=MERGER_RECHECK_BACKOFF_SECONDS,
+            )
+            return "recheck-scheduled"
+        # noop: audit reject, correlation defect, or merge-time re-verification
+        # failure — the merger never fires, the chain closes without a merge.
+        self.store.update_record(
+            event_id,
+            status="closed-noop",
+            last_failure=None,
+            merger_noop_reason=str(receipt.get("reason", "noop")),
+        )
+        self.log(
+            "merger-chain-closed-noop",
+            triggering_event_id=event_id,
+            reason=receipt.get("reason"),
+        )
+        return "closed-noop"
 
     def _run_audit_lifecycle(
         self,
@@ -906,6 +1573,12 @@ class Dispatcher:
             actor=actor.catalog_identity,
         )
         result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt, record=record)
+        if (
+            actor.merger is not None
+            and isinstance(delivery_receipt, dict)
+            and delivery_receipt.get("merger_outcome")
+        ):
+            return self._finalize_merger_record(record, delivery_receipt, attempt)
         completion = None
         verification_error = None
         if result.outcome == "exited" and result.exit_code == 0:

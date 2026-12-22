@@ -20,6 +20,8 @@ MP-12/13 adds the first automated actor-runtime link: a strictly validated fixtu
 
 MP-14 adds the first real actor: the Builder. The dispatcher reacts to `pitch.approved`, prepares a credential-free workdir through the MP-11 adapter, launches an ephemeral container running the real Devin CLI harness over ACP, and the deterministic delivery layer inspects the diff, pushes the branch, opens the PR, and emits `implementation.completed` — mechanically, with no semantic judgment anywhere in the runtime.
 
+MP-16/17 closes the full pull-request lifecycle: repository-owned validation consumption plus the Merger. The factory gains no validation infrastructure at all — the target repository validates itself through its own CI and the factory consumes check results through the GitHub API. When BOTH the semantic audit pass and green repository checks hold for the same commit in the same causal chain, the Merger — the factory's last auditor — performs stochastic risk arbitration over the change: simple safe changes are auto-merged through the credentialed adapter with a `merge.completed` fact emitted; sensitive or dangerous ones escalate to a human exactly once; failing checks feed the same bounded correction loop as audit rejects.
+
 MP-15 closes the quality loop: the Auditor. When the Builder emits `implementation.completed`, an ephemeral containerized auditor agent independently evaluates the delivered work against the original pitch — reading the diff and executing the code inside its sandbox — and the runtime emits a validated `audit.completed` fact. Rejects re-dispatch the Builder with the findings as correction context on the same branch/PR, bounded to two correction cycles per implementation chain, escalating to humans when exhausted. Semantic judgment exists only inside the agent container; every deterministic component stays mechanical.
 
 ## MP-11 minimal GitHub adapter
@@ -329,6 +331,70 @@ The one-shot end-to-end evidence lives under `.factory/evidence/mp15/` (gitignor
 ```
 
 Phases: `positive` audits the existing real PR #2 `implementation.completed` on galiprandi/sudoku through the automated chain (historical bus facts are pre-seeded into the evidence dedup store as already-processed consumer onboarding — they were genuinely processed in MP-14 evidence or earlier; only the audit trigger is new work). `correction` ingests the shaper-authored `.factory/pitches/sudoku-inc-02-hint-system.pitch.md` live and captures the full chain: build, audit, correction cycles, convergence or budget-exhaustion escalation — whichever occurs, honestly. Real agent work takes real wall-clock time; the harness timeouts span hours, not seconds.
+
+## MP-16/17 repository-owned validation consumption + Merger
+
+MP-16/17 closes the pull-request lifecycle. Two independent witnesses must agree on the same commit before any integration is even considered: the semantic auditor (MP-15) and the target repository's own continuous validation. Then the Merger — the factory's last auditor — weighs the change itself and decides who integrates it: the machine for simple safe work, the human for everything sensitive.
+
+### Validation ownership rule
+
+The factory gains **no validation infrastructure at all**: no validation runner, no validation containers, no `validate.sh` execution anywhere in the factory, and no `validation.completed` event — the factory emits nothing it did not produce. Deterministic validation belongs to the target repository's own machinery (for the sudoku experiment: `validate.sh` plus a GitHub Actions workflow living in that repository, introduced as disclosed experiment setup — see the bootstrap section below). The factory's only validation remains the semantic audit; everything mechanical is consumed, never executed.
+
+### Check consumption semantics
+
+The adapter extension `read_check_states` reads commit check signals through the credentialed boundary: both the GitHub check-runs API and the legacy combined commit-status API — the factory does not presume which check system the target repository uses. Interpretation is deliberately conservative:
+
+- **pass**: at least one check signal exists and every signal is green (completed check runs with `success` conclusion, commit statuses in `success` state).
+- **fail**: at least one signal is an unambiguous failure (`failure`, `cancelled`, `timed_out`, `action_required`, `startup_failure`, `stale` conclusions; `failure`/`error` status states).
+- **pending**: no failure, but at least one signal is incomplete (queued, in progress, pending).
+- **missing**: no check runs and no commit statuses exist at all.
+- **unknown**: anything else — `neutral`/`skipped`/unrecognized conclusions, malformed API payloads, partial results. **Never mergeable.**
+
+Missing, pending, failed, stale, or ambiguous validation is never mergeable — the validated invariant. Only `fail` feeds the correction loop; the other non-pass states reschedule a bounded re-verification (12 rechecks, 5 minutes apart), after which the chain closes unmerged — loudly, never silently, never merged. Transient check-read API failures degrade to the same bounded re-verification, never to a merge.
+
+### Merger correlation and preconditions
+
+The merger (`merger.devin.v1`, image `ai-factory-merger-devin:local`, same Devin harness lineage) reacts to `audit.completed` facts. Its preconditions are deterministic, non-negotiable, and never agent-mediated:
+
+1. The audit verdict must be `pass` — rejects belong to the semantic correction loop and the merger never fires for them.
+2. Same-commit same-chain correlation: the audit fact's causation must be exactly an `implementation.completed` fact carrying the SAME commit the audit certifies; the causal walk must reach the upstream pitch. Cross-chain or stale-commit correlation closes the chain unmerged — a defect, never a merge.
+3. Repository check state for that exact commit must be `pass`, read live through the API.
+
+Only then does the stochastic risk arbiter run. It receives the pitch text, the delivered diff, the repository state at the verified commit, and the machine-readable check report — the same credential-free acquisition discipline as the audit input — and writes a strict verdict artifact to `/work/merge_verdict.json`:
+
+```json
+{"verdict": "auto-merge", "rationale": "<non-empty risk reasoning>", "commit": "<exact verified commit sha>"}
+```
+
+`verdict` is exactly `auto-merge` or `escalate-human`; the runtime validates mechanically (schema-conformant, non-empty rationale, causally bound to the verified commit) before acting. Malformed or absent verdicts are non-delivery failures feeding the unchanged retry/escalation machinery. There is no risk arbitration anywhere except the merger agent: signals and choreography stay deterministic; the human is never the default bottleneck — they enter only when the arbiter says so.
+
+### Merge execution
+
+For a validated `auto-merge` verdict, merge-time re-verification is structural, never cached: the chain correlation is re-walked from a fresh bus replay and the check state is re-read live; only then does `merge_pr` execute. The adapter independently re-reads the PR head and refuses unless it exactly matches the verified commit, and pins the same sha in the merge request so GitHub refuses atomically if the head moved. The merge method is **squash** — the increment lands as one commit, keeping integration history linear and machine-attributable. No force operations exist anywhere in the adapter. A successful merge emits `merge.completed` v1 caused by the audit pass fact (the terminal fact of the implementation chain), carrying repository, summary, branch, merge commit, validated commit, and PR reference fields per the strict contract.
+
+For a validated `escalate-human` verdict, exactly one `human_intervention.requested` is published with the arbiter's risk context — terminal, per the adjudicated escalation semantics. Zero or multiple intervention requests are machinery defects.
+
+### Check-fail correction loop and the shared budget
+
+When repository validation fails for a delivered commit whose semantic audit passed, the failure output is fetched through the API (check-run output fields, redacted, truncated deterministically at 8000 characters) and composed into a Builder correction dispatch on the SAME branch/PR — the CI correction prompt instructs fixing the root cause, never weakening or gaming the validation. The correction budget is **shared** with semantic audit rejects: at most 2 correction cycles (3 builder runs) per implementation chain in total, counted by the same causation walk regardless of whether rejects were semantic or mechanical — interleavings cannot stretch the budget. Exhaustion publishes exactly one escalation with full context. The merger record itself transforms into the correction dispatch (same causal key), keeping correction completions causally chained: pitch → implementation₁ → audit₁(pass) → [CI fail] → implementation₂ → audit₂ → …
+
+### Validation bootstrap for the sudoku experiment (disclosed setup)
+
+The sudoku repository's validation lives IN that repository: `validate.sh` (JavaScript syntax via `node --check`, JSON parseability, and the repository's own `verify.js` when present) plus `.github/workflows/validate.yml` running it on pull requests and pushes to main. The bootstrap is disclosed one-time experiment setup, not factory machinery — documented including its chicken-and-egg resolution in `.factory/evidence/mp1617/bootstrap-receipt.json`: validation must exist on `main` before any factory PR can be validated, actor pushes can never touch `.github/workflows/` by policy, and machine tokens cannot push workflow files at all (verified empirically). `validate.sh` was pushed through the adapter boundary; the workflow commit was pushed through operator SSH authentication; the setup PR merged only after its own CI passed green on its head — the validation machinery validated itself. No `merge.completed` was emitted for it; every subsequent merge goes through the merger machinery.
+
+### Credential provisioning deviation (honest, material)
+
+The provisioned factory fine-grained PAT cannot read check states — verified HTTP 403 on the check-runs, commit-status, and statuses endpoints (it lacks Checks/Commit-statuses repository permissions) — nor push workflow files. Live evidence therefore ran with `AI_FACTORY_GITHUB_PAT_FILE` pointing at an operator-scoped credential (gh OAuth token, `repo` scope) sops-encrypted at `~/secrets/ai-factory-github-pat-evidence` — same adapter boundary, same redaction, same credential-free-container invariants. This is an evidence-time substitution disclosed for audit; production operation requires re-provisioning the factory PAT with Checks:read (and Commit statuses:read).
+
+### End-to-end evidence reproduction
+
+The one-shot end-to-end evidence lives under `.factory/evidence/mp1617/` (gitignored, regenerate with the harness):
+
+```sh
+.venv/bin/python scripts/events/mp1617_evidence.py all
+```
+
+The harness seeds the evidence dedup store with genuinely-processed historical bus facts (consumer onboarding), leaves the accumulated sudoku backlog audit-pass facts live as new merger work, ingests the inc-01 pitch, and captures the complete lifecycle: build → audit pass + CI green → merger arbitration → automatic squash merge visible on main, plus the backlog processing outcomes (their commits predate repository validation — validation missing forever, never mergeable, the invariant demonstrated live). Real agent work takes real wall-clock time; harness timeouts span hours.
 
 ## MP-14 Builder v1 — first real actor
 

@@ -17,7 +17,7 @@ class ActorCatalogTest(unittest.TestCase):
     def test_repository_catalog_has_fixture_echo_and_mp14_builder_entries(self):
         catalog = load_actor_catalog(CATALOG_PATH)
         self.assertEqual(catalog.catalog_version, 1)
-        self.assertEqual(len(catalog.actors), 3)
+        self.assertEqual(len(catalog.actors), 4)
         actor = catalog.actors[0]
         self.assertEqual(actor.catalog_identity, "fixture.echo.v1")
         self.assertEqual(actor.actor_identity_suffix, "fixture.echo")
@@ -45,6 +45,15 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertEqual(auditor.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
         self.assertIsNone(auditor.git)
         self.assertIsNotNone(auditor.audit)
+        merger = catalog.actors[3]
+        self.assertEqual(merger.catalog_identity, "merger.devin.v1")
+        self.assertEqual(merger.reacts_to, ("ai_factory.audit.completed.v1",))
+        self.assertEqual(merger.expected_completion_fact_types, ("ai_factory.merge.completed.v1",))
+        self.assertEqual(merger.runtime.image, "ai-factory-merger-devin:local")
+        self.assertEqual(merger.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
+        self.assertIsNone(merger.git)
+        self.assertIsNone(merger.audit)
+        self.assertIsNotNone(merger.merger)
 
     def test_missing_catalog_fails_closed(self):
         with self.assertRaisesRegex(ActorCatalogError, "missing"):

@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "5d9f3b2e-4f6c-5b8d-0e2f-7a3b9c5d6e8f",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.merge.completed.v1",
+  "time": "2026-01-02T03:06:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:merge.completed.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "causationid": "7a3e1c52-9d4b-4f1e-a8c6-2b5d7f9e1a3c",
+  "subject": "merge/contract-fixture",
+  "data": {
+    "repository": "",
+    "summary": "Fixture merge fact proving merge.completed contract validation mechanics only.",
+    "branch": "ai-factory/contract-fixture",
+    "merge_commit": "abcdef0123456789abcdef0123456789abcdef01",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "pr_number": 7,
+    "pr_url": "https://github.com/ai-factory/penguin/pull/7"
+  }
+}

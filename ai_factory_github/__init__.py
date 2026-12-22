@@ -1,16 +1,27 @@
 """MP-11 minimal GitHub adapter — the factory's credentialed deterministic git component."""
 
 from ai_factory_github.adapter import (
+    CHECK_FAILURE_OUTPUT_LIMIT,
+    CHECK_STATE_FAIL,
+    CHECK_STATE_MISSING,
+    CHECK_STATE_PASS,
+    CHECK_STATE_PENDING,
+    CHECK_STATE_UNKNOWN,
     EMPTY_TREE_SHA,
     AdapterError,
     GitHubApi,
     PolicyViolationError,
     count_commits,
     diff_patch,
+    fetch_check_failure_output,
+    find_open_pr,
+    get_pr,
     inspect_diff,
+    merge_pr,
     open_pr,
     prepare_workdir,
     push_branch,
+    read_check_states,
     scan_workdir_for_credentials,
 )
 from ai_factory_github.policy import DEFAULT_DENYLIST, SECRET_PATTERNS, evaluate_policy
@@ -25,6 +36,12 @@ from ai_factory_github.secrets import (
 
 __all__ = [
     "AdapterError",
+    "CHECK_FAILURE_OUTPUT_LIMIT",
+    "CHECK_STATE_FAIL",
+    "CHECK_STATE_MISSING",
+    "CHECK_STATE_PASS",
+    "CHECK_STATE_PENDING",
+    "CHECK_STATE_UNKNOWN",
     "DEFAULT_DENYLIST",
     "DEFAULT_SECRET_PATH",
     "EMPTY_TREE_SHA",
@@ -36,6 +53,11 @@ __all__ = [
     "SecretUnavailableError",
     "count_commits",
     "diff_patch",
+    "fetch_check_failure_output",
+    "find_open_pr",
+    "get_pr",
+    "merge_pr",
+    "read_check_states",
     "evaluate_policy",
     "inspect_diff",
     "load_pat_secret",

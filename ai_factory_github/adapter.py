@@ -457,6 +457,13 @@ def push_branch(
     }
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse automatic redirects so credentials are never forwarded off-origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
+        return None
+
+
 class GitHubApi:
     """Minimal GitHub REST seam over stdlib urllib.
 
@@ -496,6 +503,51 @@ class GitHubApi:
                     f"GitHub API {method} {path} returned HTTP {exc.code}: {raw[:500]}"
                 )
             ) from exc
+        except urllib.error.URLError as exc:
+            raise AdapterError(
+                self._secret.redact(f"GitHub API {method} {path} network failure: {exc.reason}")
+            ) from exc
+
+    def request_text(self, method: str, path: str) -> str:
+        """GET-style request for plain-text API responses (e.g. Actions job logs).
+
+        Redirects are followed by urllib; the signed-URL target carries no factory
+        credential in transit beyond what the GitHub API itself issued. Error bodies
+        are redacted before raising, exactly as in ``request``.
+        """
+
+        url = f"{self._api_base}{path}"
+        request = urllib.request.Request(
+            url,
+            method=method,
+            headers={
+                "Authorization": self._secret.authorization_header,
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "ai-factory-github-adapter/mp11",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+        )
+        # Redirects are resolved manually so the factory credential is never forwarded
+        # to the signed-URL host (urllib's default redirect handler leaks headers).
+        no_redirect = urllib.request.build_opener(_NoRedirect)
+        try:
+            try:
+                with no_redirect.open(request, timeout=30) as response:
+                    return response.read().decode("utf-8", errors="replace")
+            except urllib.error.HTTPError as exc:
+                if exc.code in (301, 302, 303, 307, 308):
+                    location = exc.headers.get("Location") if exc.headers else None
+                    if not isinstance(location, str) or not location.startswith("https://"):
+                        raise AdapterError("redirect target missing or not https; refusing to follow")
+                    plain = urllib.request.Request(location, method="GET")
+                    with urllib.request.urlopen(plain, timeout=30) as response:
+                        return response.read().decode("utf-8", errors="replace")
+                raw = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+                raise AdapterError(
+                    self._secret.redact(
+                        f"GitHub API {method} {path} returned HTTP {exc.code}: {raw[:500]}"
+                    )
+                ) from exc
         except urllib.error.URLError as exc:
             raise AdapterError(
                 self._secret.redact(f"GitHub API {method} {path} network failure: {exc.reason}")
@@ -557,4 +609,411 @@ def open_pr(
         "pr_url": created.get("html_url"),
         "branch": branch,
         "base": base,
+    }
+
+
+# --- MP-16/17 extensions: check-state consumption and merge execution ---
+#
+# Check interpretation is deliberately conservative (validated merge policy):
+# all required signals green means validation pass; any failing signal means
+# fail; missing, pending, partial, or ambiguous results are never mergeable.
+# The adapter performs no semantic judgment: it reads the GitHub API through
+# the credentialed boundary and classifies deterministically.
+
+CHECK_STATE_PASS = "pass"
+CHECK_STATE_FAIL = "fail"
+CHECK_STATE_PENDING = "pending"
+CHECK_STATE_MISSING = "missing"
+CHECK_STATE_UNKNOWN = "unknown"
+
+# Check-run conclusions that unambiguously mean the validation failed.
+_FAILING_CONCLUSIONS = frozenset(
+    {"failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"}
+)
+
+CHECK_FAILURE_OUTPUT_LIMIT = 8000
+
+
+def _classify_check_run(run: dict) -> str:
+    """Classify one GitHub check run conservatively."""
+
+    if not isinstance(run, dict):
+        return CHECK_STATE_UNKNOWN
+    status = run.get("status")
+    if status != "completed":
+        # queued / in_progress / anything unexpected: validation not conclusive.
+        return CHECK_STATE_PENDING
+    conclusion = run.get("conclusion")
+    if conclusion == "success":
+        return CHECK_STATE_PASS
+    if conclusion in _FAILING_CONCLUSIONS:
+        return CHECK_STATE_FAIL
+    # neutral / skipped / null / future unknown conclusions: never mergeable,
+    # but not a failure feeding the correction loop either.
+    return CHECK_STATE_UNKNOWN
+
+
+def _classify_commit_status(status: dict) -> str:
+    """Classify one legacy commit status context conservatively."""
+
+    if not isinstance(status, dict):
+        return CHECK_STATE_UNKNOWN
+    state = status.get("state")
+    if state == "success":
+        return CHECK_STATE_PASS
+    if state in ("failure", "error"):
+        return CHECK_STATE_FAIL
+    if state == "pending":
+        return CHECK_STATE_PENDING
+    return CHECK_STATE_UNKNOWN
+
+
+def read_check_states(
+    *,
+    repo: str,
+    commit: str,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict:
+    """Read and classify all check signals for one commit through the credentialed boundary.
+
+    Combines the GitHub check-runs API and the legacy combined commit-status
+    API. Both families count: the factory does not presume which check system
+    the target repository uses. Deterministic conservative interpretation:
+
+    - ``pass``: at least one check signal exists and every signal is green.
+    - ``fail``: at least one signal is an unambiguous failure.
+    - ``pending``: no failure, but at least one signal is still running/queued.
+    - ``missing``: no check runs and no commit statuses exist at all.
+    - ``unknown``: anything else — unrecognized conclusions, malformed API
+      payloads, partial results. Never mergeable.
+
+    Returns a machine-readable report. Redaction applies to every error path.
+    """
+
+    if not commit or not isinstance(commit, str):
+        raise AdapterError("read_check_states requires a non-empty commit sha")
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+
+    check_runs: list[dict] = []
+    per_page = 100
+    page = 1
+    while True:
+        _status, payload = api.request(
+            "GET",
+            f"/repos/{owner}/{repo_name}/commits/{commit}/check-runs?per_page={per_page}&page={page}",
+        )
+        if not isinstance(payload, dict) or not isinstance(payload.get("check_runs"), list):
+            raise AdapterError(
+                f"unexpected GitHub check-runs response shape for {owner}/{repo_name}@{commit[:12]}; "
+                "degrading would be silent, failing closed"
+            )
+        check_runs.extend(run for run in payload["check_runs"] if isinstance(run, dict))
+        total = payload.get("total_count")
+        if not isinstance(total, int) or len(check_runs) >= total or not payload["check_runs"]:
+            break
+        page += 1
+        if page > 10:
+            raise AdapterError("check-runs pagination exceeded 10 pages; failing closed")
+
+    _status, combined = api.request(
+        "GET", f"/repos/{owner}/{repo_name}/commits/{commit}/status"
+    )
+    statuses: list[dict] = []
+    if isinstance(combined, dict) and isinstance(combined.get("statuses"), list):
+        statuses = [item for item in combined["statuses"] if isinstance(item, dict)]
+    elif combined not in (None, {}):
+        raise AdapterError(
+            f"unexpected GitHub commit-status response shape for {owner}/{repo_name}@{commit[:12]}; failing closed"
+        )
+
+    signals: list[dict] = []
+    for run in check_runs:
+        signals.append(
+            {
+                "kind": "check_run",
+                "name": str(run.get("name", "")),
+                "status": run.get("status"),
+                "conclusion": run.get("conclusion"),
+                "classification": _classify_check_run(run),
+                "details_url": run.get("details_url"),
+                "id": run.get("id"),
+            }
+        )
+    for item in statuses:
+        signals.append(
+            {
+                "kind": "commit_status",
+                "name": str(item.get("context", "")),
+                "status": item.get("state"),
+                "conclusion": item.get("state"),
+                "classification": _classify_commit_status(item),
+                "details_url": item.get("target_url"),
+                "id": item.get("id"),
+            }
+        )
+
+    if not signals:
+        state = CHECK_STATE_MISSING
+    elif any(signal["classification"] == CHECK_STATE_FAIL for signal in signals):
+        state = CHECK_STATE_FAIL
+    elif any(signal["classification"] == CHECK_STATE_PENDING for signal in signals):
+        state = CHECK_STATE_PENDING
+    elif any(signal["classification"] == CHECK_STATE_UNKNOWN for signal in signals):
+        state = CHECK_STATE_UNKNOWN
+    elif all(signal["classification"] == CHECK_STATE_PASS for signal in signals):
+        state = CHECK_STATE_PASS
+    else:
+        state = CHECK_STATE_UNKNOWN
+
+    return {
+        "repository": f"{owner}/{repo_name}",
+        "commit": commit,
+        "state": state,
+        "signal_count": len(signals),
+        "signals": signals,
+        "interpretation": (
+            "pass: all signals green; fail: any unambiguous failure; pending: any signal incomplete; "
+            "missing: no signals at all; unknown: ambiguous/partial/unrecognized — never mergeable"
+        ),
+    }
+
+
+def _fetch_check_annotations(api: GitHubApi, owner: str, repo_name: str, check_run_id: int) -> str:
+    """Read a check run's annotations (failure-level first) as compact text. Best-effort:
+    annotation reading failure never breaks failure-output composition."""
+
+    try:
+        _status, annotations = api.request(
+            "GET", f"/repos/{owner}/{repo_name}/check-runs/{check_run_id}/annotations?per_page=50"
+        )
+    except AdapterError:
+        return ""
+    if not isinstance(annotations, list):
+        return ""
+    lines: list[str] = []
+    ordered = sorted(
+        (a for a in annotations if isinstance(a, dict)),
+        key=lambda a: 0 if a.get("annotation_level") == "failure" else 1,
+    )
+    for annotation in ordered:
+        level = annotation.get("annotation_level")
+        message = annotation.get("message")
+        path = annotation.get("path")
+        if isinstance(message, str) and message.strip():
+            prefix = f"[{level}]" if isinstance(level, str) else "[annotation]"
+            location = f" ({path})" if isinstance(path, str) and path else ""
+            lines.append(f"{prefix}{location} {message.strip()}")
+    if not lines:
+        return ""
+    return "annotations:\n" + "\n".join(lines)
+
+
+def _fetch_actions_job_log_tail(
+    api: GitHubApi, owner: str, repo_name: str, run: dict, *, tail_chars: int = 4000
+) -> str:
+    """Best-effort tail of the Actions job log behind a check run's details_url.
+
+    The details_url of an Actions-produced check run ends in ``/job/<job-id>``. The job
+    logs endpoint answers plain text (the API client follows the redirect). Failure to
+    read logs never breaks failure-output composition — annotations still carry signal.
+    """
+
+    details_url = run.get("details_url")
+    if not isinstance(details_url, str) or "/job/" not in details_url:
+        return ""
+    job_id = details_url.rsplit("/job/", 1)[-1].split("?", 1)[0].strip("/")
+    if not job_id.isdigit():
+        return ""
+    try:
+        text = api.request_text("GET", f"/repos/{owner}/{repo_name}/actions/jobs/{job_id}/logs")
+    except AdapterError:
+        return ""
+    if not text.strip():
+        return ""
+    tail = text[-tail_chars:]
+    if len(text) > tail_chars:
+        tail = f"[...log tail — last {tail_chars} of {len(text)} characters]\n" + tail
+    return "job log tail:\n" + tail
+
+
+def fetch_check_failure_output(
+    *,
+    repo: str,
+    commit: str,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+    max_chars: int = CHECK_FAILURE_OUTPUT_LIMIT,
+) -> str:
+    """Fetch failed-check output for the correction loop, truncated deterministically.
+
+    Uses the check-run output fields (title/summary/text) exposed by the
+    GitHub API — the factory never executes validation itself and never
+    scrapes CI systems beyond their API. Output is concatenated in a stable
+    order and truncated at ``max_chars`` with an explicit truncation marker.
+    Redaction applies to the composed text.
+    """
+
+    report = read_check_states(repo=repo, commit=commit, secret=secret, api=api)
+    failing = [
+        signal for signal in report["signals"] if signal["classification"] == CHECK_STATE_FAIL
+    ]
+    if not failing:
+        return ""
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+    sections: list[str] = []
+    for signal in sorted(failing, key=lambda item: (item["kind"], item["name"])):
+        header = f"--- failing {signal['kind']}: {signal['name']} (conclusion={signal['conclusion']}) ---"
+        body = ""
+        if signal["kind"] == "check_run" and isinstance(signal.get("id"), int):
+            _status, run = api.request(
+                "GET", f"/repos/{owner}/{repo_name}/check-runs/{signal['id']}"
+            )
+            if isinstance(run, dict) and isinstance(run.get("output"), dict):
+                output = run["output"]
+                parts = [
+                    str(output.get(key))
+                    for key in ("title", "summary", "text")
+                    if isinstance(output.get(key), str) and output.get(key)
+                ]
+                body = "\n".join(parts)
+            # GitHub Actions check runs carry no output fields; their machine-readable
+            # failure detail lives in annotations and the job log. Both are read through
+            # the same credentialed API boundary — never scraped, never executed locally.
+            annotations = _fetch_check_annotations(api, owner, repo_name, signal["id"])
+            if annotations:
+                body = (body + "\n" if body else "") + annotations
+            job_log = _fetch_actions_job_log_tail(api, owner, repo_name, run if isinstance(run, dict) else {})
+            if job_log:
+                body = (body + "\n" if body else "") + job_log
+        sections.append(header + ("\n" + body if body else ""))
+    text = "\n\n".join(sections)
+    text = secret.redact(text)
+    if len(text) > max_chars:
+        text = text[:max_chars] + f"\n[...truncated deterministically at {max_chars} characters]"
+    return text
+
+
+def get_pr(
+    *,
+    repo: str,
+    pr_number: int,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict:
+    """Read one pull request's machine-readable state through the credentialed boundary."""
+
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+    _status, pr = api.request("GET", f"/repos/{owner}/{repo_name}/pulls/{pr_number}")
+    if not isinstance(pr, dict) or "number" not in pr:
+        raise AdapterError(f"unexpected GitHub API response reading PR #{pr_number}")
+    head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+    base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
+    return {
+        "number": pr.get("number"),
+        "state": pr.get("state"),
+        "merged": bool(pr.get("merged", False)),
+        "head_sha": head.get("sha"),
+        "head_ref": head.get("ref"),
+        "base_ref": base.get("ref"),
+        "mergeable": pr.get("mergeable"),
+        "url": pr.get("html_url"),
+    }
+
+
+def merge_pr(
+    *,
+    repo: str,
+    pr_number: int,
+    expected_head_sha: str,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict:
+    """Squash-merge one pull request — the single scoped exception to the no-merge no-go.
+
+    Merge-time re-verification is structural, not cached: the caller must
+    re-verify both validation signals immediately before calling, and this
+    function independently re-reads the PR head and refuses unless it exactly
+    matches ``expected_head_sha`` — the commit both signals were verified
+    against. The same sha is pinned in the merge request itself so GitHub
+    refuses atomically if the head moved between the read and the merge.
+    Squash strategy: the increment lands on the base branch as one commit,
+    keeping the integration history linear and the merge commit
+    machine-attributable. No force operations exist anywhere in this adapter.
+    """
+
+    if not expected_head_sha or not isinstance(expected_head_sha, str):
+        raise AdapterError("merge_pr requires the verified expected head sha; refusing to merge unpinned")
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+
+    pr = get_pr(repo=repo, pr_number=pr_number, secret=secret, api=api)
+    if pr["state"] != "open":
+        raise AdapterError(
+            f"PR #{pr_number} is not open (state={pr['state']}); refusing to merge"
+        )
+    if pr["head_sha"] != expected_head_sha:
+        raise AdapterError(
+            f"PR #{pr_number} head {pr['head_sha']} does not match the verified commit "
+            f"{expected_head_sha}; the signals do not cover the current head — refusing to merge"
+        )
+    payload = {
+        "merge_method": "squash",
+        "sha": expected_head_sha,
+    }
+    status, result = api.request(
+        "PUT", f"/repos/{owner}/{repo_name}/pulls/{pr_number}/merge", payload
+    )
+    if not isinstance(result, dict) or not result.get("merged"):
+        raise AdapterError(
+            secret.redact(
+                f"GitHub API refused the merge of PR #{pr_number} (HTTP {status}): {result}"
+            )
+        )
+    return {
+        "merged": True,
+        "merge_commit": result.get("sha"),
+        "pr_number": pr_number,
+        "pr_url": pr.get("url"),
+        "branch": pr.get("head_ref"),
+        "base_ref": pr.get("base_ref"),
+        "merged_head_sha": expected_head_sha,
+        "merge_method": "squash",
+        "message": result.get("message"),
+    }
+
+
+def find_open_pr(
+    *,
+    repo: str,
+    branch: str,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict | None:
+    """Locate the open pull request for a delivery branch, or None.
+
+    Read-only lookup through the credentialed boundary, used by the merger to
+    correlate a verified implementation chain with its pull request thread.
+    """
+
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+    head_filter = f"{owner}:{branch}"
+    query = urllib.parse.urlencode({"head": head_filter, "state": "open"})
+    _status, existing = api.request("GET", f"/repos/{owner}/{repo_name}/pulls?{query}")
+    if not isinstance(existing, list):
+        raise AdapterError("unexpected GitHub API response listing pull requests; failing closed")
+    if not existing:
+        return None
+    pr = existing[0]
+    head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+    return {
+        "number": pr.get("number"),
+        "url": pr.get("html_url"),
+        "head_sha": head.get("sha"),
+        "head_ref": head.get("ref"),
+        "state": pr.get("state"),
     }

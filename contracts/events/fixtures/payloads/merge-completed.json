@@ -1,0 +1,9 @@
+{
+  "repository": "ai-factory/penguin",
+  "summary": "Fixture merge fact proving merge.completed contract validation mechanics only.",
+  "branch": "ai-factory/contract-fixture",
+  "merge_commit": "abcdef0123456789abcdef0123456789abcdef01",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "pr_number": 7,
+  "pr_url": "https://github.com/ai-factory/penguin/pull/7"
+}
