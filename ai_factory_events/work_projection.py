@@ -22,12 +22,17 @@ from ai_factory_events.consumption import ReplayMessage
 PITCH_APPROVED_TYPE = "ai_factory.pitch.approved.v1"
 IMPLEMENTATION_COMPLETED_TYPE = "ai_factory.implementation.completed.v1"
 AUDIT_COMPLETED_TYPE = "ai_factory.audit.completed.v1"
+MERGE_COMPLETED_TYPE = "ai_factory.merge.completed.v1"
+INTERVENTION_REQUESTED_TYPE = "ai_factory.human_intervention.requested.v1"
+INTERVENTION_RESOLVED_TYPE = "ai_factory.human_intervention.resolved.v1"
 
 STATE_APPROVED = "approved"
 STATE_IMPLEMENTED = "implemented"
 STATE_AUDIT_PASSED = "audit-passed"
 STATE_AUDIT_REJECTED = "audit-rejected"
 STATE_BLOCKED = "blocked"
+STATE_MERGED = "merged"
+STATE_ESCALATED = "escalated"
 WORK_ITEM_STATES = frozenset(
     {
         STATE_APPROVED,
@@ -35,13 +40,15 @@ WORK_ITEM_STATES = frozenset(
         STATE_AUDIT_PASSED,
         STATE_AUDIT_REJECTED,
         STATE_BLOCKED,
+        STATE_MERGED,
+        STATE_ESCALATED,
     }
 )
 KNOWN_PROJECTION_TYPES = frozenset(
-    {PITCH_APPROVED_TYPE, IMPLEMENTATION_COMPLETED_TYPE, AUDIT_COMPLETED_TYPE}
+    {PITCH_APPROVED_TYPE, IMPLEMENTATION_COMPLETED_TYPE, AUDIT_COMPLETED_TYPE, MERGE_COMPLETED_TYPE, INTERVENTION_REQUESTED_TYPE, INTERVENTION_RESOLVED_TYPE}
 )
 
-SCHEMA_VERSION = "mp07-work-projection-v1"
+SCHEMA_VERSION = "mp18-work-projection-v2"
 
 
 @dataclass(frozen=True)
@@ -232,6 +239,43 @@ def _fold_chain(chain: _ChainAccumulator) -> WorkItemState | None:
                 else:
                     state = STATE_IMPLEMENTED
 
+    # MP-18 terminal coherence: merge.completed is immutable integration
+    # reality and dominates every earlier or spurious intermediate fact in the
+    # same correlation chain. An unresolved intervention is terminal escalation
+    # only while no resolution and no later lifecycle progress exist; after a
+    # human resolution the underlying chain state becomes visible again.
+    merges = [
+        event
+        for event in valid_events
+        if event.event_type == MERGE_COMPLETED_TYPE
+    ]
+    if merges:
+        state = STATE_MERGED
+    else:
+        interventions = [
+            event
+            for event in valid_events
+            if event.event_type == INTERVENTION_REQUESTED_TYPE
+        ]
+        if interventions:
+            latest_intervention = interventions[-1]
+            resolutions = [
+                event
+                for event in valid_events
+                if event.event_type == INTERVENTION_RESOLVED_TYPE
+                and event.causation_id is not None
+                and _same_uuid_value(event.causation_id, latest_intervention.event_id)
+                and event.sequence > latest_intervention.sequence
+            ]
+            later_progress = [
+                event
+                for event in valid_events
+                if event.event_type in {IMPLEMENTATION_COMPLETED_TYPE, AUDIT_COMPLETED_TYPE, MERGE_COMPLETED_TYPE}
+                and event.sequence > latest_intervention.sequence
+            ]
+            if not resolutions and not later_progress:
+                state = STATE_ESCALATED
+
     assert state in WORK_ITEM_STATES
     last_event = chain.events[-1]
     return WorkItemState(
@@ -355,7 +399,7 @@ def materialize_work_projection(
                     state TEXT NOT NULL CHECK (
                         state IN (
                             'approved', 'implemented', 'audit-passed',
-                            'audit-rejected', 'blocked'
+                            'audit-rejected', 'blocked', 'merged', 'escalated'
                         )
                     ),
                     event_count INTEGER NOT NULL CHECK (event_count >= 0),
