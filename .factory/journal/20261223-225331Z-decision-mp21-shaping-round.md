@@ -13,3 +13,12 @@ Container/process-level violent kills, not host reboot. Rationale: in the target
 ## Architectural principle derived from user constraint
 
 Recovery semantics must be built on portable primitives: the bus as system of record, persisted dispatcher state, idempotent re-execution, terminality checks against live GitHub state. Nothing in the resilience design may depend on host-specific features (systemd restart policies, host-local locking, machine identity) — because the factory's deployment target is infra-varied.
+
+## Addendum: durability layering — disk vs bus (user question during build)
+
+User asked why completion durability lands on disk rather than the event bus. Shaper answer journalized:
+
+1. What exists at container death is raw session output, not yet a domain fact — `implementation.completed` can only be honestly emitted after delivery verification. The bus cannot carry what is not yet true.
+2. Two distinct durability types: bus = domain facts (what happened, consumed downstream); disk = execution checkpoint (where work stopped, consumed by resume/retry). The checkpoint is job-private operational state, not contract material.
+3. Empirical validation: disk-persisted dispatcher state survived the real power loss (dedup, attempt budgets intact after reboot).
+4. HONEST TENSION for the infra-varied future: in k8s, pod-local disk is ephemeral (emptyDir dies with the pod). k8s-native deployment will need persistent volumes for checkpoints OR bus-based checkpointing — the user's intuition anticipates the correct evolution. Out of scope for MP-21 (whose tested failure modes are process/container death with persistent disk) but documented as design input for the k8s era.
