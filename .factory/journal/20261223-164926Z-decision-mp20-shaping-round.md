@@ -12,3 +12,7 @@ User decisions and delegations (2026-12-23):
 ## Addendum: ACP-native usage discovery (user question during BET review)
 
 User asked whether ACP already standardizes session/model/token reporting. Verified against the installed SDK schema: yes — `PromptResponse.usage` (total/input/output/thought/cached tokens) and `UsageUpdate` (with native `cost` field). The runtime currently discards all of it (captures only `stop_reason`, runtime.py:366-372). Pitch updated: instrumentation is ACP-native capture, making the cost accounting harness-agnostic by construction — which strengthens the commercial framing. Empirical unknown preserved: whether the current harness populates these fields; spike-and-fallback honesty unchanged.
+
+## Addendum 2: no-fallback principle (user decision during BET review)
+
+User rejected fallback estimation: measurement is defined as what the ACP protocol reports. If a harness does not populate usage data, that is a harness coverage limitation reported as a finding — never substituted by server-stats scraping, token estimation, or other proxies. This aligns measurement definition with the harness-agnostic thesis: the factory measures through the standard; coverage gaps belong to the harness.
