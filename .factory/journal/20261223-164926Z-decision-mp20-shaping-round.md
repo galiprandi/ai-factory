@@ -53,3 +53,7 @@ agent_message_chunk, agent_thought_chunk, tool_call (start), tool_call_update (p
 2. Token accounting is uniform across all probeable harnesses — the economics measurement is harness-agnostic in practice, not just theory.
 3. Cost is opencode-only; per-harness coverage variance is confirmed data.
 4. Vendor metadata differs (devin uses cognition.ai/* field_meta keys) — distillation must treat field_meta as vendor-specific enrichment, core schema as the portable layer.
+
+## Addendum 6: scope decision (user)
+
+MP-20 remains economics as pitched (tokens/cost/timing/DORA with disclosed proxies). Behavioral actor visibility (thought streams, tool-call distillation, inside-the-actor observability) is deferred to MP-21 as its own milestone. Incremental MPs, each small.
