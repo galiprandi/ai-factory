@@ -16,3 +16,12 @@ User asked whether ACP already standardizes session/model/token reporting. Verif
 ## Addendum 2: no-fallback principle (user decision during BET review)
 
 User rejected fallback estimation: measurement is defined as what the ACP protocol reports. If a harness does not populate usage data, that is a harness coverage limitation reported as a finding — never substituted by server-stats scraping, token estimation, or other proxies. This aligns measurement definition with the harness-agnostic thesis: the factory measures through the standard; coverage gaps belong to the harness.
+
+## Addendum 3: pre-BET harness coverage spike (user-directed)
+
+User directed empirical probing of ACP usage reporting across harnesses before betting. Probe method: trivial prompt over raw ACP (spawn_agent_process, initialize/new_session/prompt), inspecting PromptResponse.usage and session updates. Results (2026-12-23):
+
+- **devin cli (`devin acp --model swe-2-1-medium`)**: usage POPULATED (total/input/output tokens); UsageUpdate notifications carry context-window used/size; `cost` field NOT populated (None) — cost conversion requires tokens x model pricing. Vendor metadata in field_meta (input/output tokens, subagent context).
+- **opencode (`opencode acp`, v2.5.1)**: usage POPULATED and richer (adds thought/cached token breakdown); cost POPULATED natively — `Cost(amount=..., currency='USD')` computed by the harness itself.
+
+Conclusion: ACP-native measurement is viable; coverage variance across harnesses is real and is itself reportable data per the no-fallback principle. Auggie not probed (not installed, requires Augment account). DeepSeek is a model provider not a harness — it would run inside a harness whose reporting applies. Probe script at /tmp/acp-probe/probe.py (ephemeral, not committed).
