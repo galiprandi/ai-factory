@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-12/13 fixture entry, the MP-14 production builder entry, the MP-15 auditor entry, and the MP-16/17 merger entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper; the auditor reacts to implementation.completed facts and emits validated audit.completed verdicts; the merger reacts to audit.completed pass facts, arbitrates integration risk, and executes or escalates the merge.",
+  "description": "MP-12/13 fixture entry, the MP-14 production builder entry, the MP-15 auditor entry, and the MP-16/17 merger entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper; the auditor reacts to implementation.completed facts and emits validated audit.completed verdicts; the merger reacts to audit.completed pass facts, arbitrates integration risk, and executes or escalates the merge. Factory improvement 02 sets the auditor memory limit to 3g as a bounded response to the journalized auditor exit -9 resource-pressure evidence; the builder remains at 2g because no builder memory-pressure evidence exists.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -69,7 +69,7 @@
           "swe-2-1-medium"
         ],
         "cpu_limit": "2.0",
-        "memory_limit": "2g",
+        "memory_limit": "3g",
         "pids_limit": 256,
         "timeout_seconds": 3600
       },

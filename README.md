@@ -278,6 +278,12 @@ Build with:
 bash actors/auditor_devin/build-image.sh ai-factory-auditor-devin:local
 ```
 
+### Auditor memory limit
+
+Factory improvement 02 sets the auditor container memory limit to `3g` and deliberately leaves the builder at `2g`. The evidence base is narrow and is documented rather than overstated: the MP-15 audit journal records one audit-trial container termination reported as exit -9 under the original `2g` limit, while the MP-18 dispatcher runtime log records three auditor pass completions and three builder delivery completions, all first-attempt successes, while the catalog limit was `2g`. Auditors are the role specifically licensed to execute repository verification inside the container, including node-based harnesses.
+
+The retained structured per-job logs are local dispatcher state rather than repository artifacts, and the runtime log schema records configured resource limits and exit codes but no peak-memory measurement. There is therefore no measurement basis for a larger or more precise limit. The `2g` → `3g` change is the minimal round-step margin for the observed auditor-only resource-pressure failure, not a claim that observed usage reached `3g`. No builder memory-pressure failure appears in the available evidence, so inflating the builder limit would be speculative. Those builder successes predate factory improvement 01's node addition and therefore do not measure the current builder image; they are used only as absence-of-failure evidence, not as proof of post-node headroom.
+
 ### Caused facts as cross-stage triggers
 
 The dispatcher's trigger acceptance is refined: a caused fact whose type is a catalogued trigger of a *different* lifecycle stage is legitimate new work — `implementation.completed` (caused by a pitch) now triggers the auditor. An actor's own completion fact type never re-triggers that actor, so fixture-style type loops stay impossible. Actor selection itself remains purely type-based.
