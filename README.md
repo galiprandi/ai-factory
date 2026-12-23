@@ -499,11 +499,19 @@ An agent that exits cleanly without committed changes is a **non-delivery failur
 
 ### Builder image and auth injection
 
-`actors/builder_devin/` contains the image build: Debian slim, git/python3/curl, the Devin CLI binary, and the mediated-channel dumb pipe. Build with:
+`actors/builder_devin/` contains the image build: Debian slim, git/python3/curl/nodejs, the Devin CLI binary, and the mediated-channel dumb pipe. Build with:
 
 ```sh
 bash actors/builder_devin/build-image.sh ai-factory-builder-devin:local
 ```
+
+After building, verify the Node.js runtime independently of any repository validation with:
+
+```sh
+docker run --rm --entrypoint node ai-factory-builder-devin:local --version
+```
+
+The command succeeds when it prints a Node.js version beginning with `v`. The runtime is Debian bookworm's `nodejs` package installed with `--no-install-recommends`; `npm` is not required for `node verify.js`-style execution. At current bookworm package metadata (`nodejs` 18.20.4+dfsg-1~deb12u2), the added package closure is approximately 90 MiB uncompressed; exact final image size varies with Debian package updates and can be inspected with `docker images ai-factory-builder-devin:local`.
 
 The script copies the host's local Devin CLI binary (`~/.local/share/devin/cli/_versions/current/bin/devin`, a static-pie ELF) into a temporary build context; the binary is proprietary and never committed. **Authentication is never baked into the image**: at job runtime the dispatcher bind-mounts the host's local auth material read-only at `/home/builder/.local/share/devin/credentials.toml` inside the ephemeral container home. If the host auth file is absent the job fails closed before launch. Job logs are scrubbed for harness credential material before persisting; neither the PAT nor Devin auth ever appears in the repository, the image, logs, or evidence artifacts.
 
