@@ -33,7 +33,7 @@ DORA keys are industry-standard comparative vocabulary, but a laboratory factory
 | Deployment frequency | `merge` facts on the target repository main branch per calendar day in the sustained window | **5.5 merges/day** | merge ≠ production deployment; the window is a compressed experiment (1.08 days), so this measures integration throughput capacity, not a steady-state cadence |
 | Lead time for changes | pitch-approved timestamp → merge timestamp | **median 12.4 min, mean 15.1 min** | measures factory flow time from human approval, not commit-to-production |
 | Change failure rate | merged chains requiring any correction cycle or human intervention before integration ÷ merged chains | **2/6 = 33%** | deliberately overcounts risk: both flagged chains were *merger escalations working as designed* (the machinery deferring integration judgment to a human), not failures; zero chains required build–audit rework |
-| Time to restore | first blocking event (rejection/escalation) → merge, for chains that hit one | **median 4.1 min** (n=2) | recovery of a blocked change, not restoration of a production outage; no production incident stream exists |
+| Time to restore | first blocking event (rejection/escalation) → merge, for chains that hit one | **median 4.0 min** (n=2) | recovery of a blocked change, not restoration of a production outage; no production incident stream exists |
 
 One honest read of the same data: every sustained-chain escalation was a deliberate governance checkpoint doing its job, and the change-failure-rate proxy counts them as friction. A factory that never escalates would score better on this proxy while being strictly less safe — which is exactly why the proxy definition matters more than the number.
 
