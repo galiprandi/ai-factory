@@ -1,0 +1,25 @@
+sync-point: after imp02 terminal merge/resolution and controlled machinery stop
+2026-12-23T13:10:22Z
+job containers:
+none
+machinery:
+dispatcher exited
+ingestion-api exited
+memory-sampler exited
+git before:
+4be4d25
+From github.com:galiprandi/ai-factory
+   4be4d25..f3fb01e  main       -> origin/main
+ * [new branch]      ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd -> origin/ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd
+Updating 4be4d25..f3fb01e
+Fast-forward
+ README.md                              | 6 ++++++
+ contracts/actors/actor-catalog.v1.json | 4 ++--
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+git after:
+f3fb01e
+f3fb01e Factory improvement 02: bound auditor memory at 3g (#3)
+4be4d25 Factory improvement 01: add nodejs to builder image (#2)
+24c0a04 Journal: shaper adjudication — MP-19 done criteria are section 3 observable behaviors
+7485f37 Journal+evidence: MP-19 round 2 stopped on missing done criteria
+13cd489 Journal+evidence: MP-19 blocked at credential boundary (builder claim)

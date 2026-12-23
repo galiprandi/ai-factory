@@ -1,0 +1,32 @@
+{
+  "mp15_exit_minus_9_unique_jobs": {
+    "4f3ef4fe-2b69-46c9-9a0a-deb324614e75-attempt-1-ea4669c0": {
+      "evidence_files": [
+        ".factory/evidence/mp15/correction-trial2/4f3ef4fe-2b69-46c9-9a0a-deb324614e75-attempt-1-ea4669c0.json",
+        ".factory/evidence/mp15/dispatcher-state/jobs/4f3ef4fe-2b69-46c9-9a0a-deb324614e75-attempt-1-ea4669c0.json"
+      ],
+      "exit_code": -9,
+      "memory_arg": "2g",
+      "outcome": "exit-error"
+    }
+  },
+  "mp15_unique_jobs_with_job_logs": 17,
+  "mp19_job_durations_seconds": {
+    "ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458": 184.4,
+    "ai-factory-job-49f1b6e8-c665-475d-b2be-5e81a7fed50d-attempt-1-0bac420f": 69.1,
+    "ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f": 326.9,
+    "ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da": 1187.9,
+    "ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c": 246.8,
+    "ai-factory-job-da621f0f-390b-4c01-a859-ed43c41aed8c-attempt-1-3e982462": 25.7
+  },
+  "mp19_observed_sampler_peaks_mib": {
+    "ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458": 131.2,
+    "ai-factory-job-49f1b6e8-c665-475d-b2be-5e81a7fed50d-attempt-1-0bac420f": 67.28,
+    "ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f": 181.4,
+    "ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da": 152.0,
+    "ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c": 98.21,
+    "ai-factory-job-da621f0f-390b-4c01-a859-ed43c41aed8c-attempt-1-3e982462": 71.83
+  },
+  "sampling_limitation": "docker stats sampled at approximately 30-second intervals; short-lived peaks can be missed and no per-process breakdown exists. Configured memory limits come from the loaded dispatcher catalog at machinery startup, not from the later self-modified remote catalog. Duplicate MP15 evidence copies of the same job_id are deduplicated here.",
+  "time": "2026-12-23T13:11:01Z"
+}

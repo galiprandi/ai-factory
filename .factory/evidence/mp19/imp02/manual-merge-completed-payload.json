@@ -1,0 +1,9 @@
+{
+  "branch": "ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+  "commit": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+  "merge_commit": "f3fb01ecf86a49fbd46d645736d36a10d4a334e5",
+  "pr_number": 3,
+  "pr_url": "https://github.com/galiprandi/ai-factory/pull/3",
+  "repository": "galiprandi/ai-factory",
+  "summary": "Human manual merge after merger risk-arbitration escalation: Factory improvement 02 \u2014 builder/auditor memory limit review. Human reviewed the production resource-cap concern and judged the 3g auditor cgroup cap acceptable for the local one-job-at-a-time experimental factory; the cap is not an allocation, the host has sufficient headroom for this bounded experiment, and the missing peak-memory evidence is explicitly documented rather than hidden."
+}

@@ -1,0 +1,8 @@
+builder node probe (expected failure before imp01):
+docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "node": executable file not found in $PATH
+
+Run 'docker run --help' for more information
+auditor node probe:
+v18.20.4
+merger node probe:
+v18.20.4

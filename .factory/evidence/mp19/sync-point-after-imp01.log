@@ -1,0 +1,19 @@
+sync-point: after imp01 merge.completed, before imp02 ingest
+2026-12-23T12:42:12Z
+job containers:
+none
+git before:
+24c0a04
+From github.com:galiprandi/ai-factory
+   24c0a04..4be4d25  main       -> origin/main
+ * [new branch]      ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd -> origin/ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd
+Updating 24c0a04..4be4d25
+Fast-forward
+ README.md                       | 10 +++++++++-
+ actors/builder_devin/Dockerfile |  1 +
+ 2 files changed, 10 insertions(+), 1 deletion(-)
+git after:
+4be4d25
+4be4d25 Factory improvement 01: add nodejs to builder image (#2)
+24c0a04 Journal: shaper adjudication — MP-19 done criteria are section 3 observable behaviors
+7485f37 Journal+evidence: MP-19 round 2 stopped on missing done criteria

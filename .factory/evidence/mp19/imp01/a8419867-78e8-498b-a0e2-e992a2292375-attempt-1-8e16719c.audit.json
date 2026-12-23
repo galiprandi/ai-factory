@@ -1,0 +1,36 @@
+{
+  "audit": {
+    "base_branch": "main",
+    "branch": "ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd",
+    "commit": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "implementation_count": 1,
+    "pitch_event_id": "4abba643-453d-4b83-a989-4baf3c6590cd",
+    "prepare_receipt": {
+      "actor_identity": {
+        "email": "ai-factory-auditor@ai-factory.local",
+        "name": "ai-factory-auditor"
+      },
+      "base_sha": "24c0a045e2dcda952c419150f0b5f74513712f0a",
+      "checkout_ref": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+      "checkout_sha": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+      "credential_scan": {
+        "scanned": true,
+        "token_occurrences": 0
+      },
+      "diff_bytes": 2513,
+      "empty_repository": false,
+      "remote_url": "https://github.com/galiprandi/ai-factory.git",
+      "repo": "galiprandi/ai-factory",
+      "workdir": ".factory/dispatcher-state/mp19/workdirs/a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c/repo"
+    },
+    "repository": "galiprandi/ai-factory",
+    "verdict": "pass"
+  },
+  "completion_event_id": "49f1b6e8-c665-475d-b2be-5e81a7fed50d",
+  "job_id": "a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c",
+  "schema_version": 1
+}

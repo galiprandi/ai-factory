@@ -1,0 +1,31 @@
+{
+  "job_id": "da621f0f-390b-4c01-a859-ed43c41aed8c-attempt-1-3e982462",
+  "merger": {
+    "branch": "ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+    "check_state": "pass",
+    "commit": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+    "intervention_request_id": "15f7154c-64a4-46cb-aedd-5b367cb050b6",
+    "prepare_receipt": {
+      "actor_identity": {
+        "email": "ai-factory-merger@ai-factory.local",
+        "name": "ai-factory-merger"
+      },
+      "base_sha": "4be4d252c1505f1fa135d8949a478067aec9eb51",
+      "checkout_ref": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+      "checkout_sha": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+      "credential_scan": {
+        "scanned": true,
+        "token_occurrences": 0
+      },
+      "diff_bytes": 3725,
+      "empty_repository": false,
+      "remote_url": "https://github.com/galiprandi/ai-factory.git",
+      "repo": "galiprandi/ai-factory",
+      "workdir": ".factory/dispatcher-state/mp19/workdirs/da621f0f-390b-4c01-a859-ed43c41aed8c-attempt-1-3e982462/repo"
+    },
+    "rationale": "Although the diff is very small and validation is green, it modifies production actor infrastructure configuration: contracts/actors/actor-catalog.v1.json raises the auditor container memory_limit from 2g to 3g. That can affect host resource consumption, scheduling pressure, and failure behavior for factory execution beyond the repository itself. The accompanying README rationale relies on incomplete operational evidence (no peak-memory measurement and limited log data), so the operational margin is not directly measurable. Because infrastructure/resource-limit configuration has production blast radius even when syntactically validated, human review is the appropriate integrator.",
+    "repository": "galiprandi/ai-factory",
+    "verdict": "escalate-human"
+  },
+  "schema_version": 1
+}

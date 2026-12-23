@@ -1,0 +1,63 @@
+[
+  {
+    "actor": "urn:ai-factory:actor:human.mp19-builder-operator",
+    "causationid": null,
+    "data": {
+      "pitch_text": "---\ntarget_repository: galiprandi/ai-factory\nbase_branch: main\n---\n\n# Factory improvement 01 \u2014 node availability in builder image\n\n## Goal\n\nClose the journalized builder-image gap: the builder container cannot run node-based verification, forcing agents to mirror-verify in Python.\n\n## Requirements\n\n1. The builder image (`actors/builder_devin/`) gains a working node.js runtime sufficient to execute `node verify.js`-style scripts.\n2. The image build remains reproducible and documented; image size impact noted in commit or docs.\n3. Evidence-independent verification: a documented command showing `node --version` succeeding inside the built image.\n4. Repository tests stay green; README updated if image build docs change.\n\n## Out of scope\n\n- No auditor image changes (it already has node), no runtime machinery changes, no version pinning policy beyond what the Dockerfile needs.\n",
+      "title": "Factory improvement 01 \u2014 node availability in builder image"
+    },
+    "id": "4abba643-453d-4b83-a989-4baf3c6590cd",
+    "offset": 81,
+    "subject": null,
+    "time": "2026-12-23T12:30:51.362567Z",
+    "type": "ai_factory.pitch.approved.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:builder.devin",
+    "causationid": "4abba643-453d-4b83-a989-4baf3c6590cd",
+    "data": {
+      "branch": "ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd",
+      "commit": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+      "outcome": "completed",
+      "repository": "galiprandi/ai-factory",
+      "summary": "Mechanical delivery verified: agent-authored commits pushed to galiprandi/ai-factory branch ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd at commit 22f372692e272800db31c8e9e7cf9042ac7e6f32; pull request #2 open at https://github.com/galiprandi/ai-factory/pull/2 (already_existed=False)."
+    },
+    "id": "a8419867-78e8-498b-a0e2-e992a2292375",
+    "offset": 82,
+    "subject": "implementation/4abba643-453d-4b83-a989-4baf3c6590cd",
+    "time": "2026-12-23T12:36:24.673368Z",
+    "type": "ai_factory.implementation.completed.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:auditor.devin",
+    "causationid": "a8419867-78e8-498b-a0e2-e992a2292375",
+    "data": {
+      "commit": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+      "findings": "Checked the approved pitch against commit 22f372692e272800db31c8e9e7cf9042ac7e6f32 and the delivered diff. Requirement 1 is met: actors/builder_devin/Dockerfile now installs Debian bookworm's nodejs package with the existing --no-install-recommends apt layer, the same working pattern already used by the auditor/merger images. On the audit container's Debian 12 userland, that package lineage provides /usr/bin/node; node --version printed v18.20.4 and node -e executed successfully, which is sufficient for node verify.js-style scripts without npm. Requirement 2 is met: the existing build-image.sh flow and documented build command are unchanged, the README documents the nodejs runtime choice, and both the commit message and README note the size impact. The documented approximately 90 MiB uncompressed closure is consistent with Debian package metadata I inspected (the direct nodejs/libnode108 dependent package set totals about 94.3 MiB installed, before considering packages already present in the base image). Requirement 3 is met: README documents the evidence-independent command `docker run --rm --entrypoint node ai-factory-builder-devin:local --version` and the expected successful `v...` output. Docker itself is not available in this audit container, so I could not empirically build and run the image, but the recipe change is direct and uses the same nodejs installation pattern as the pre-existing actor images. Requirement 4 is met: after installing the repository's declared Python requirements into a temporary audit-only target, `python3 tests/no_network_runner.py` ran 454 tests with 11 skips and passed (`NO-NETWORK OFFLINE EVIDENCE: PASS`). README was updated in the affected image-build documentation. Scope is respected: the diff touches only README.md and actors/builder_devin/Dockerfile; there are no auditor image changes, runtime machinery changes, unrelated files, or added pinning-policy machinery. I found no missing requirement, contradiction, or explicit constraint violation.",
+      "verdict": "pass"
+    },
+    "id": "49f1b6e8-c665-475d-b2be-5e81a7fed50d",
+    "offset": 83,
+    "subject": "audit/a8419867-78e8-498b-a0e2-e992a2292375",
+    "time": "2026-12-23T12:40:33.391108Z",
+    "type": "ai_factory.audit.completed.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:merger.devin",
+    "causationid": "49f1b6e8-c665-475d-b2be-5e81a7fed50d",
+    "data": {
+      "branch": "ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd",
+      "commit": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+      "merge_commit": "4be4d252c1505f1fa135d8949a478067aec9eb51",
+      "pr_number": 2,
+      "pr_url": "https://github.com/galiprandi/ai-factory/pull/2",
+      "repository": "galiprandi/ai-factory",
+      "summary": "Merger risk arbitration verdict auto-merge: validated squash merge of pull request #2 (https://github.com/galiprandi/ai-factory/pull/2) from branch ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd at verified commit 22f372692e272800db31c8e9e7cf9042ac7e6f32 into the base branch as merge commit 4be4d252c1505f1fa135d8949a478067aec9eb51. Both signals re-verified at merge time: audit pass same-commit same-chain, repository validation green. Arbiter rationale: The delivered diff is only 38 lines across README.md and actors/builder_devin/Dockerfile. Its sole functional change is one additive Debian package line, `nodejs`, in the builder image's existing `apt-get install -y --no-install-recommends` batch; the remaining changes document the build verification command and approximate size impact. No authentication or credential handling, bind-mount behavior"
+    },
+    "id": "8a58738c-1f5d-4230-8f8d-7bb591a0babe",
+    "offset": 84,
+    "subject": "merge/49f1b6e8-c665-475d-b2be-5e81a7fed50d",
+    "time": "2026-12-23T12:41:51.480421Z",
+    "type": "ai_factory.merge.completed.v1"
+  }
+]

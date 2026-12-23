@@ -1,0 +1,73 @@
+{
+  "completion_event_id": "a8419867-78e8-498b-a0e2-e992a2292375",
+  "delivery": {
+    "branch": "ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "diff_report": {
+      "base_sha": "24c0a045e2dcda952c419150f0b5f74513712f0a",
+      "commits": [
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+          "subject": "Factory improvement 01: add nodejs to builder image"
+        }
+      ],
+      "files": [
+        {
+          "additions": 9,
+          "binary": false,
+          "deletions": 1,
+          "path": "README.md"
+        },
+        {
+          "additions": 1,
+          "binary": false,
+          "deletions": 0,
+          "path": "actors/builder_devin/Dockerfile"
+        }
+      ],
+      "head_sha": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 1,
+        "file_count": 2,
+        "total_additions": 10,
+        "total_deletions": 1
+      },
+      "workdir": ".factory/dispatcher-state/mp19/workdirs/4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f"
+    },
+    "head_sha": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+    "pull_request": {
+      "already_existed": false,
+      "base": "main",
+      "branch": "ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd",
+      "created": true,
+      "pr_number": 2,
+      "pr_url": "https://github.com/galiprandi/ai-factory/pull/2"
+    },
+    "push": {
+      "branch": "ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd",
+      "force": false,
+      "head_sha": "22f372692e272800db31c8e9e7cf9042ac7e6f32",
+      "policy_passed": true,
+      "pushed": true,
+      "ref": "refs/heads/ai-factory/4abba643-453d-4b83-a989-4baf3c6590cd",
+      "remote_url": "https://github.com/galiprandi/ai-factory.git"
+    },
+    "repository": "galiprandi/ai-factory"
+  },
+  "job_id": "4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f",
+  "schema_version": 1
+}

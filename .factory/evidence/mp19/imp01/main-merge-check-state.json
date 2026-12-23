@@ -1,0 +1,23 @@
+{
+  "commit": "4be4d252c1505f1fa135d8949a478067aec9eb51",
+  "interpretation": "workflow-runs API: pass means at least one exact-head workflow run exists and all are green; fail means any unambiguous failure; pending means any run incomplete; missing means no runs; unknown means ambiguous/partial/unrecognized \u2014 never mergeable",
+  "observed_at": "2026-12-23T12:44:22Z",
+  "repository": "galiprandi/ai-factory",
+  "signal_count": 1,
+  "signals": [
+    {
+      "classification": "pass",
+      "conclusion": "success",
+      "details_url": "https://github.com/galiprandi/ai-factory/actions/runs/51334848914",
+      "event": "push",
+      "head_sha": "4be4d252c1505f1fa135d8949a478067aec9eb51",
+      "id": 51334848914,
+      "kind": "workflow_run",
+      "name": "validate",
+      "run_number": 6,
+      "status": "completed",
+      "workflow_id": 465353620
+    }
+  ],
+  "state": "pass"
+}

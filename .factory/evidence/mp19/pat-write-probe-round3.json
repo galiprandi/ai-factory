@@ -1,0 +1,22 @@
+{
+  "conclusion": "PAT write probe succeeded with cleanup on both repositories; credential boundary is ready for MP-19 machinery.",
+  "results": {
+    "galiprandi/ai-factory": {
+      "cleanup": "success",
+      "cleanup_http": 204,
+      "main_read_http": 200,
+      "main_sha": "24c0a045e2dcda952c419150f0b5f74513712f0a",
+      "write_http": 201,
+      "write_probe": "success"
+    },
+    "galiprandi/sudoku": {
+      "cleanup": "success",
+      "cleanup_http": 204,
+      "main_read_http": 200,
+      "main_sha": "4bc900ff9b7a91d1e6d9bac0444ed30cbd9b91fc",
+      "write_http": 201,
+      "write_probe": "success"
+    }
+  },
+  "time": "2026-12-23T12:26:45Z"
+}

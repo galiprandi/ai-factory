@@ -1,0 +1,73 @@
+{
+  "completion_event_id": "27aa6fb1-6a45-46d2-943c-ef867f88f1e3",
+  "delivery": {
+    "branch": "ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "diff_report": {
+      "base_sha": "4be4d252c1505f1fa135d8949a478067aec9eb51",
+      "commits": [
+        {
+          "author_email": "ai-factory-builder@ai-factory.local",
+          "author_name": "ai-factory-builder",
+          "committer_email": "ai-factory-builder@ai-factory.local",
+          "committer_name": "ai-factory-builder",
+          "sha": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+          "subject": "Factory improvement 02: bound auditor memory at 3g"
+        }
+      ],
+      "files": [
+        {
+          "additions": 6,
+          "binary": false,
+          "deletions": 0,
+          "path": "README.md"
+        },
+        {
+          "additions": 2,
+          "binary": false,
+          "deletions": 2,
+          "path": "contracts/actors/actor-catalog.v1.json"
+        }
+      ],
+      "head_sha": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 1,
+        "file_count": 2,
+        "total_additions": 8,
+        "total_deletions": 2
+      },
+      "workdir": ".factory/dispatcher-state/mp19/workdirs/5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da"
+    },
+    "head_sha": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+    "pull_request": {
+      "already_existed": false,
+      "base": "main",
+      "branch": "ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+      "created": true,
+      "pr_number": 3,
+      "pr_url": "https://github.com/galiprandi/ai-factory/pull/3"
+    },
+    "push": {
+      "branch": "ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+      "force": false,
+      "head_sha": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+      "policy_passed": true,
+      "pushed": true,
+      "ref": "refs/heads/ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+      "remote_url": "https://github.com/galiprandi/ai-factory.git"
+    },
+    "repository": "galiprandi/ai-factory"
+  },
+  "job_id": "5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da",
+  "schema_version": 1
+}

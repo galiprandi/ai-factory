@@ -1,0 +1,6 @@
+human review before manual merge
+2026-12-23T13:07:50Z
+inputs: PR #3 head 7ed0aa63d6c0c32299887fa4b863f093e6f5b046; audit pass da621f0f-390b-4c01-a859-ed43c41aed8c; CI success run 51338863595; merger escalation 15f7154c-64a4-46cb-aedd-5b367cb050b6
+operator judgment: memory_limit is a cgroup cap rather than an allocation; dispatcher concurrency is one job at a time; host has 20Gi RAM; the evidence gap is disclosed rather than hidden; the 3g cap is acceptable for the local experimental factory.
+merge command output:
+gh_exit=0

@@ -24,6 +24,8 @@ MP-16/17 closes the full pull-request lifecycle: repository-owned validation con
 
 MP-15 closes the quality loop: the Auditor. When the Builder emits `implementation.completed`, an ephemeral containerized auditor agent independently evaluates the delivered work against the original pitch — reading the diff and executing the code inside its sandbox — and the runtime emits a validated `audit.completed` fact. Rejects re-dispatch the Builder with the findings as correction context on the same branch/PR, bounded to two correction cycles per implementation chain, escalating to humans when exhausted. Semantic judgment exists only inside the agent container; every deterministic component stays mechanical.
 
+MP-19 makes this factory repository public as `galiprandi/ai-factory` and exercises self-modification in regime. Repository-owned validation (`validate.sh` plus the GitHub Actions workflow) was introduced as disclosed one-time bootstrap; after that, two small factory-improvement pitches flowed through the same builder → auditor → CI → merger lifecycle on this repository. The first self-modification was arbitrated as an automatic merge; the second was escalated by the merger as infrastructure-significant and integrated only after explicit human review, manual merge, and bus-recorded resolution. During self-modification the running local machinery is never silently mutated in place: remote-main advancement is pulled only at explicit operator sync points with no job container active, actor images are rebuilt only at those points, and dispatcher-resident configuration remains the catalog loaded at process start until a deliberate restart. The round evidence and limitations live in [`.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md`](.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md).
+
 ## MP-11 minimal GitHub adapter
 
 MP-11 implements the trust-boundary architecture journalized in
@@ -42,10 +44,10 @@ deterministically, and only then pushes a branch and opens a pull request.
 ### Credential model
 
 - The single credential is a fine-grained PAT scoped to the experiment
-  repository (`galiprandi/sudoku`, contents rw + pull-requests rw), stored
-  sops-encrypted at `~/secrets/ai-factory-github-pat` per the
-  `secrets-management` skill. The host's `gh` OAuth token is never used by
-  the adapter.
+  repositories (`galiprandi/sudoku` and `galiprandi/ai-factory`, contents
+  rw + pull-requests rw), stored sops-encrypted at
+  `~/secrets/ai-factory-github-pat` per the `secrets-management` skill. The
+  host's `gh` OAuth token is never used by the adapter.
 - At runtime the PAT is decrypted with `sops --decrypt` into process memory
   only. Plaintext is never written to any file, never copied into workdirs,
   and never placed in git argv or URLs. A missing or undecryptable secret

@@ -1,0 +1,144 @@
+2026-12-23T12:33:09Z
+ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f 73.41MiB / 2GiB 3.58% 1.74%
+bash: -c: line 1: syntax error near unexpected token `done'
+bash: -c: line 1: `while true; do date -u +%Y-%m-%dT%H:%M:%SZ; names=$(docker ps --format "{{.Names}}" | grep "^ai-factory-job" || true); if [ -n "$names" ]; then docker stats --no-stream --format "{{.Name}} {{.MemUsage}} {{.MemPerc}} {{.CPUPerc}}" $names 2>&1; else echo no-job-container; done; sleep 30; done'
+2026-12-23T12:34:08Z
+ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f 74.51MiB / 2GiB 3.64% 0.30%
+2026-12-23T12:34:39Z
+ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f 137MiB / 2GiB 6.69% 28.79%
+2026-12-23T12:35:10Z
+ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f 181.4MiB / 2GiB 8.86% 88.14%
+2026-12-23T12:35:41Z
+ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f 95.91MiB / 2GiB 4.68% 0.15%
+2026-12-23T12:36:13Z
+ai-factory-job-4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f 97.71MiB / 2GiB 4.77% 0.31%
+2026-12-23T12:36:44Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 70.11MiB / 2GiB 3.42% 0.32%
+2026-12-23T12:37:15Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 70.58MiB / 2GiB 3.45% 0.17%
+2026-12-23T12:37:46Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 71.86MiB / 2GiB 3.51% 0.64%
+2026-12-23T12:38:17Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 70.98MiB / 2GiB 3.47% 0.60%
+2026-12-23T12:38:49Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 76.49MiB / 2GiB 3.73% 0.58%
+2026-12-23T12:39:20Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 77.93MiB / 2GiB 3.81% 0.05%
+2026-12-23T12:39:51Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 98.21MiB / 2GiB 4.80% 0.70%
+2026-12-23T12:40:22Z
+ai-factory-job-a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c 91.23MiB / 2GiB 4.45% 0.70%
+2026-12-23T12:40:53Z
+ai-factory-job-49f1b6e8-c665-475d-b2be-5e81a7fed50d-attempt-1-0bac420f 67.28MiB / 2GiB 3.29% 0.31%
+2026-12-23T12:41:24Z
+ai-factory-job-49f1b6e8-c665-475d-b2be-5e81a7fed50d-attempt-1-0bac420f 67.13MiB / 2GiB 3.28% 0.00%
+2026-12-23T12:41:56Z
+no-job-container
+2026-12-23T12:42:26Z
+no-job-container
+2026-12-23T12:42:56Z
+no-job-container
+2026-12-23T12:43:26Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 70.32MiB / 2GiB 3.43% 1.86%
+2026-12-23T12:43:57Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 79.59MiB / 2GiB 3.89% 0.34%
+2026-12-23T12:44:28Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 80.64MiB / 2GiB 3.94% 0.29%
+2026-12-23T12:45:00Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 82.75MiB / 2GiB 4.04% 0.43%
+2026-12-23T12:45:31Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 82.46MiB / 2GiB 4.03% 0.01%
+2026-12-23T12:46:02Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 85.15MiB / 2GiB 4.16% 0.09%
+2026-12-23T12:46:33Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 87.02MiB / 2GiB 4.25% 0.25%
+2026-12-23T12:47:04Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 85.61MiB / 2GiB 4.18% 0.35%
+2026-12-23T12:47:35Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 86.86MiB / 2GiB 4.24% 5.17%
+2026-12-23T12:48:07Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 85.42MiB / 2GiB 4.17% 0.07%
+2026-12-23T12:48:38Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 88.95MiB / 2GiB 4.34% 0.39%
+2026-12-23T12:49:09Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 88.15MiB / 2GiB 4.30% 0.52%
+2026-12-23T12:49:40Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 90.76MiB / 2GiB 4.43% 0.45%
+2026-12-23T12:50:11Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 90.26MiB / 2GiB 4.41% 1.05%
+2026-12-23T12:50:42Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 92.09MiB / 2GiB 4.50% 0.27%
+2026-12-23T12:51:14Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 89.22MiB / 2GiB 4.36% 0.03%
+2026-12-23T12:51:45Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 89.96MiB / 2GiB 4.39% 0.60%
+2026-12-23T12:52:16Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 90.65MiB / 2GiB 4.43% 0.12%
+2026-12-23T12:52:47Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 89.84MiB / 2GiB 4.39% 0.07%
+2026-12-23T12:53:18Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 92.14MiB / 2GiB 4.50% 0.06%
+2026-12-23T12:53:50Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 92.02MiB / 2GiB 4.49% 0.00%
+2026-12-23T12:54:21Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 91.73MiB / 2GiB 4.48% 0.10%
+2026-12-23T12:54:52Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 91.12MiB / 2GiB 4.45% 0.00%
+2026-12-23T12:55:23Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 91.74MiB / 2GiB 4.48% 0.06%
+2026-12-23T12:55:54Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 91.84MiB / 2GiB 4.48% 0.04%
+2026-12-23T12:56:25Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 91.38MiB / 2GiB 4.46% 0.08%
+2026-12-23T12:56:57Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 92.73MiB / 2GiB 4.53% 0.01%
+2026-12-23T12:57:28Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 93.38MiB / 2GiB 4.56% 0.01%
+2026-12-23T12:57:59Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 93.45MiB / 2GiB 4.56% 0.04%
+2026-12-23T12:58:30Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 152MiB / 2GiB 7.42% 37.42%
+2026-12-23T12:59:01Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 111.1MiB / 2GiB 5.42% 0.02%
+2026-12-23T12:59:32Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 113.2MiB / 2GiB 5.53% 0.02%
+2026-12-23T13:00:04Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 109.3MiB / 2GiB 5.34% 0.02%
+2026-12-23T13:00:35Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 113MiB / 2GiB 5.52% 0.00%
+2026-12-23T13:01:06Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 110.9MiB / 2GiB 5.42% 0.03%
+2026-12-23T13:01:37Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 111.3MiB / 2GiB 5.43% 0.03%
+2026-12-23T13:02:08Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 111MiB / 2GiB 5.42% 0.26%
+2026-12-23T13:02:40Z
+ai-factory-job-5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da 114.1MiB / 2GiB 5.57% 1.52%
+2026-12-23T13:03:11Z
+ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458 72.33MiB / 2GiB 3.53% 0.15%
+2026-12-23T13:03:42Z
+ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458 72.31MiB / 2GiB 3.53% 0.43%
+2026-12-23T13:04:13Z
+ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458 74.88MiB / 2GiB 3.66% 0.34%
+2026-12-23T13:04:44Z
+ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458 131.2MiB / 2GiB 6.41% 54.30%
+2026-12-23T13:05:16Z
+ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458 97.97MiB / 2GiB 4.78% 0.69%
+2026-12-23T13:05:47Z
+ai-factory-job-27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458 91.75MiB / 2GiB 4.48% 1.24%
+2026-12-23T13:06:18Z
+ai-factory-job-da621f0f-390b-4c01-a859-ed43c41aed8c-attempt-1-3e982462 71.83MiB / 2GiB 3.51% 4.42%
+2026-12-23T13:06:49Z
+no-job-container
+2026-12-23T13:07:19Z
+no-job-container
+2026-12-23T13:07:49Z
+no-job-container
+2026-12-23T13:08:19Z
+no-job-container
+2026-12-23T13:08:50Z
+no-job-container
+2026-12-23T13:09:20Z
+no-job-container
+2026-12-23T13:09:50Z
+no-job-container

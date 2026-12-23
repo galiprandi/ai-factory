@@ -1,0 +1,16 @@
+controlled mp19 machinery stop after both chains terminal
+2026-12-23T13:10:14Z
+job containers before stop:
+none
+dispatcher pid=836211
+dispatcher sigterm sent
+ingestion-api pid=836155
+ingestion-api sigterm sent
+memory-sampler pid=850253
+memory-sampler sigterm sent
+remaining processes:
+dispatcher exited
+ingestion-api exited
+memory-sampler exited
+job containers after stop:
+none

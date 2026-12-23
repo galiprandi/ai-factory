@@ -1,0 +1,60 @@
+controlled post-imp01 image rebuild: no job containers; dispatcher left running unchanged
+2026-12-23T12:42:40Z
+no-job-containers
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.56kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/debian:bookworm-slim
+#2 DONE 1.2s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.1s
+
+#4 [internal] load build context
+#4 DONE 0.0s
+
+#5 [1/7] FROM docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+#5 resolve docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c 0.0s done
+#5 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 280.84MB 1.8s done
+#4 DONE 1.9s
+
+#6 [3/7] COPY devin /usr/local/bin/devin
+#6 CACHED
+
+#7 [4/7] RUN chmod 0755 /usr/local/bin/devin
+#7 CACHED
+
+#8 [5/7] RUN git config --system safe.directory '*'
+#8 CACHED
+
+#9 [6/7] COPY actors/builder_devin/dumb_pipe_mcp.py /pipe/dumb_pipe_mcp.py
+#9 CACHED
+
+#10 [2/7] RUN apt-get update     && apt-get install -y --no-install-recommends         ca-certificates         git         curl         python3         nodejs         openssh-client         jq         less         procps     && rm -rf /var/lib/apt/lists/*
+#10 CACHED
+
+#11 [7/7] RUN chmod 0755 /pipe/dumb_pipe_mcp.py
+#11 CACHED
+
+#12 exporting to image
+#12 exporting layers done
+#12 exporting manifest sha256:0d84f595ac62c7d4c411106d5d62b514a50820ffab7a5056d9b46f05916f221a 0.0s done
+#12 exporting config sha256:5c4f859884bc3eb50c4bf0678843f020a8db3259333172f297d01a01d4811df0 0.0s done
+#12 exporting attestation manifest sha256:dc4a85a8f661da3e64cc33a15ab54535685146e6273b8845f60ff7449ac1a233
+#12 exporting attestation manifest sha256:dc4a85a8f661da3e64cc33a15ab54535685146e6273b8845f60ff7449ac1a233 0.0s done
+#12 exporting manifest list sha256:21577a2b2162db65f0b4fff1a71633a357dceb0d92e58556679025b2eda0659b 0.0s done
+#12 naming to docker.io/library/ai-factory-builder-devin:local done
+#12 unpacking to docker.io/library/ai-factory-builder-devin:local 0.0s done
+#12 DONE 0.2s
+built ai-factory-builder-devin:local
+post-rebuild node probe:
+v18.20.4
+image size:
+ai-factory-builder-devin:local 21577a2b2162 818MB

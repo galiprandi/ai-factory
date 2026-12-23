@@ -1,0 +1,94 @@
+[
+  {
+    "actor": "urn:ai-factory:actor:human.mp19-builder-operator",
+    "causationid": null,
+    "data": {
+      "pitch_text": "---\ntarget_repository: galiprandi/ai-factory\nbase_branch: main\n---\n\n# Factory improvement 02 \u2014 builder/auditor memory limit review\n\n## Goal\n\nAddress the journalized resource-pressure observation (audit jobs killed with exit -9, 2g possibly tight for auditors running node harnesses) with a bounded, documented adjustment.\n\n## Requirements\n\n1. Review actual memory usage evidence in job logs and adjust the auditor container memory limit in the actor catalog with documented justification.\n2. If evidence shows the builder also needs adjustment, adjust it the same way; if not, say so in the commit or docs.\n3. Tests stay green; catalog documentation updated.\n4. Changes must be minimal and evidence-driven \u2014 no speculative inflation.\n\n## Out of scope\n\n- No runtime machinery changes, no limit enforcement mechanism changes, no other resource dimensions.\n",
+      "title": "Factory improvement 02 \u2014 builder/auditor memory limit review"
+    },
+    "id": "5eca05cd-9af2-4271-a397-c08e439b4bfd",
+    "offset": 85,
+    "subject": null,
+    "time": "2026-12-23T12:42:53.974076Z",
+    "type": "ai_factory.pitch.approved.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:builder.devin",
+    "causationid": "5eca05cd-9af2-4271-a397-c08e439b4bfd",
+    "data": {
+      "branch": "ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+      "commit": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+      "outcome": "completed",
+      "repository": "galiprandi/ai-factory",
+      "summary": "Mechanical delivery verified: agent-authored commits pushed to galiprandi/ai-factory branch ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd at commit 7ed0aa63d6c0c32299887fa4b863f093e6f5b046; pull request #3 open at https://github.com/galiprandi/ai-factory/pull/3 (already_existed=False)."
+    },
+    "id": "27aa6fb1-6a45-46d2-943c-ef867f88f1e3",
+    "offset": 86,
+    "subject": "implementation/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+    "time": "2026-12-23T13:02:48.898551Z",
+    "type": "ai_factory.implementation.completed.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:auditor.devin",
+    "causationid": "27aa6fb1-6a45-46d2-943c-ef867f88f1e3",
+    "data": {
+      "commit": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+      "findings": "Checked the delivered diff, repository evidence, catalog contents, commit justification, and validation behavior at 7ed0aa63d6c0c32299887fa4b863f093e6f5b046. Requirement 1 is satisfied: contracts/actors/actor-catalog.v1.json changes only the auditor runtime memory_limit from 2g to 3g, while README.md lines 281-285 and the commit message document the evidence review and its limits: the MP-15 audit journal records the audit-trial exit -9 under the prior 2g limit (journal line 50), the retained MP-18 dispatcher log shows three attempt-1 auditor pass completions and three attempt-1 builder delivery completions under 2g, and the structured per-job log schema has resource limits and exit codes but no peak-memory measurement. The documentation does not invent measurements and explains 3g as the smallest round-step bounded margin for the auditor-only observed failure. Requirement 2 is satisfied: builder remains 2g and both the commit message and README explicitly say no builder memory-pressure failure exists in the available evidence, including the caveat that those builder successes predate the node addition. Requirement 3 is satisfied: after installing the repository's declared requirements into an isolated temporary target, `bash validate.sh` completed with 454 tests run, OK, 11 skipped, and offline no-network evidence PASS; catalog documentation was updated both in README.md and in the catalog description. Requirement 4 and scope are satisfied: the diff touches only README.md and actor-catalog.v1.json, changes no runtime machinery or enforcement mechanism, and leaves CPU, pids, timeouts, and all other actors' memory limits unchanged. No required item is missing and no out-of-scope addition was found.",
+      "verdict": "pass"
+    },
+    "id": "da621f0f-390b-4c01-a859-ed43c41aed8c",
+    "offset": 87,
+    "subject": "audit/27aa6fb1-6a45-46d2-943c-ef867f88f1e3",
+    "time": "2026-12-23T13:05:55.398763Z",
+    "type": "ai_factory.audit.completed.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:merger.devin",
+    "causationid": "da621f0f-390b-4c01-a859-ed43c41aed8c",
+    "data": {
+      "context": "The merger \u2014 the factory's last auditor \u2014 evaluated the verified delivery at commit 7ed0aa63d6c0c32299887fa4b863f093e6f5b046 (branch ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd, repository galiprandi/ai-factory) and judged it NOT a simple safe change. Both validation signals pass; the escalation is a risk-arbitration decision, not a validation failure. Arbiter rationale: Although the diff is very small and validation is green, it modifies production actor infrastructure configuration: contracts/actors/actor-catalog.v1.json raises the auditor container memory_limit from 2g to 3g. That can affect host resource consumption, scheduling pressure, and failure behavior for factory execution beyond the repository itself. The accompanying README rationale relies on incomplete operational evidence (no peak-memory measurement and limited log data), so the operational margin is not directly measurable. Because infrastructure/resource-limit configuration has production blast radius even when syntactically validated, human review is the appropriate integrator.",
+      "options": [
+        "review the pull request and merge it manually as a human decision",
+        "request changes or close the pull request",
+        "abandon this work item"
+      ],
+      "summary": "Merger risk arbitration escalates integration to a human"
+    },
+    "id": "15f7154c-64a4-46cb-aedd-5b367cb050b6",
+    "offset": 88,
+    "subject": "merger-escalation/27aa6fb1-6a45-46d2-943c-ef867f88f1e3",
+    "time": "2026-12-23T13:06:23.889527Z",
+    "type": "ai_factory.human_intervention.requested.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:human.mp19-operator",
+    "causationid": "da621f0f-390b-4c01-a859-ed43c41aed8c",
+    "data": {
+      "branch": "ai-factory/5eca05cd-9af2-4271-a397-c08e439b4bfd",
+      "commit": "7ed0aa63d6c0c32299887fa4b863f093e6f5b046",
+      "merge_commit": "f3fb01ecf86a49fbd46d645736d36a10d4a334e5",
+      "pr_number": 3,
+      "pr_url": "https://github.com/galiprandi/ai-factory/pull/3",
+      "repository": "galiprandi/ai-factory",
+      "summary": "Human manual merge after merger risk-arbitration escalation: Factory improvement 02 \u2014 builder/auditor memory limit review. Human reviewed the production resource-cap concern and judged the 3g auditor cgroup cap acceptable for the local one-job-at-a-time experimental factory; the cap is not an allocation, the host has sufficient headroom for this bounded experiment, and the missing peak-memory evidence is explicitly documented rather than hidden."
+    },
+    "id": "a9fc90f8-741f-4337-9875-96621eba02f9",
+    "offset": 89,
+    "subject": "merge/galiprandi-ai-factory-imp02",
+    "time": "2026-12-23T13:08:59.626245Z",
+    "type": "ai_factory.merge.completed.v1"
+  },
+  {
+    "actor": "urn:ai-factory:actor:human.mp19-operator",
+    "causationid": "15f7154c-64a4-46cb-aedd-5b367cb050b6",
+    "data": {
+      "chosen_option": "review the pull request and merge it manually as a human decision",
+      "resolution": "Human reviewed the escalated delivery (PR #3, commit 7ed0aa63d6c0c32299887fa4b863f093e6f5b046). The merger arbiter correctly flagged production actor resource-limit configuration as integration-significant; for this local experimental factory the dispatcher runs one job at a time, the memory value is a cgroup cap rather than an allocation, and the host has sufficient headroom. The evidence gap is documented in the diff rather than hidden. The human merged the pull request manually as a squash merge (merge commit f3fb01ecf86a49fbd46d645736d36a10d4a334e5) and recorded the integration as a merge.completed fact caused by the audit pass."
+    },
+    "id": "3785719f-9e94-456b-a955-4b3004681fad",
+    "offset": 90,
+    "subject": "intervention-resolution/mp19-imp02-merger-escalation",
+    "time": "2026-12-23T13:09:00.993156Z",
+    "type": "ai_factory.human_intervention.resolved.v1"
+  }
+]
