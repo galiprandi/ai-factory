@@ -1,0 +1,9 @@
+From github.com:galiprandi/ai-factory
+   2ad8ab0..6628748  main       -> origin/main
+Updating 2ad8ab0..6628748
+Fast-forward
+ .github/workflows/validate.yml | 24 ++++++++++++++++++++++++
+ validate.sh                    | 15 +++++++++++++++
+ 2 files changed, 39 insertions(+)
+ create mode 100644 .github/workflows/validate.yml
+ create mode 100755 validate.sh

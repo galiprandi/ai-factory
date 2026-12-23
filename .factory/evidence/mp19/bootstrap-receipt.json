@@ -1,0 +1,33 @@
+{
+  "branch": "factory-setup/validation-bootstrap-mp19",
+  "chicken_and_egg_resolution": "Validation must exist on main before factory-delivered PRs can be validated. This one-time setup merge is disclosed experiment setup, not a factory lifecycle merge; no merge.completed fact was emitted.",
+  "credential_discipline": "Both setup commits were pushed through the operator SSH identity because the factory PAT empirically lacks Contents:write on ai-factory and machine tokens cannot push workflow files. PR creation and setup merge used operator gh authentication. No plaintext PAT was written or printed. This is broader operator setup than the MP-16/17 pattern and is disclosed as a deviation caused by the PAT defect.",
+  "disclosed_experiment_setup": true,
+  "local_sync": "git pull --ff-only fast-forwarded local penguin from 2ad8ab0 to 6628748 after the setup merge; local validate.sh then ran 454 tests green offline.",
+  "main_push_ci_run": {
+    "conclusion": "success",
+    "event": "push",
+    "head_sha": "662874846c8c1a16e38313d5925295caa7e0cae7",
+    "id": 51323055586,
+    "status": "completed",
+    "url": "https://github.com/galiprandi/ai-factory/actions/runs/51323055586"
+  },
+  "merge_commit": "662874846c8c1a16e38313d5925295caa7e0cae7",
+  "merge_method": "squash",
+  "merged_at": "2026-12-23T11:39:25Z",
+  "merged_by": "galiprandi",
+  "pr_ci_run": {
+    "conclusion": "success",
+    "event": "pull_request",
+    "head_sha": "f8bd96bd04e877834d80a97c3bd4f114922d2c68",
+    "id": 51322918449,
+    "status": "completed",
+    "url": "https://github.com/galiprandi/ai-factory/actions/runs/51322918449"
+  },
+  "pr_number": 1,
+  "pr_url": "https://github.com/galiprandi/ai-factory/pull/1",
+  "repository": "galiprandi/ai-factory",
+  "schema_version": 1,
+  "validate_commit": "743ec34",
+  "workflow_commit": "f8bd96bd04e877834d80a97c3bd4f114922d2c68"
+}

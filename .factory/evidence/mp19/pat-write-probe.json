@@ -1,0 +1,18 @@
+{
+  "conclusion": "The sops-decrypted factory PAT can write galiprandi/sudoku but cannot create refs in galiprandi/ai-factory (HTTP 403 Resource not accessible by personal access token). Repository-read HTTP 200 is not evidence of Contents:write access. Factory lifecycle operations against ai-factory are blocked until the PAT repository access/permissions are actually rescoped and the encrypted secret contains that rescoped token.",
+  "results": {
+    "galiprandi/ai-factory": {
+      "error_redacted": "GitHub API POST /repos/galiprandi/ai-factory/git/refs returned HTTP 403: {\"message\":\"Resource not accessible by personal access token\",\"documentation_url\":\"https://docs.github.com/rest/git/refs#create-a-reference\",\"status\":\"403\"}",
+      "main_read_http": 200,
+      "main_sha": "662874846c8c1a16e38313d5925295caa7e0cae7",
+      "write_probe": "failed"
+    },
+    "galiprandi/sudoku": {
+      "cleanup": "success",
+      "main_read_http": 200,
+      "main_sha": "4bc900ff9b7a91d1e6d9bac0444ed30cbd9b91fc",
+      "write_probe": "success"
+    }
+  },
+  "time": "2026-12-23T11:41:08Z"
+}
