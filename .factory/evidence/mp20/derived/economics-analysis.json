@@ -1952,7 +1952,7 @@
       "weakness": "no production outage exists; unresolved chains are counted separately rather than excluded silently"
     }
   },
-  "generated_at": "2026-12-23T22:00:55.630202Z",
+  "generated_at": "2026-12-23T22:19:39.891562Z",
   "human_cost": {
     "chains_with_interventions": 8,
     "manual_integrations": 2,
