@@ -360,6 +360,10 @@ The one-shot end-to-end evidence lives under `.factory/evidence/mp15/` (gitignor
 
 Phases: `positive` audits the existing real PR #2 `implementation.completed` on galiprandi/sudoku through the automated chain (historical bus facts are pre-seeded into the evidence dedup store as already-processed consumer onboarding — they were genuinely processed in MP-14 evidence or earlier; only the audit trigger is new work). `correction` ingests the shaper-authored `.factory/pitches/sudoku-inc-02-hint-system.pitch.md` live and captures the full chain: build, audit, correction cycles, convergence or budget-exhaustion escalation — whichever occurs, honestly. Real agent work takes real wall-clock time; the harness timeouts span hours, not seconds.
 
+## MP-20 factory economics
+
+MP-20 measures the factory's unit economics and delivery performance honestly: retroactive reproducible analysis of every chain in the bus window (lead times, merge frequency, correction cycles, escalations, outcome distribution), DORA-key mapping with conservative disclosed proxies, ACP-native forward usage capture in the runtime (`ai_factory_runtime/usage.py` — protocol-reported tokens and native cost preserved per job, no fallback estimation), cost per merged increment decomposed by actor role, human-cost accounting, and a distilled harness-agnostic public report. The report lives in [ECONOMICS.md](ECONOMICS.md); raw extracts, pricing source, derivation scripts (`scripts/economics/`), and regenerated analysis live under `.factory/evidence/mp20/`.
+
 ## MP-18 hardened sustained operation
 
 MP-18 corrects the two prerequisites exposed before sustained operation and uses the corrected factory in regime over a series of real Sudoku increments.

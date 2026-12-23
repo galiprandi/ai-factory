@@ -9,15 +9,15 @@
     "--timeout-seconds",
     "20.0"
   ],
-  "exported_at": "2026-12-23T21:32:02.790912Z",
+  "exported_at": "2026-12-23T22:00:50.043213Z",
   "first_offset": 0,
-  "last_offset": 90,
+  "last_offset": 94,
   "output_file": "bus-window.jsonl",
   "read_semantics": "finite manually assigned tail; no subscription and no offset commits",
   "requested_count": 600,
-  "row_count": 91,
+  "row_count": 95,
   "schema_version": 1,
-  "sha256": "e66b581216cdc702aa2b67d126eff60aa275eae973d39ec73037b81fedfe8d47",
+  "sha256": "74dc936a61fc1a22a007c37a175ef7471e5b811afe9aff54ef04b948f28ff120",
   "stderr_file": "bus-export.stderr.txt",
   "topic": "ai-factory.events.v1"
 }

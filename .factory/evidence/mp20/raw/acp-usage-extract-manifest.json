@@ -6,17 +6,18 @@
     "job/actor/trigger linkage and source hashes"
   ],
   "excluded_fields": "agent reasoning, message text, tool-call content, prompts, credentials, and other behavioral stream data",
-  "extracted_at": "2026-12-23T21:35:00.747621Z",
-  "job_count": 22,
+  "extracted_at": "2026-12-23T22:00:55.424905Z",
+  "job_count": 27,
   "job_log_roots": [
     ".factory/evidence/mp15/job-logs",
     ".factory/evidence/mp1617/job-logs",
     ".factory/dispatcher-state/mp18/job-logs",
-    ".factory/dispatcher-state/mp19/job-logs"
+    ".factory/dispatcher-state/mp19/job-logs",
+    ".factory/dispatcher-state/mp20/job-logs"
   ],
   "raw_file": "acp-usage-raw.jsonl",
-  "raw_sha256": "6cba596b9bef1c60bc87f1cb6ff22dc251c1e66ab329cc02defb99a5a3a2bf0e",
+  "raw_sha256": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
   "schema_version": 1,
   "summary_file": "acp-usage-job-summary.json",
-  "summary_sha256": "380a2542fd4e4b74044064ebd60bc46a493b003703736e1bc811cb56303b581f"
+  "summary_sha256": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6"
 }
