@@ -18,6 +18,7 @@ from acp.schema import Implementation, McpServerStdio, TextContentBlock
 
 from ai_factory_runtime.catalog import ActorEntry
 from ai_factory_runtime.delivery import CONTAINER_WORKDIR, DeliveryContext, build_prompt
+from ai_factory_runtime.usage import acp_json_value, build_usage_accounting
 
 DEFAULT_JOB_LOG_ROOT = Path(".factory/dispatcher-state/job-logs")
 DEFAULT_DEVIN_CREDENTIALS = Path.home() / ".local" / "share" / "devin" / "credentials.toml"
@@ -367,6 +368,7 @@ class AcpDockerRuntime:
                         "protocol_version": initialized.protocol_version,
                         "session_id": session.session_id,
                         "stop_reason": response.stop_reason,
+                        "usage": acp_json_value(response.usage),
                     }
 
                 try:
@@ -432,6 +434,10 @@ class AcpDockerRuntime:
         else:
             outcome = "exited"
 
+        usage_accounting = build_usage_accounting(
+            protocol_result.get("usage"), client.session_updates
+        )
+
         return {
             "job_id": job_id,
             "outcome": outcome,
@@ -439,6 +445,7 @@ class AcpDockerRuntime:
             "error": failure,
             "docker_command": [command, *args],
             "protocol_result": protocol_result,
+            "usage_accounting": usage_accounting,
             "protocol_message_count": len(protocol_messages),
             "protocol_methods": [
                 str(message.get("message", {}).get("method", "response"))
@@ -482,6 +489,7 @@ class AcpDockerRuntime:
                 "error": f"runtime implementation failed: {type(error).__name__}: {error}",
                 "protocol_exchanges": [],
                 "session_updates": [],
+                "usage_accounting": build_usage_accounting(None, []),
                 "container_stderr": "",
             }
         finished = time.time()
