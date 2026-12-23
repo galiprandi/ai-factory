@@ -1,0 +1,20 @@
+{
+  "copied_fields": [
+    "PromptResponse.usage",
+    "UsageUpdate notifications",
+    "native cost fields",
+    "job/actor/trigger linkage and source hashes"
+  ],
+  "excluded_fields": "agent reasoning, message text, tool-call content, prompts, credentials, and other behavioral stream data",
+  "extracted_at": "2026-12-23T21:32:30.034606Z",
+  "job_count": 15,
+  "job_log_roots": [
+    ".factory/dispatcher-state/mp18/job-logs",
+    ".factory/dispatcher-state/mp19/job-logs"
+  ],
+  "raw_file": "acp-usage-raw.jsonl",
+  "raw_sha256": "304f2ad05106f91a7612642c5e7fbbd97e04deea6af5814e59b09cd70fb0d3f7",
+  "schema_version": 1,
+  "summary_file": "acp-usage-job-summary.json",
+  "summary_sha256": "01b2d0461c376ba93f02a6492098453d8c3c1950f4b5e901c0c55c5dafc6902a"
+}

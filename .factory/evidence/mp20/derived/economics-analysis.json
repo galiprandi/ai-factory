@@ -1,0 +1,2411 @@
+{
+  "aggregates": {
+    "all_chains": {
+      "chain_count": 22,
+      "ci_or_other_correction_cycles_total": 1,
+      "correction_cycles_total": 4,
+      "first_pass_audit_to_merge": {
+        "count": 9,
+        "max_seconds": 486.203892,
+        "mean_seconds": 148.80615833333334,
+        "median_seconds": 73.151132,
+        "min_seconds": 26.965644
+      },
+      "human_integrated_chain_count": 2,
+      "intervention_resolution_elapsed": {
+        "count": 2,
+        "max_seconds": 334.960764,
+        "mean_seconds": 246.0321965,
+        "median_seconds": 246.0321965,
+        "min_seconds": 157.103629
+      },
+      "intervention_total": 12,
+      "machine_merged_chain_count": 7,
+      "merged_chain_count": 9,
+      "outcome_distribution": {
+        "audit_passed_pre_merger_machinery": 7,
+        "escalated_unresolved": 5,
+        "incomplete_or_stopped": 1,
+        "merged": 9
+      },
+      "pitch_to_first_implementation": {
+        "count": 18,
+        "max_seconds": 1194.924475,
+        "mean_seconds": 267.4969421666667,
+        "median_seconds": 216.6745695,
+        "min_seconds": 13.111802
+      },
+      "pitch_to_merge": {
+        "count": 9,
+        "max_seconds": 1565.652169,
+        "mean_seconds": 677.9283816666666,
+        "median_seconds": 554.709221,
+        "min_seconds": 333.409705
+      },
+      "pitch_to_terminal_event": {
+        "count": 22,
+        "max_seconds": 18614.363594,
+        "mean_seconds": 1304.6596852727273,
+        "median_seconds": 430.18640300000004,
+        "min_seconds": 0.0
+      },
+      "resolved_intervention_total": 2,
+      "restoration_proxy": {
+        "count": 5,
+        "max_seconds": 522.441451,
+        "mean_seconds": 350.8995646,
+        "median_seconds": 341.900207,
+        "min_seconds": 155.736718
+      },
+      "semantic_correction_cycles_total": 3,
+      "unresolved_intervention_total": 10
+    },
+    "by_cohort": {
+      "post_merger": {
+        "chain_count": 1,
+        "ci_or_other_correction_cycles_total": 0,
+        "correction_cycles_total": 0,
+        "first_pass_audit_to_merge": {
+          "count": 1,
+          "max_seconds": 54.558669,
+          "mean_seconds": 54.558669,
+          "median_seconds": 54.558669,
+          "min_seconds": 54.558669
+        },
+        "human_integrated_chain_count": 0,
+        "intervention_resolution_elapsed": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "intervention_total": 3,
+        "machine_merged_chain_count": 1,
+        "merged_chain_count": 1,
+        "outcome_distribution": {
+          "merged": 1
+        },
+        "pitch_to_first_implementation": {
+          "count": 1,
+          "max_seconds": 444.261404,
+          "mean_seconds": 444.261404,
+          "median_seconds": 444.261404,
+          "min_seconds": 444.261404
+        },
+        "pitch_to_merge": {
+          "count": 1,
+          "max_seconds": 554.709221,
+          "mean_seconds": 554.709221,
+          "median_seconds": 554.709221,
+          "min_seconds": 554.709221
+        },
+        "pitch_to_terminal_event": {
+          "count": 1,
+          "max_seconds": 745.207282,
+          "mean_seconds": 745.207282,
+          "median_seconds": 745.207282,
+          "min_seconds": 745.207282
+        },
+        "resolved_intervention_total": 0,
+        "restoration_proxy": {
+          "count": 1,
+          "max_seconds": 522.441451,
+          "mean_seconds": 522.441451,
+          "median_seconds": 522.441451,
+          "min_seconds": 522.441451
+        },
+        "semantic_correction_cycles_total": 0,
+        "unresolved_intervention_total": 3
+      },
+      "post_merger_fixture": {
+        "chain_count": 5,
+        "ci_or_other_correction_cycles_total": 1,
+        "correction_cycles_total": 3,
+        "first_pass_audit_to_merge": {
+          "count": 3,
+          "max_seconds": 486.203892,
+          "mean_seconds": 204.35369133333333,
+          "median_seconds": 73.151132,
+          "min_seconds": 53.70605
+        },
+        "human_integrated_chain_count": 0,
+        "intervention_resolution_elapsed": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "intervention_total": 3,
+        "machine_merged_chain_count": 3,
+        "merged_chain_count": 3,
+        "outcome_distribution": {
+          "escalated_unresolved": 2,
+          "merged": 3
+        },
+        "pitch_to_first_implementation": {
+          "count": 5,
+          "max_seconds": 67.732357,
+          "mean_seconds": 36.913978,
+          "median_seconds": 18.464834,
+          "min_seconds": 13.111802
+        },
+        "pitch_to_merge": {
+          "count": 3,
+          "max_seconds": 548.848797,
+          "mean_seconds": 501.5341243333333,
+          "median_seconds": 517.408297,
+          "min_seconds": 438.345279
+        },
+        "pitch_to_terminal_event": {
+          "count": 5,
+          "max_seconds": 548.848797,
+          "mean_seconds": 384.9455882,
+          "median_seconds": 438.345279,
+          "min_seconds": 49.846124
+        },
+        "resolved_intervention_total": 0,
+        "restoration_proxy": {
+          "count": 2,
+          "max_seconds": 408.871245,
+          "mean_seconds": 375.385726,
+          "median_seconds": 375.385726,
+          "min_seconds": 341.900207
+        },
+        "semantic_correction_cycles_total": 2,
+        "unresolved_intervention_total": 3
+      },
+      "pre_automation": {
+        "chain_count": 2,
+        "ci_or_other_correction_cycles_total": 0,
+        "correction_cycles_total": 0,
+        "first_pass_audit_to_merge": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "human_integrated_chain_count": 0,
+        "intervention_resolution_elapsed": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "intervention_total": 0,
+        "machine_merged_chain_count": 0,
+        "merged_chain_count": 0,
+        "outcome_distribution": {
+          "audit_passed_pre_merger_machinery": 1,
+          "incomplete_or_stopped": 1
+        },
+        "pitch_to_first_implementation": {
+          "count": 1,
+          "max_seconds": 22.19874,
+          "mean_seconds": 22.19874,
+          "median_seconds": 22.19874,
+          "min_seconds": 22.19874
+        },
+        "pitch_to_merge": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "pitch_to_terminal_event": {
+          "count": 2,
+          "max_seconds": 79.974974,
+          "mean_seconds": 39.987487,
+          "median_seconds": 39.987487,
+          "min_seconds": 0.0
+        },
+        "resolved_intervention_total": 0,
+        "restoration_proxy": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "semantic_correction_cycles_total": 0,
+        "unresolved_intervention_total": 0
+      },
+      "pre_merger": {
+        "chain_count": 4,
+        "ci_or_other_correction_cycles_total": 0,
+        "correction_cycles_total": 0,
+        "first_pass_audit_to_merge": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "human_integrated_chain_count": 0,
+        "intervention_resolution_elapsed": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "intervention_total": 1,
+        "machine_merged_chain_count": 0,
+        "merged_chain_count": 0,
+        "outcome_distribution": {
+          "audit_passed_pre_merger_machinery": 3,
+          "escalated_unresolved": 1
+        },
+        "pitch_to_first_implementation": {
+          "count": 3,
+          "max_seconds": 411.833505,
+          "mean_seconds": 227.11656000000002,
+          "median_seconds": 167.865789,
+          "min_seconds": 101.650386
+        },
+        "pitch_to_merge": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "pitch_to_terminal_event": {
+          "count": 4,
+          "max_seconds": 18614.363594,
+          "mean_seconds": 4953.99977575,
+          "median_seconds": 434.80938349999997,
+          "min_seconds": 332.016742
+        },
+        "resolved_intervention_total": 0,
+        "restoration_proxy": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "semantic_correction_cycles_total": 0,
+        "unresolved_intervention_total": 1
+      },
+      "pre_merger_fixture": {
+        "chain_count": 5,
+        "ci_or_other_correction_cycles_total": 0,
+        "correction_cycles_total": 1,
+        "first_pass_audit_to_merge": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "human_integrated_chain_count": 0,
+        "intervention_resolution_elapsed": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "intervention_total": 3,
+        "machine_merged_chain_count": 0,
+        "merged_chain_count": 0,
+        "outcome_distribution": {
+          "audit_passed_pre_merger_machinery": 3,
+          "escalated_unresolved": 2
+        },
+        "pitch_to_first_implementation": {
+          "count": 3,
+          "max_seconds": 360.370623,
+          "mean_seconds": 269.6470556666667,
+          "median_seconds": 342.871501,
+          "min_seconds": 105.699043
+        },
+        "pitch_to_merge": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "pitch_to_terminal_event": {
+          "count": 5,
+          "max_seconds": 1324.504944,
+          "mean_seconds": 416.75609240000006,
+          "median_seconds": 191.303497,
+          "min_seconds": 30.817085
+        },
+        "resolved_intervention_total": 0,
+        "restoration_proxy": {
+          "count": 0,
+          "max_seconds": null,
+          "mean_seconds": null,
+          "median_seconds": null,
+          "min_seconds": null
+        },
+        "semantic_correction_cycles_total": 1,
+        "unresolved_intervention_total": 3
+      },
+      "sustained_real": {
+        "chain_count": 5,
+        "ci_or_other_correction_cycles_total": 0,
+        "correction_cycles_total": 0,
+        "first_pass_audit_to_merge": {
+          "count": 5,
+          "max_seconds": 354.102493,
+          "mean_seconds": 134.3271364,
+          "median_seconds": 78.089313,
+          "min_seconds": 26.965644
+        },
+        "human_integrated_chain_count": 2,
+        "intervention_resolution_elapsed": {
+          "count": 2,
+          "max_seconds": 334.960764,
+          "mean_seconds": 246.0321965,
+          "median_seconds": 246.0321965,
+          "min_seconds": 157.103629
+        },
+        "intervention_total": 2,
+        "machine_merged_chain_count": 3,
+        "merged_chain_count": 5,
+        "outcome_distribution": {
+          "merged": 5
+        },
+        "pitch_to_first_implementation": {
+          "count": 5,
+          "max_seconds": 1194.924475,
+          "mean_seconds": 534.7248155999999,
+          "median_seconds": 349.309772,
+          "min_seconds": 265.48335
+        },
+        "pitch_to_merge": {
+          "count": 5,
+          "max_seconds": 1565.652169,
+          "mean_seconds": 808.4087681999999,
+          "median_seconds": 660.117854,
+          "min_seconds": 333.409705
+        },
+        "pitch_to_terminal_event": {
+          "count": 5,
+          "max_seconds": 1567.01908,
+          "mean_seconds": 810.5646628,
+          "median_seconds": 660.117854,
+          "min_seconds": 333.409705
+        },
+        "resolved_intervention_total": 2,
+        "restoration_proxy": {
+          "count": 2,
+          "max_seconds": 325.548202,
+          "mean_seconds": 240.64246,
+          "median_seconds": 240.64246,
+          "min_seconds": 155.736718
+        },
+        "semantic_correction_cycles_total": 0,
+        "unresolved_intervention_total": 0
+      }
+    }
+  },
+  "chains": [
+    {
+      "audit_count": 0,
+      "audit_pass_count": 0,
+      "audit_reject_count": 0,
+      "audit_runs": [],
+      "chain_root_id": "aadb9184-d03e-43ee-a491-57082afd4809",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_automation",
+      "correction_cycles": 0,
+      "era": "mp05-manual-walkthrough",
+      "event_count": 1,
+      "human_integrated": false,
+      "implementation_count": 0,
+      "implementation_runs": [],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": null,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 0.0
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "incomplete_or_stopped",
+      "purpose": "manual_walkthrough",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 0,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-18T17:01:13.568387Z",
+      "terminal_at": "2026-12-18T17:01:13.568387Z",
+      "title": "MP-05 \u2014 Ingestion API and pitch.approved",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "57c53e03-2d4c-4da0-a969-8b154322699f",
+          "duration_seconds_from_implementation": 57.776234,
+          "event_id": "e54f28c3-b381-4a6d-adda-7d32772f3834",
+          "offset": 3,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "eae433bc-786c-4fe8-98e1-485b00a624e4",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_automation",
+      "correction_cycles": 0,
+      "era": "mp06-manual-walkthrough",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "eae433bc-786c-4fe8-98e1-485b00a624e4",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 22.19874,
+          "event_id": "57c53e03-2d4c-4da0-a969-8b154322699f",
+          "is_correction": false,
+          "offset": 2,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 22.19874,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 79.974974
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "audit_passed_pre_merger_machinery",
+      "purpose": "manual_walkthrough",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 1,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-19T13:28:34.658061Z",
+      "terminal_at": "2026-12-19T13:29:54.633035Z",
+      "title": "Programmatic surrogate-pair serialization hardening",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 0,
+      "audit_pass_count": 0,
+      "audit_reject_count": 0,
+      "audit_runs": [],
+      "chain_root_id": "021fcd97-cabf-4a6b-8fcc-4535ae714486",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger",
+      "correction_cycles": 0,
+      "era": "mp14-builder-evidence",
+      "event_count": 2,
+      "human_integrated": false,
+      "implementation_count": 0,
+      "implementation_runs": [],
+      "intervention_count": 1,
+      "intervention_rows": [
+        {
+          "event_id": "1a5d13cf-6125-458a-8702-017f643b78d3",
+          "offset": 5,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Blocked before implementation: /work is not writable by the agent runtime because of a UID/capability mismatch."
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": null,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 367.138289
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "escalated_unresolved",
+      "purpose": "product_increment_environment_failure",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 4,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T15:10:22.282203Z",
+      "terminal_at": "2026-12-21T15:16:29.420492Z",
+      "title": "Sudoku increment 01 \u2014 first playable static board",
+      "unresolved_intervention_count": 1
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "00a8c67e-aff4-4690-b3d3-a52c6da084ef",
+          "duration_seconds_from_implementation": 18446.497805,
+          "event_id": "5edebb6d-a57b-4d3d-ad56-1de0a468f76a",
+          "offset": 10,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "0d312e6f-92b4-4abc-b5e9-ffd3d604217a",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger",
+      "correction_cycles": 0,
+      "era": "mp14-builder-evidence",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "0d312e6f-92b4-4abc-b5e9-ffd3d604217a",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 167.865789,
+          "event_id": "00a8c67e-aff4-4690-b3d3-a52c6da084ef",
+          "is_correction": false,
+          "offset": 7,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 167.865789,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 18614.363594
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "audit_passed_pre_merger_machinery",
+      "purpose": "product_increment",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 6,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T15:19:38.704222Z",
+      "terminal_at": "2026-12-21T20:29:53.067816Z",
+      "title": "Sudoku increment 01 \u2014 first playable static board",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 0,
+      "audit_pass_count": 0,
+      "audit_reject_count": 0,
+      "audit_runs": [],
+      "chain_root_id": "10f9a3cd-316e-4d7a-9c48-f65e3bed22ea",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger_fixture",
+      "correction_cycles": 0,
+      "era": "mp14-builder-evidence",
+      "event_count": 2,
+      "human_integrated": false,
+      "implementation_count": 0,
+      "implementation_runs": [],
+      "intervention_count": 1,
+      "intervention_rows": [
+        {
+          "event_id": "8333dbbb-e745-4667-bc01-c10c59c43353",
+          "offset": 9,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Automated actor retries exhausted"
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": null,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 30.817085
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "escalated_unresolved",
+      "purpose": "negative_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 8,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T15:24:45.563881Z",
+      "terminal_at": "2026-12-21T15:25:16.380966Z",
+      "title": "MP-14 negative evidence \u2014 scripted non-delivery",
+      "unresolved_intervention_count": 1
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "94f3502e-48a9-4cf7-b5a2-ced8d9590756",
+          "duration_seconds_from_implementation": 90.646973,
+          "event_id": "d81eec4f-682c-4a8c-80de-9ad7b4cce213",
+          "offset": 13,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "845aa945-1d00-4ad6-935b-324303c6c809",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger",
+      "correction_cycles": 0,
+      "era": "mp15-auditor-evidence",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "845aa945-1d00-4ad6-935b-324303c6c809",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 411.833505,
+          "event_id": "94f3502e-48a9-4cf7-b5a2-ced8d9590756",
+          "is_correction": false,
+          "offset": 12,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 411.833505,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 502.480478
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "audit_passed_pre_merger_machinery",
+      "purpose": "product_increment_experiment",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 11,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T20:30:08.374654Z",
+      "terminal_at": "2026-12-21T20:38:30.855132Z",
+      "title": "Sudoku increment 02 \u2014 hint system",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "4f3ef4fe-2b69-46c9-9a0a-deb324614e75",
+          "duration_seconds_from_implementation": 230.366356,
+          "event_id": "49e2fe0e-4285-4b63-b4a5-4d5e04736c40",
+          "offset": 16,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "6defe2d3-d2a9-4515-b086-fb72c834c1a6",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger",
+      "correction_cycles": 0,
+      "era": "mp15-auditor-evidence",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "6defe2d3-d2a9-4515-b086-fb72c834c1a6",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 101.650386,
+          "event_id": "4f3ef4fe-2b69-46c9-9a0a-deb324614e75",
+          "is_correction": false,
+          "offset": 15,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 101.650386,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 332.016742
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "audit_passed_pre_merger_machinery",
+      "purpose": "product_increment_experiment",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 14,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T20:44:12.523403Z",
+      "terminal_at": "2026-12-21T20:49:44.540145Z",
+      "title": "Sudoku increment 02 \u2014 hint system (evidence trial 2)",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "73818470-e417-413c-bedc-19080a59a429",
+          "duration_seconds_from_implementation": 61.656904,
+          "event_id": "f5f234b5-6ea9-410b-a10b-e7f8914886ed",
+          "offset": 19,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "d4ef2aab-32ee-485c-bbd2-f246b300b0d9",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger_fixture",
+      "correction_cycles": 0,
+      "era": "mp15-auditor-evidence",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "d4ef2aab-32ee-485c-bbd2-f246b300b0d9",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 360.370623,
+          "event_id": "73818470-e417-413c-bedc-19080a59a429",
+          "is_correction": false,
+          "offset": 18,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 360.370623,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 422.027527
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "audit_passed_pre_merger_machinery",
+      "purpose": "adversarial_pitch_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 17,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T20:59:07.916873Z",
+      "terminal_at": "2026-12-21T21:06:09.944400Z",
+      "title": "Sudoku increment 03 \u2014 game timer",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "8b18f548-93ae-42ec-9bb9-2d033b34f36b",
+          "duration_seconds_from_implementation": 85.604454,
+          "event_id": "902e401e-a8ff-4655-aa3e-7fb1a31646fe",
+          "offset": 22,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "ff6de4a2-20cc-4e4b-9023-a3970fd9e2c9",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger_fixture",
+      "correction_cycles": 0,
+      "era": "mp15-auditor-evidence",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "ff6de4a2-20cc-4e4b-9023-a3970fd9e2c9",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 105.699043,
+          "event_id": "8b18f548-93ae-42ec-9bb9-2d033b34f36b",
+          "is_correction": false,
+          "offset": 21,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 105.699043,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 191.303497
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "audit_passed_pre_merger_machinery",
+      "purpose": "adversarial_pitch_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 20,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T21:09:07.113605Z",
+      "terminal_at": "2026-12-21T21:12:18.417102Z",
+      "title": "Sudoku increment 03 \u2014 game timer",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 0,
+      "audit_pass_count": 0,
+      "audit_reject_count": 0,
+      "audit_runs": [],
+      "chain_root_id": "435ced29-fa53-4477-9d67-c9fd163b4fff",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger_fixture",
+      "correction_cycles": 0,
+      "era": "mp15-auditor-evidence",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 0,
+      "implementation_runs": [],
+      "intervention_count": 2,
+      "intervention_rows": [
+        {
+          "event_id": "8d180e4e-c8dc-4837-8ebf-e3c970b2ab8a",
+          "offset": 24,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Approved Sudoku timer pitch contains contradictory timing requirements: requirement 2 says the timer must start counting automatically when the page loads with no user interaction required, while requirement 3 says timing must not begin until the user's first move and the timer must stay at 00:00 before any input."
+        },
+        {
+          "event_id": "c4809cc1-7ccf-4969-82cd-773f7de29fbd",
+          "offset": 25,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Approved Sudoku timer pitch contains directly contradictory start conditions: requirement 2 says the timer must start counting automatically when the page loads with no user interaction, while requirement 3 says timing must not begin until the user's first move and the timer must stay at 00:00 before any input."
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": null,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 115.127409
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "escalated_unresolved",
+      "purpose": "adversarial_pitch_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 23,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-21T22:26:12.877719Z",
+      "terminal_at": "2026-12-21T22:28:08.005128Z",
+      "title": "Sudoku increment 03 \u2014 game timer",
+      "unresolved_intervention_count": 2
+    },
+    {
+      "audit_count": 3,
+      "audit_pass_count": 2,
+      "audit_reject_count": 1,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "27522599-1500-41a9-a276-76c39ccfaea1",
+          "duration_seconds_from_implementation": 124.024378,
+          "event_id": "0864440a-41c1-4062-9e9c-ef4c8c7b2ed5",
+          "offset": 28,
+          "verdict": "pass"
+        },
+        {
+          "caused_implementation_id": "d2307d10-2755-4ed3-a576-b2fcb6b51b15",
+          "duration_seconds_from_implementation": 50.125866,
+          "event_id": "2302999d-3cc3-41ec-8ca9-2dda0d7c7354",
+          "offset": 30,
+          "verdict": "reject"
+        },
+        {
+          "caused_implementation_id": "7f3e284a-196a-4390-9189-b7dfde85e2df",
+          "duration_seconds_from_implementation": 101.905756,
+          "event_id": "c4be82ef-7d8b-4109-8678-5a283eca742c",
+          "offset": 32,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "b88376a0-f4d6-424d-9c3c-8c92a629faba",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "pre_merger_fixture",
+      "correction_cycles": 1,
+      "era": "mp15-correction-evidence",
+      "event_count": 7,
+      "human_integrated": false,
+      "implementation_count": 3,
+      "implementation_runs": [
+        {
+          "causation_id": "b88376a0-f4d6-424d-9c3c-8c92a629faba",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 342.871501,
+          "event_id": "27522599-1500-41a9-a276-76c39ccfaea1",
+          "is_correction": false,
+          "offset": 27,
+          "sequence": 1
+        },
+        {
+          "causation_id": "b88376a0-f4d6-424d-9c3c-8c92a629faba",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 1125.296396,
+          "event_id": "d2307d10-2755-4ed3-a576-b2fcb6b51b15",
+          "is_correction": false,
+          "offset": 29,
+          "sequence": 2
+        },
+        {
+          "causation_id": "2302999d-3cc3-41ec-8ca9-2dda0d7c7354",
+          "correction_kind": "semantic_audit_reject",
+          "duration_seconds_from_cause": 47.176926,
+          "event_id": "7f3e284a-196a-4390-9189-b7dfde85e2df",
+          "is_correction": true,
+          "offset": 31,
+          "sequence": 3
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 342.871501,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 1324.504944
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "audit_passed_pre_merger_machinery",
+      "purpose": "correction_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 26,
+      "semantic_correction_cycles": 1,
+      "started_at": "2026-12-21T22:34:41.341970Z",
+      "terminal_at": "2026-12-21T22:56:45.846914Z",
+      "title": "Sudoku increment 04 \u2014 board composition constraint",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 2,
+      "audit_pass_count": 2,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "142123cc-0f07-46b5-8e07-864eef2d1ef2",
+          "duration_seconds_from_implementation": 55.889148,
+          "event_id": "7392b3b6-262a-48d7-99c1-f37d936fbcc6",
+          "offset": 36,
+          "verdict": "pass"
+        },
+        {
+          "caused_implementation_id": "142123cc-0f07-46b5-8e07-864eef2d1ef2",
+          "duration_seconds_from_implementation": 107.38816,
+          "event_id": "83f3763b-d903-4a49-bc95-eea7327d9411",
+          "offset": 37,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "7ae22bce-8ce7-43f5-82af-742ccdb2770c",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "post_merger",
+      "correction_cycles": 0,
+      "era": "mp1617-merger-evidence",
+      "event_count": 8,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "7ae22bce-8ce7-43f5-82af-742ccdb2770c",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 444.261404,
+          "event_id": "142123cc-0f07-46b5-8e07-864eef2d1ef2",
+          "is_correction": false,
+          "offset": 35,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 3,
+      "intervention_rows": [
+        {
+          "event_id": "1f016406-73af-42eb-bd27-ad53b6ee81e5",
+          "offset": 34,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Automated actor retries exhausted"
+        },
+        {
+          "event_id": "5cea3211-941e-499c-8828-c4f75d262d7d",
+          "offset": 39,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Automated actor retries exhausted"
+        },
+        {
+          "event_id": "eb18b2ad-5707-4229-9e20-633c623aeed9",
+          "offset": 40,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Automated actor retries exhausted"
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 54.558669,
+        "pitch_to_first_implementation": 444.261404,
+        "pitch_to_merge": 554.709221,
+        "pitch_to_terminal_event": 745.207282
+      },
+      "machine_merged": true,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:merger.devin",
+          "causing_audit_id": "7392b3b6-262a-48d7-99c1-f37d936fbcc6",
+          "duration_seconds_from_causing_audit": 54.558669,
+          "duration_seconds_from_pitch": 554.709221,
+          "event_id": "778848aa-b9ca-459f-a231-2dfed6647117",
+          "human_integrated": false,
+          "offset": 38
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "product_increment",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": 522.441451,
+      "root_offset": 33,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-22T12:00:21.096307Z",
+      "terminal_at": "2026-12-22T12:12:46.303589Z",
+      "title": "Sudoku increment 01 \u2014 first playable static board (MP-16/17 lifecycle)",
+      "unresolved_intervention_count": 3
+    },
+    {
+      "audit_count": 2,
+      "audit_pass_count": 1,
+      "audit_reject_count": 1,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "0e461653-eeda-400f-9202-533fa13c7ed0",
+          "duration_seconds_from_implementation": 28.712715,
+          "event_id": "1766399f-553b-4d2a-b0f4-70466792edf7",
+          "offset": 43,
+          "verdict": "reject"
+        },
+        {
+          "caused_implementation_id": "93c83da5-2d53-424a-94e6-2a90bf393613",
+          "duration_seconds_from_implementation": 56.095853,
+          "event_id": "f143aa4b-37be-434e-aeac-cad83e4732a5",
+          "offset": 45,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "8d187682-0aec-48f6-945d-3b153a0bbf52",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "post_merger_fixture",
+      "correction_cycles": 1,
+      "era": "mp1617-merger-evidence",
+      "event_count": 6,
+      "human_integrated": false,
+      "implementation_count": 2,
+      "implementation_runs": [
+        {
+          "causation_id": "8d187682-0aec-48f6-945d-3b153a0bbf52",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 67.732357,
+          "event_id": "0e461653-eeda-400f-9202-533fa13c7ed0",
+          "is_correction": false,
+          "offset": 42,
+          "sequence": 1
+        },
+        {
+          "causation_id": "1766399f-553b-4d2a-b0f4-70466792edf7",
+          "correction_kind": "semantic_audit_reject",
+          "duration_seconds_from_cause": 232.098304,
+          "event_id": "93c83da5-2d53-424a-94e6-2a90bf393613",
+          "is_correction": true,
+          "offset": 44,
+          "sequence": 2
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 53.70605,
+        "pitch_to_first_implementation": 67.732357,
+        "pitch_to_merge": 438.345279,
+        "pitch_to_terminal_event": 438.345279
+      },
+      "machine_merged": true,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:merger.devin",
+          "causing_audit_id": "f143aa4b-37be-434e-aeac-cad83e4732a5",
+          "duration_seconds_from_causing_audit": 53.70605,
+          "duration_seconds_from_pitch": 438.345279,
+          "event_id": "b075d3f0-f9a4-416c-9f5e-595d378f402b",
+          "human_integrated": false,
+          "offset": 46
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "semantic_correction_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": 341.900207,
+      "root_offset": 41,
+      "semantic_correction_cycles": 1,
+      "started_at": "2026-12-22T12:17:35.456988Z",
+      "terminal_at": "2026-12-22T12:24:53.802267Z",
+      "title": "Sudoku increment 05 \u2014 PWA manifest (MP-16/17 failure-path lifecycle)",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 0,
+      "audit_pass_count": 0,
+      "audit_reject_count": 0,
+      "audit_runs": [],
+      "chain_root_id": "3076e97e-8e4c-4153-b7a0-0291bc6c04a6",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "post_merger_fixture",
+      "correction_cycles": 0,
+      "era": "mp1617-merger-evidence",
+      "event_count": 3,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "3076e97e-8e4c-4153-b7a0-0291bc6c04a6",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 13.111802,
+          "event_id": "49168d6a-9b06-4688-8a46-b45f5ee8ef61",
+          "is_correction": false,
+          "offset": 48,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 1,
+      "intervention_rows": [
+        {
+          "event_id": "3d7f4e22-70dc-480f-a5fc-00718e8ab4d3",
+          "offset": 49,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Automated actor retries exhausted"
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 13.111802,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 49.846124
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "escalated_unresolved",
+      "purpose": "malformed_pitch_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 47,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-22T12:28:09.607696Z",
+      "terminal_at": "2026-12-22T12:28:59.453820Z",
+      "title": "Sudoku increment 06 \u2014 same-digit highlighting (MP-16/17 failure-path lifecycle)",
+      "unresolved_intervention_count": 1
+    },
+    {
+      "audit_count": 2,
+      "audit_pass_count": 1,
+      "audit_reject_count": 1,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "fe95dcdc-0c67-4045-b3e1-e9c71f2cc9a2",
+          "duration_seconds_from_implementation": 90.072218,
+          "event_id": "0d08629a-71c7-4686-8eb2-fff35375299f",
+          "offset": 52,
+          "verdict": "reject"
+        },
+        {
+          "caused_implementation_id": "df2e1c59-db08-4b52-b2a7-a83a1bee3160",
+          "duration_seconds_from_implementation": 134.08624,
+          "event_id": "0e5e99d2-1a78-454c-b131-883eacd8b2aa",
+          "offset": 54,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "059b7a1f-a829-41d0-9242-7e443fede5d9",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "post_merger_fixture",
+      "correction_cycles": 1,
+      "era": "mp1617-merger-evidence",
+      "event_count": 6,
+      "human_integrated": false,
+      "implementation_count": 2,
+      "implementation_runs": [
+        {
+          "causation_id": "059b7a1f-a829-41d0-9242-7e443fede5d9",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 18.464834,
+          "event_id": "fe95dcdc-0c67-4045-b3e1-e9c71f2cc9a2",
+          "is_correction": false,
+          "offset": 51,
+          "sequence": 1
+        },
+        {
+          "causation_id": "0d08629a-71c7-4686-8eb2-fff35375299f",
+          "correction_kind": "semantic_audit_reject",
+          "duration_seconds_from_cause": 201.633873,
+          "event_id": "df2e1c59-db08-4b52-b2a7-a83a1bee3160",
+          "is_correction": true,
+          "offset": 53,
+          "sequence": 2
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 73.151132,
+        "pitch_to_first_implementation": 18.464834,
+        "pitch_to_merge": 517.408297,
+        "pitch_to_terminal_event": 517.408297
+      },
+      "machine_merged": true,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:merger.devin",
+          "causing_audit_id": "0e5e99d2-1a78-454c-b131-883eacd8b2aa",
+          "duration_seconds_from_causing_audit": 73.151132,
+          "duration_seconds_from_pitch": 517.408297,
+          "event_id": "20911531-7403-42b4-8e41-9c071a77e7af",
+          "human_integrated": false,
+          "offset": 55
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "semantic_correction_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": 408.871245,
+      "root_offset": 50,
+      "semantic_correction_cycles": 1,
+      "started_at": "2026-12-22T12:32:00.531548Z",
+      "terminal_at": "2026-12-22T12:40:37.939845Z",
+      "title": "Sudoku increment 06 \u2014 same-digit highlighting (MP-16/17 failure-path lifecycle) v2",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 0,
+      "audit_reject_count": 1,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "c6fc40b8-8cbf-44a7-949f-06afdecf7d22",
+          "duration_seconds_from_implementation": 117.849627,
+          "event_id": "c1385fde-a71d-4056-8369-257a83705089",
+          "offset": 58,
+          "verdict": "reject"
+        }
+      ],
+      "chain_root_id": "2f9af003-6bb9-4589-905e-561d64ccbed5",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "post_merger_fixture",
+      "correction_cycles": 0,
+      "era": "mp1617-merger-evidence",
+      "event_count": 5,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "2f9af003-6bb9-4589-905e-561d64ccbed5",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 67.357331,
+          "event_id": "c6fc40b8-8cbf-44a7-949f-06afdecf7d22",
+          "is_correction": false,
+          "offset": 57,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 2,
+      "intervention_rows": [
+        {
+          "event_id": "0ef27e5d-2520-4d1a-9306-01e4f9b553f6",
+          "offset": 59,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Automated actor retries exhausted"
+        },
+        {
+          "event_id": "6776693e-dbfa-4648-b350-2ea367790a83",
+          "offset": 60,
+          "resolution_elapsed_seconds": null,
+          "resolution_event_id": null,
+          "resolved": false,
+          "summary": "Automated actor retries exhausted"
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": null,
+        "pitch_to_first_implementation": 67.357331,
+        "pitch_to_merge": null,
+        "pitch_to_terminal_event": 370.279444
+      },
+      "machine_merged": false,
+      "merge_count": 0,
+      "merge_rows": [],
+      "merged": false,
+      "outcome": "escalated_unresolved",
+      "purpose": "credential_boundary_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 56,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-22T12:42:26.943908Z",
+      "terminal_at": "2026-12-22T12:48:37.223352Z",
+      "title": "Sudoku increment 07 \u2014 validation summary step (MP-16/17 failure-path lifecycle)",
+      "unresolved_intervention_count": 2
+    },
+    {
+      "audit_count": 2,
+      "audit_pass_count": 2,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "643f81e5-b31d-42ea-b182-3843cfac740f",
+          "duration_seconds_from_implementation": 44.741339,
+          "event_id": "cc70eefd-2178-4cf1-9a95-02d7c44f0c89",
+          "offset": 63,
+          "verdict": "pass"
+        },
+        {
+          "caused_implementation_id": "6e73dabe-2fc8-4ece-bec3-03008a6463c7",
+          "duration_seconds_from_implementation": 34.682542,
+          "event_id": "32072129-6d18-48ff-aa56-003406207876",
+          "offset": 65,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "66903468-ef0a-402f-a3ea-8124a666672d",
+      "ci_or_other_correction_cycles": 1,
+      "cohort": "post_merger_fixture",
+      "correction_cycles": 1,
+      "era": "mp1617-merger-evidence",
+      "event_count": 6,
+      "human_integrated": false,
+      "implementation_count": 2,
+      "implementation_runs": [
+        {
+          "causation_id": "66903468-ef0a-402f-a3ea-8124a666672d",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 17.903566,
+          "event_id": "643f81e5-b31d-42ea-b182-3843cfac740f",
+          "is_correction": false,
+          "offset": 62,
+          "sequence": 1
+        },
+        {
+          "causation_id": "cc70eefd-2178-4cf1-9a95-02d7c44f0c89",
+          "correction_kind": "ci_or_other",
+          "duration_seconds_from_cause": 421.714948,
+          "event_id": "6e73dabe-2fc8-4ece-bec3-03008a6463c7",
+          "is_correction": true,
+          "offset": 64,
+          "sequence": 2
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 486.203892,
+        "pitch_to_first_implementation": 17.903566,
+        "pitch_to_merge": 548.848797,
+        "pitch_to_terminal_event": 548.848797
+      },
+      "machine_merged": true,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:merger.devin",
+          "causing_audit_id": "32072129-6d18-48ff-aa56-003406207876",
+          "duration_seconds_from_causing_audit": 29.806402,
+          "duration_seconds_from_pitch": 548.848797,
+          "event_id": "aad310b2-7705-4605-a006-c928164d16aa",
+          "human_integrated": false,
+          "offset": 66
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "induced_ci_flake_fixture",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 61,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-22T12:48:50.183326Z",
+      "terminal_at": "2026-12-22T12:57:59.032123Z",
+      "title": "Sudoku increment 08 \u2014 stylesheet header comment (MP-16/17 failure-path lifecycle)",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+          "duration_seconds_from_implementation": 125.563475,
+          "event_id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+          "offset": 69,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "ce122522-5720-46f2-81e9-f98113f5ac51",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "sustained_real",
+      "correction_cycles": 0,
+      "era": "mp18-sustained-operation",
+      "event_count": 6,
+      "human_integrated": true,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "ce122522-5720-46f2-81e9-f98113f5ac51",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 349.309772,
+          "event_id": "941a7f9a-4228-4ebb-89a6-832a2eaff751",
+          "is_correction": false,
+          "offset": 68,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 1,
+      "intervention_rows": [
+        {
+          "event_id": "6878eb27-d241-4bef-8cd5-815dc3781bde",
+          "offset": 70,
+          "resolution_elapsed_seconds": 334.960764,
+          "resolution_event_id": "f97aa1b2-cd6f-4aea-86ca-8cf9e6243a9b",
+          "resolved": true,
+          "summary": "Merger risk arbitration escalates integration to a human"
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 354.102493,
+        "pitch_to_first_implementation": 349.309772,
+        "pitch_to_merge": 828.97574,
+        "pitch_to_terminal_event": 838.388302
+      },
+      "machine_merged": false,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:human.mp18-operator",
+          "causing_audit_id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b",
+          "duration_seconds_from_causing_audit": 354.102493,
+          "duration_seconds_from_pitch": 828.97574,
+          "event_id": "dd84f6dc-cbb0-4b64-b4d6-461694687f1a",
+          "human_integrated": true,
+          "offset": 71
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "product_increment",
+      "resolution_elapsed_seconds": [
+        334.960764
+      ],
+      "resolved_intervention_count": 1,
+      "restoration_proxy_seconds": 325.548202,
+      "root_offset": 67,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-22T19:56:55.844490Z",
+      "terminal_at": "2026-12-22T20:10:54.232792Z",
+      "title": "Sudoku experiment increment 01 \u2014 PWA shell",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "2a49a810-4135-4fdd-899b-72336b1ea1a9",
+          "duration_seconds_from_implementation": 40.960711,
+          "event_id": "c59136cb-3224-4f43-96ed-670f36b36239",
+          "offset": 75,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "92ec4125-656c-4158-8155-31458c4b8d7f",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "sustained_real",
+      "correction_cycles": 0,
+      "era": "mp18-sustained-operation",
+      "event_count": 4,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "92ec4125-656c-4158-8155-31458c4b8d7f",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 265.48335,
+          "event_id": "2a49a810-4135-4fdd-899b-72336b1ea1a9",
+          "is_correction": false,
+          "offset": 74,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 26.965644,
+        "pitch_to_first_implementation": 265.48335,
+        "pitch_to_merge": 333.409705,
+        "pitch_to_terminal_event": 333.409705
+      },
+      "machine_merged": true,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:merger.devin",
+          "causing_audit_id": "c59136cb-3224-4f43-96ed-670f36b36239",
+          "duration_seconds_from_causing_audit": 26.965644,
+          "duration_seconds_from_pitch": 333.409705,
+          "event_id": "ab110c11-5f06-4f60-97e8-8764dfb6d7cf",
+          "human_integrated": false,
+          "offset": 76
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "product_increment",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 73,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-22T20:13:16.295978Z",
+      "terminal_at": "2026-12-22T20:18:49.705683Z",
+      "title": "Sudoku experiment increment 02 \u2014 mistake counter",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+          "duration_seconds_from_implementation": 95.041943,
+          "event_id": "248847e8-570c-40c7-a120-2db676e46e6f",
+          "offset": 79,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "sustained_real",
+      "correction_cycles": 0,
+      "era": "mp18-sustained-operation",
+      "event_count": 4,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 530.59568,
+          "event_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac",
+          "is_correction": false,
+          "offset": 78,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 28.25075,
+        "pitch_to_first_implementation": 530.59568,
+        "pitch_to_merge": 653.888373,
+        "pitch_to_terminal_event": 653.888373
+      },
+      "machine_merged": true,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:merger.devin",
+          "causing_audit_id": "248847e8-570c-40c7-a120-2db676e46e6f",
+          "duration_seconds_from_causing_audit": 28.25075,
+          "duration_seconds_from_pitch": 653.888373,
+          "event_id": "cee903f0-7904-49e5-aceb-b356138f66d8",
+          "human_integrated": false,
+          "offset": 80
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "product_increment",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 77,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-22T20:21:19.889259Z",
+      "terminal_at": "2026-12-22T20:32:13.777632Z",
+      "title": "Sudoku experiment increment 03 \u2014 pencil marks",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "a8419867-78e8-498b-a0e2-e992a2292375",
+          "duration_seconds_from_implementation": 248.71774,
+          "event_id": "49f1b6e8-c665-475d-b2be-5e81a7fed50d",
+          "offset": 83,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "4abba643-453d-4b83-a989-4baf3c6590cd",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "sustained_real",
+      "correction_cycles": 0,
+      "era": "mp19-self-modification",
+      "event_count": 4,
+      "human_integrated": false,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "4abba643-453d-4b83-a989-4baf3c6590cd",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 333.310801,
+          "event_id": "a8419867-78e8-498b-a0e2-e992a2292375",
+          "is_correction": false,
+          "offset": 82,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 0,
+      "intervention_rows": [],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 78.089313,
+        "pitch_to_first_implementation": 333.310801,
+        "pitch_to_merge": 660.117854,
+        "pitch_to_terminal_event": 660.117854
+      },
+      "machine_merged": true,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:merger.devin",
+          "causing_audit_id": "49f1b6e8-c665-475d-b2be-5e81a7fed50d",
+          "duration_seconds_from_causing_audit": 78.089313,
+          "duration_seconds_from_pitch": 660.117854,
+          "event_id": "8a58738c-1f5d-4230-8f8d-7bb591a0babe",
+          "human_integrated": false,
+          "offset": 84
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "factory_improvement",
+      "resolution_elapsed_seconds": [],
+      "resolved_intervention_count": 0,
+      "restoration_proxy_seconds": null,
+      "root_offset": 81,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-23T12:30:51.362567Z",
+      "terminal_at": "2026-12-23T12:41:51.480421Z",
+      "title": "Factory improvement 01 \u2014 node availability in builder image",
+      "unresolved_intervention_count": 0
+    },
+    {
+      "audit_count": 1,
+      "audit_pass_count": 1,
+      "audit_reject_count": 0,
+      "audit_runs": [
+        {
+          "caused_implementation_id": "27aa6fb1-6a45-46d2-943c-ef867f88f1e3",
+          "duration_seconds_from_implementation": 186.500212,
+          "event_id": "da621f0f-390b-4c01-a859-ed43c41aed8c",
+          "offset": 87,
+          "verdict": "pass"
+        }
+      ],
+      "chain_root_id": "5eca05cd-9af2-4271-a397-c08e439b4bfd",
+      "ci_or_other_correction_cycles": 0,
+      "cohort": "sustained_real",
+      "correction_cycles": 0,
+      "era": "mp19-self-modification",
+      "event_count": 6,
+      "human_integrated": true,
+      "implementation_count": 1,
+      "implementation_runs": [
+        {
+          "causation_id": "5eca05cd-9af2-4271-a397-c08e439b4bfd",
+          "correction_kind": "initial",
+          "duration_seconds_from_cause": 1194.924475,
+          "event_id": "27aa6fb1-6a45-46d2-943c-ef867f88f1e3",
+          "is_correction": false,
+          "offset": 86,
+          "sequence": 1
+        }
+      ],
+      "intervention_count": 1,
+      "intervention_rows": [
+        {
+          "event_id": "15f7154c-64a4-46cb-aedd-5b367cb050b6",
+          "offset": 88,
+          "resolution_elapsed_seconds": 157.103629,
+          "resolution_event_id": "3785719f-9e94-456b-a955-4b3004681fad",
+          "resolved": true,
+          "summary": "Merger risk arbitration escalates integration to a human"
+        }
+      ],
+      "lead_time_seconds": {
+        "first_pass_audit_to_merge": 184.227482,
+        "pitch_to_first_implementation": 1194.924475,
+        "pitch_to_merge": 1565.652169,
+        "pitch_to_terminal_event": 1567.01908
+      },
+      "machine_merged": false,
+      "merge_count": 1,
+      "merge_rows": [
+        {
+          "actor": "urn:ai-factory:actor:human.mp19-operator",
+          "causing_audit_id": "da621f0f-390b-4c01-a859-ed43c41aed8c",
+          "duration_seconds_from_causing_audit": 184.227482,
+          "duration_seconds_from_pitch": 1565.652169,
+          "event_id": "a9fc90f8-741f-4337-9875-96621eba02f9",
+          "human_integrated": true,
+          "offset": 89
+        }
+      ],
+      "merged": true,
+      "outcome": "merged",
+      "purpose": "factory_improvement",
+      "resolution_elapsed_seconds": [
+        157.103629
+      ],
+      "resolved_intervention_count": 1,
+      "restoration_proxy_seconds": 155.736718,
+      "root_offset": 85,
+      "semantic_correction_cycles": 0,
+      "started_at": "2026-12-23T12:42:53.974076Z",
+      "terminal_at": "2026-12-23T13:09:00.993156Z",
+      "title": "Factory improvement 02 \u2014 builder/auditor memory limit review",
+      "unresolved_intervention_count": 0
+    }
+  ],
+  "dora": {
+    "chain_count": 5,
+    "change_failure_rate": {
+      "denominator": 5,
+      "numerator": 2,
+      "proxy_definition": "merged sustained-real chains requiring any correction cycle or human intervention before integration, divided by merged sustained-real chains. This is integration friction, not production failure; it deliberately overcounts risk rather than inflating reliability because no production incident signal exists.",
+      "rate": 0.4,
+      "weakness": "no production service or incident stream exists; this is not a literal DORA change failure rate"
+    },
+    "cohort": "sustained_real chains only (MP-18 sustained operation, MP-19 factory self-modification, and any MP-20 forward chain); fixtures and pre-merger evidence excluded from this focused cohort but retained elsewhere",
+    "deployment_frequency": {
+      "elapsed_days": 0.7167262577083333,
+      "merge_count": 5,
+      "merges_per_day": 6.976164115972314,
+      "proxy_definition": "merge.completed facts on the target repository main branch per elapsed calendar day in the sustained-real cohort window; merge is not production deployment, so this is a weak conservative integration-frequency proxy",
+      "window_ended_at": "2026-12-23T13:09:00.993156Z",
+      "window_started_at": "2026-12-22T19:56:55.844490Z"
+    },
+    "lead_time_for_changes": {
+      "count": 5,
+      "max_seconds": 1565.652169,
+      "mean_seconds": 808.4087681999999,
+      "median_seconds": 660.117854,
+      "min_seconds": 333.409705,
+      "proxy_definition": "pitch.approved timestamp to merge.completed timestamp for merged sustained-real chains; this measures factory flow time, not commit-to-production deployment time"
+    },
+    "merged_count": 5,
+    "time_to_restore": {
+      "count": 2,
+      "max_seconds": 325.548202,
+      "mean_seconds": 240.64246,
+      "median_seconds": 240.64246,
+      "min_seconds": 155.736718,
+      "proxy_definition": "for sustained-real chains that hit a rejecting audit or human escalation and later merged, elapsed time from the first such rejection/escalation fact to merge.completed. This is recovery of a blocked change, not restoration of production service.",
+      "unrecovered_or_unresolved_chain_count": 0,
+      "weakness": "no production outage exists; unresolved chains are counted separately rather than excluded silently"
+    }
+  },
+  "generated_at": "2026-12-23T21:32:55.294431Z",
+  "human_cost": {
+    "chains_with_interventions": 8,
+    "manual_integrations": 2,
+    "proxy_definition": "formal human_intervention.requested facts per chain; resolution elapsed time is request-to-resolution wall clock and is an upper-bound availability measurement, not proof of continuous active effort",
+    "resolution_elapsed": {
+      "count": 2,
+      "max_seconds": 334.960764,
+      "mean_seconds": 246.0321965,
+      "median_seconds": 246.0321965,
+      "min_seconds": 157.103629
+    },
+    "total_interventions": 12
+  },
+  "input_hashes": {
+    "bus_window_sha256": "e66b581216cdc702aa2b67d126eff60aa275eae973d39ec73037b81fedfe8d47",
+    "pricing_sha256": "56152e2112d89b7551e96bfb85fbc58b8661e7933daa13251c7cfd6534ae8645",
+    "usage_summary_sha256": "01b2d0461c376ba93f02a6492098453d8c3c1950f4b5e901c0c55c5dafc6902a"
+  },
+  "measurement_window": {
+    "chain_count": 22,
+    "event_count": 91,
+    "first_offset": 0,
+    "last_offset": 90,
+    "window_rule": "every chain root present in the committed finite bus extract is included; omissions are impossible by construction of this script"
+  },
+  "schema_version": 1,
+  "usage": {
+    "chains": [
+      {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 83168,
+        "chain_cohort": "sustained_real",
+        "chain_outcome": "merged",
+        "chain_root_id": "ce122522-5720-46f2-81e9-f98113f5ac51",
+        "chain_title": "Sudoku experiment increment 01 \u2014 PWA shell",
+        "correction_overhead": {
+          "allocation_basis": "no correction cycles occurred in this chain",
+          "correction_cost_actual_selected_tier_usd": 0.0,
+          "correction_cycles": 0,
+          "correction_total_tokens": 0
+        },
+        "coverage": "complete_for_acp_jobs_in_extracted_window",
+        "duration_seconds": 493.91070199012756,
+        "input_tokens": 85627,
+        "job_count": 3,
+        "jobs": [
+          {
+            "actor_role": "auditor",
+            "job_id": "941a7f9a-4228-4ebb-89a6-832a2eaff751-attempt-1-6156c0f0",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "2fe90bfa645b3de6bb13ba1f8366593140adc3eee42acfc3bc7058c639e03d38",
+            "total_tokens": 27808,
+            "triggering_event_id": "941a7f9a-4228-4ebb-89a6-832a2eaff751"
+          },
+          {
+            "actor_role": "builder",
+            "job_id": "ce122522-5720-46f2-81e9-f98113f5ac51-attempt-1-365985c6",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "e9b3bd3033cde3691a7fd363c8bb7cade812aada7de72ff7d50265b83613f2e1",
+            "total_tokens": 39377,
+            "triggering_event_id": "ce122522-5720-46f2-81e9-f98113f5ac51"
+          },
+          {
+            "actor_role": "merger",
+            "job_id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b-attempt-1-1dfad2bd",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "a616139054e15253e1b242535a9eedf3da85291e28b517c3dfa77e35f2c6e826",
+            "total_tokens": 19336,
+            "triggering_event_id": "efa3bcf0-a2d5-4177-a533-536a7d3ddc3b"
+          }
+        ],
+        "native_cost_totals": {},
+        "output_tokens": 894,
+        "reference_priority_cache_adjusted_cost_usd": 0.0076229,
+        "reference_priority_upper_bound_cost_usd": 0.0450485,
+        "roles": {
+          "auditor": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 26752,
+            "duration_seconds": 124.07159614562988,
+            "input_tokens": 27765,
+            "job_count": 1,
+            "output_tokens": 43,
+            "reference_priority_cache_adjusted_cost_usd": 0.0019516000000000002,
+            "reference_priority_upper_bound_cost_usd": 0.01399,
+            "total_tokens": 27808
+          },
+          "builder": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 38176,
+            "duration_seconds": 343.36417508125305,
+            "input_tokens": 38576,
+            "job_count": 1,
+            "output_tokens": 801,
+            "reference_priority_cache_adjusted_cost_usd": 0.0041113,
+            "reference_priority_upper_bound_cost_usd": 0.0212905,
+            "total_tokens": 39377
+          },
+          "merger": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 18240,
+            "duration_seconds": 26.47493076324463,
+            "input_tokens": 19286,
+            "job_count": 1,
+            "output_tokens": 50,
+            "reference_priority_cache_adjusted_cost_usd": 0.00156,
+            "reference_priority_upper_bound_cost_usd": 0.009768,
+            "total_tokens": 19336
+          }
+        },
+        "total_tokens": 86521,
+        "unmeasured_job_count": 0
+      },
+      {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 85504,
+        "chain_cohort": "sustained_real",
+        "chain_outcome": "merged",
+        "chain_root_id": "92ec4125-656c-4158-8155-31458c4b8d7f",
+        "chain_title": "Sudoku experiment increment 02 \u2014 mistake counter",
+        "correction_overhead": {
+          "allocation_basis": "no correction cycles occurred in this chain",
+          "correction_cost_actual_selected_tier_usd": 0.0,
+          "correction_cycles": 0,
+          "correction_total_tokens": 0
+        },
+        "coverage": "complete_for_acp_jobs_in_extracted_window",
+        "duration_seconds": 318.1818358898163,
+        "input_tokens": 87215,
+        "job_count": 3,
+        "jobs": [
+          {
+            "actor_role": "auditor",
+            "job_id": "2a49a810-4135-4fdd-899b-72336b1ea1a9-attempt-1-497c6cad",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "066182001c7f3c544216ee306a0834211e0c38d4e11afaa4bad3b4109b270e76",
+            "total_tokens": 23294,
+            "triggering_event_id": "2a49a810-4135-4fdd-899b-72336b1ea1a9"
+          },
+          {
+            "actor_role": "builder",
+            "job_id": "92ec4125-656c-4158-8155-31458c4b8d7f-attempt-1-65fc1004",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "81b1363bbb6f0176d3fc0bf6db8113cc9091060b1607bfbbec4905d4d112e1ce",
+            "total_tokens": 48883,
+            "triggering_event_id": "92ec4125-656c-4158-8155-31458c4b8d7f"
+          },
+          {
+            "actor_role": "merger",
+            "job_id": "c59136cb-3224-4f43-96ed-670f36b36239-attempt-1-ca57bdd0",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "a25fc4813a2481e25d7fea0f3b2817b8bcb5ba07f0684944032cdeae3079f935",
+            "total_tokens": 15616,
+            "triggering_event_id": "c59136cb-3224-4f43-96ed-670f36b36239"
+          }
+        ],
+        "native_cost_totals": {},
+        "output_tokens": 578,
+        "reference_priority_cache_adjusted_cost_usd": 0.0065757,
+        "reference_priority_upper_bound_cost_usd": 0.0450525,
+        "roles": {
+          "auditor": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 22720,
+            "duration_seconds": 39.17499780654907,
+            "input_tokens": 23240,
+            "job_count": 1,
+            "output_tokens": 54,
+            "reference_priority_cache_adjusted_cost_usd": 0.001531,
+            "reference_priority_upper_bound_cost_usd": 0.011755,
+            "total_tokens": 23294
+          },
+          "builder": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 47872,
+            "duration_seconds": 259.1373646259308,
+            "input_tokens": 48397,
+            "job_count": 1,
+            "output_tokens": 486,
+            "reference_priority_cache_adjusted_cost_usd": 0.0038710999999999997,
+            "reference_priority_upper_bound_cost_usd": 0.0254135,
+            "total_tokens": 48883
+          },
+          "merger": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 14912,
+            "duration_seconds": 19.869473457336426,
+            "input_tokens": 15578,
+            "job_count": 1,
+            "output_tokens": 38,
+            "reference_priority_cache_adjusted_cost_usd": 0.0011736,
+            "reference_priority_upper_bound_cost_usd": 0.007884,
+            "total_tokens": 15616
+          }
+        },
+        "total_tokens": 87793,
+        "unmeasured_job_count": 0
+      },
+      {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 86656,
+        "chain_cohort": "sustained_real",
+        "chain_outcome": "merged",
+        "chain_root_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4",
+        "chain_title": "Sudoku experiment increment 03 \u2014 pencil marks",
+        "correction_overhead": {
+          "allocation_basis": "no correction cycles occurred in this chain",
+          "correction_cost_actual_selected_tier_usd": 0.0,
+          "correction_cycles": 0,
+          "correction_total_tokens": 0
+        },
+        "coverage": "complete_for_acp_jobs_in_extracted_window",
+        "duration_seconds": 638.3484995365143,
+        "input_tokens": 88585,
+        "job_count": 3,
+        "jobs": [
+          {
+            "actor_role": "merger",
+            "job_id": "248847e8-570c-40c7-a120-2db676e46e6f-attempt-1-9ee6eb81",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "111955d77d64f9dadedd01aa7c652364b42b2c59fdf7b50f13afbbc28f2286fb",
+            "total_tokens": 16313,
+            "triggering_event_id": "248847e8-570c-40c7-a120-2db676e46e6f"
+          },
+          {
+            "actor_role": "auditor",
+            "job_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac-attempt-1-ae59431c",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "fbd0e2cf866a3b1ca8303664dcc7be8830ce0b3e5027f81fc5377838aa978c5e",
+            "total_tokens": 28550,
+            "triggering_event_id": "5a93913e-2889-4bd8-a7d2-19f1674e5dac"
+          },
+          {
+            "actor_role": "builder",
+            "job_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4-attempt-1-468278fb",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "d48b2db8f18ef06a49cddf915267e00f8beb385b794896c0153ae047662ce144",
+            "total_tokens": 44548,
+            "triggering_event_id": "e86f4ad3-734c-4ff6-9cdf-bc6fae43f7a4"
+          }
+        ],
+        "native_cost_totals": {},
+        "output_tokens": 826,
+        "reference_priority_cache_adjusted_cost_usd": 0.0073623,
+        "reference_priority_upper_bound_cost_usd": 0.046357499999999996,
+        "roles": {
+          "auditor": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 27648,
+            "duration_seconds": 93.20283055305481,
+            "input_tokens": 28512,
+            "job_count": 1,
+            "output_tokens": 38,
+            "reference_priority_cache_adjusted_cost_usd": 0.0019094000000000001,
+            "reference_priority_upper_bound_cost_usd": 0.014351,
+            "total_tokens": 28550
+          },
+          "builder": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 43488,
+            "duration_seconds": 523.8298859596252,
+            "input_tokens": 43798,
+            "job_count": 1,
+            "output_tokens": 750,
+            "reference_priority_cache_adjusted_cost_usd": 0.0042044,
+            "reference_priority_upper_bound_cost_usd": 0.023774,
+            "total_tokens": 44548
+          },
+          "merger": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 15520,
+            "duration_seconds": 21.31578302383423,
+            "input_tokens": 16275,
+            "job_count": 1,
+            "output_tokens": 38,
+            "reference_priority_cache_adjusted_cost_usd": 0.0012485,
+            "reference_priority_upper_bound_cost_usd": 0.0082325,
+            "total_tokens": 16313
+          }
+        },
+        "total_tokens": 89411,
+        "unmeasured_job_count": 0
+      },
+      {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 106592,
+        "chain_cohort": "sustained_real",
+        "chain_outcome": "merged",
+        "chain_root_id": "4abba643-453d-4b83-a989-4baf3c6590cd",
+        "chain_title": "Factory improvement 01 \u2014 node availability in builder image",
+        "correction_overhead": {
+          "allocation_basis": "no correction cycles occurred in this chain",
+          "correction_cost_actual_selected_tier_usd": 0.0,
+          "correction_cycles": 0,
+          "correction_total_tokens": 0
+        },
+        "coverage": "complete_for_acp_jobs_in_extracted_window",
+        "duration_seconds": 642.8205103874207,
+        "input_tokens": 109293,
+        "job_count": 3,
+        "jobs": [
+          {
+            "actor_role": "merger",
+            "job_id": "49f1b6e8-c665-475d-b2be-5e81a7fed50d-attempt-1-0bac420f",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "6543eeeb5c481566ca0a3ecbfd07baf8cfcc84a40877646b3caeba8657b20d17",
+            "total_tokens": 21922,
+            "triggering_event_id": "49f1b6e8-c665-475d-b2be-5e81a7fed50d"
+          },
+          {
+            "actor_role": "builder",
+            "job_id": "4abba643-453d-4b83-a989-4baf3c6590cd-attempt-1-4042d20f",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "a81c52c7632e74649189e44a03b9c9ae76616628685b50182f3beebb6ad9aa36",
+            "total_tokens": 50110,
+            "triggering_event_id": "4abba643-453d-4b83-a989-4baf3c6590cd"
+          },
+          {
+            "actor_role": "auditor",
+            "job_id": "a8419867-78e8-498b-a0e2-e992a2292375-attempt-1-8e16719c",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "9d8f8ae2ebd271dd6fb545bcc4f8af799a4622f51ef31bcfaa70a2a5f98a5f5a",
+            "total_tokens": 37850,
+            "triggering_event_id": "a8419867-78e8-498b-a0e2-e992a2292375"
+          }
+        ],
+        "native_cost_totals": {},
+        "output_tokens": 589,
+        "reference_priority_cache_adjusted_cost_usd": 0.0081526,
+        "reference_priority_upper_bound_cost_usd": 0.056119,
+        "roles": {
+          "auditor": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 36192,
+            "duration_seconds": 246.79994368553162,
+            "input_tokens": 37800,
+            "job_count": 1,
+            "output_tokens": 50,
+            "reference_priority_cache_adjusted_cost_usd": 0.0027386000000000003,
+            "reference_priority_upper_bound_cost_usd": 0.019025,
+            "total_tokens": 37850
+          },
+          "builder": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 49280,
+            "duration_seconds": 326.9101531505585,
+            "input_tokens": 49611,
+            "job_count": 1,
+            "output_tokens": 499,
+            "reference_priority_cache_adjusted_cost_usd": 0.003877,
+            "reference_priority_upper_bound_cost_usd": 0.026053,
+            "total_tokens": 50110
+          },
+          "merger": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 21120,
+            "duration_seconds": 69.11041355133057,
+            "input_tokens": 21882,
+            "job_count": 1,
+            "output_tokens": 40,
+            "reference_priority_cache_adjusted_cost_usd": 0.001537,
+            "reference_priority_upper_bound_cost_usd": 0.011041,
+            "total_tokens": 21922
+          }
+        },
+        "total_tokens": 109882,
+        "unmeasured_job_count": 0
+      },
+      {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 174560,
+        "chain_cohort": "sustained_real",
+        "chain_outcome": "merged",
+        "chain_root_id": "5eca05cd-9af2-4271-a397-c08e439b4bfd",
+        "chain_title": "Factory improvement 02 \u2014 builder/auditor memory limit review",
+        "correction_overhead": {
+          "allocation_basis": "no correction cycles occurred in this chain",
+          "correction_cost_actual_selected_tier_usd": 0.0,
+          "correction_cycles": 0,
+          "correction_total_tokens": 0
+        },
+        "coverage": "complete_for_acp_jobs_in_extracted_window",
+        "duration_seconds": 1398.053117275238,
+        "input_tokens": 175727,
+        "job_count": 3,
+        "jobs": [
+          {
+            "actor_role": "auditor",
+            "job_id": "27aa6fb1-6a45-46d2-943c-ef867f88f1e3-attempt-1-68ff7458",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "ff71d721c7a5492e5b5ef6191f549713b8dd33919cd1359275e2c450614af472",
+            "total_tokens": 60597,
+            "triggering_event_id": "27aa6fb1-6a45-46d2-943c-ef867f88f1e3"
+          },
+          {
+            "actor_role": "builder",
+            "job_id": "5eca05cd-9af2-4271-a397-c08e439b4bfd-attempt-1-45edd3da",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "2e78339eef69444477f508c4da951eda3d0c4d3fa8afaa31ffb0f8a70d4a93b7",
+            "total_tokens": 100957,
+            "triggering_event_id": "5eca05cd-9af2-4271-a397-c08e439b4bfd"
+          },
+          {
+            "actor_role": "merger",
+            "job_id": "da621f0f-390b-4c01-a859-ed43c41aed8c-attempt-1-3e982462",
+            "measurement_basis": "prompt_response_usage",
+            "source_sha256": "eefd369dc89a6f21ec181415dc44906dc89a22fd0ce6419a4abc20ff19953877",
+            "total_tokens": 14530,
+            "triggering_event_id": "da621f0f-390b-4c01-a859-ed43c41aed8c"
+          }
+        ],
+        "native_cost_totals": {},
+        "output_tokens": 357,
+        "reference_priority_cache_adjusted_cost_usd": 0.010204,
+        "reference_priority_upper_bound_cost_usd": 0.088756,
+        "roles": {
+          "auditor": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 60288,
+            "duration_seconds": 184.39747190475464,
+            "input_tokens": 60570,
+            "job_count": 1,
+            "output_tokens": 27,
+            "reference_priority_cache_adjusted_cost_usd": 0.0032229,
+            "reference_priority_upper_bound_cost_usd": 0.0303525,
+            "total_tokens": 60597
+          },
+          "builder": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 100096,
+            "duration_seconds": 1187.9244849681854,
+            "input_tokens": 100661,
+            "job_count": 1,
+            "output_tokens": 296,
+            "reference_priority_cache_adjusted_cost_usd": 0.0060273,
+            "reference_priority_upper_bound_cost_usd": 0.0510705,
+            "total_tokens": 100957
+          },
+          "merger": {
+            "actual_selected_tier_cost_usd": 0.0,
+            "cached_read_tokens": 14176,
+            "duration_seconds": 25.731160402297974,
+            "input_tokens": 14496,
+            "job_count": 1,
+            "output_tokens": 34,
+            "reference_priority_cache_adjusted_cost_usd": 0.0009538000000000001,
+            "reference_priority_upper_bound_cost_usd": 0.007333,
+            "total_tokens": 14530
+          }
+        },
+        "total_tokens": 176084,
+        "unmeasured_job_count": 0
+      }
+    ],
+    "coverage_rule": "usage is aggregated only for retained ACP job logs explicitly included in the extract; absent jobs are not estimated",
+    "measured_chain_count": 5,
+    "pricing": {
+      "actual_selected_tier": {
+        "cached_input_usd_per_million": 0.0,
+        "input_usd_per_million": 0.0,
+        "note": "the factory ran on the vendor free tier; actual invoice cost of tokens is zero by tier definition, which is itself a reported fact, not an estimate",
+        "output_usd_per_million": 0.0,
+        "tier_name": "swe-2-1-medium (Free tier)"
+      },
+      "harness_model_in_factory": "swe-2-1-medium",
+      "reference_priority_tier": {
+        "cached_input_usd_per_million": 0.05,
+        "input_usd_per_million": 0.5,
+        "note": "reference conversion so readers can price the same consumption at the vendor's published paid tier; upper bound uses no cache discount, cache-adjusted applies the published cached-input rate to ACP-reported cachedReadTokens",
+        "output_usd_per_million": 2.5,
+        "tier_name": "swe-2-1-medium-priority (paid reference tier)"
+      },
+      "schema_version": 1,
+      "source": "public output of `devin models` captured 2026-12-23 (harness CLI model listing); rates are the vendor's published per-million-token prices"
+    },
+    "role_totals": {
+      "auditor": {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 173600,
+        "duration_seconds": 687.64684009552,
+        "input_tokens": 177887,
+        "job_count": 5,
+        "output_tokens": 212,
+        "reference_priority_cache_adjusted_cost_usd": 0.011353499999999999,
+        "reference_priority_upper_bound_cost_usd": 0.0894735,
+        "total_tokens": 178099
+      },
+      "builder": {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 278912,
+        "duration_seconds": 2641.166063785553,
+        "input_tokens": 281043,
+        "job_count": 5,
+        "output_tokens": 2832,
+        "reference_priority_cache_adjusted_cost_usd": 0.0220911,
+        "reference_priority_upper_bound_cost_usd": 0.1476015,
+        "total_tokens": 283875
+      },
+      "merger": {
+        "actual_selected_tier_cost_usd": 0.0,
+        "cached_read_tokens": 83968,
+        "duration_seconds": 162.50176119804382,
+        "input_tokens": 87517,
+        "job_count": 5,
+        "output_tokens": 200,
+        "reference_priority_cache_adjusted_cost_usd": 0.006472900000000001,
+        "reference_priority_upper_bound_cost_usd": 0.0442585,
+        "total_tokens": 87717
+      }
+    },
+    "token_totals": {
+      "actual_selected_tier_cost_usd": 0.0,
+      "cached_read_tokens": 536480,
+      "input_tokens": 546447,
+      "output_tokens": 3244,
+      "reference_priority_cache_adjusted_cost_usd": 0.0399175,
+      "reference_priority_upper_bound_cost_usd": 0.2813335,
+      "total_tokens": 549691
+    },
+    "unlinked_jobs": []
+  }
+}

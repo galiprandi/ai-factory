@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source": "public output of `devin models` captured 2026-12-23 (harness CLI model listing); rates are the vendor's published per-million-token prices",
+  "harness_model_in_factory": "swe-2-1-medium",
+  "actual_selected_tier": {
+    "tier_name": "swe-2-1-medium (Free tier)",
+    "input_usd_per_million": 0.0,
+    "cached_input_usd_per_million": 0.0,
+    "output_usd_per_million": 0.0,
+    "note": "the factory ran on the vendor free tier; actual invoice cost of tokens is zero by tier definition, which is itself a reported fact, not an estimate"
+  },
+  "reference_priority_tier": {
+    "tier_name": "swe-2-1-medium-priority (paid reference tier)",
+    "input_usd_per_million": 0.5,
+    "cached_input_usd_per_million": 0.05,
+    "output_usd_per_million": 2.5,
+    "note": "reference conversion so readers can price the same consumption at the vendor's published paid tier; upper bound uses no cache discount, cache-adjusted applies the published cached-input rate to ACP-reported cachedReadTokens"
+  }
+}
