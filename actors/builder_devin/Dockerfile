@@ -15,6 +15,7 @@ RUN apt-get update \
         git \
         curl \
         python3 \
+        nodejs \
         openssh-client \
         jq \
         less \
