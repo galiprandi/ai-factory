@@ -25,3 +25,7 @@ User directed empirical probing of ACP usage reporting across harnesses before b
 - **opencode (`opencode acp`, v2.5.1)**: usage POPULATED and richer (adds thought/cached token breakdown); cost POPULATED natively — `Cost(amount=..., currency='USD')` computed by the harness itself.
 
 Conclusion: ACP-native measurement is viable; coverage variance across harnesses is real and is itself reportable data per the no-fallback principle. Auggie not probed (not installed, requires Augment account). DeepSeek is a model provider not a harness — it would run inside a harness whose reporting applies. Probe script at /tmp/acp-probe/probe.py (ephemeral, not committed).
+
+## Addendum 4: cost-field hypothesis falsified (user-hypothesized, tested)
+
+User hypothesized devin's empty cost field might be an artifact of the free model tier (swe-2-1-medium is Free per `devin models`). Tested with swe-2-1-medium-priority (paid: $0.5/1M input, $2.5/1M output): cost field STILL None. Conclusion: devin cli does not populate the ACP cost field regardless of model pricing tier — a harness coverage finding. Nuance: cost remains computable without violating no-fallback, because token counts ARE ACP-reported data and model pricing is public (`devin models` output) — conversion is arithmetic over standard-reported data with disclosed pricing source, not estimation substituting for missing standard data.
