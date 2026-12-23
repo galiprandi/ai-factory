@@ -79,6 +79,12 @@ def scan_roots(roots: list[Path]) -> tuple[list[dict[str, Any]], list[dict[str, 
         if not root.exists():
             continue
         for path in sorted(root.rglob("*.json")):
+            # MP-21: a runtime checkpoint is the partial evidence artifact of
+            # last resort. Once the final job record exists for the same job,
+            # count the final record only; otherwise killed mid-session work
+            # would either be invisible or double-counted.
+            if path.name.endswith(".checkpoint.json") and path.with_name(path.name[: -len(".checkpoint.json")] + ".json").exists():
+                continue
             resolved = path.resolve()
             if resolved in seen_paths:
                 continue
@@ -137,6 +143,11 @@ def scan_roots(roots: list[Path]) -> tuple[list[dict[str, Any]], list[dict[str, 
                 "final_native_cost_report": accounting.get("final_native_cost_report"),
                 "coverage_limitation": token_measurement.get("coverage_limitation"),
             }
+            if path.name.endswith(".checkpoint.json"):
+                # Extra diagnostic fields exist only for MP-21 partial
+                # artifacts; historical final-record rows remain byte-identical.
+                row["artifact_kind"] = "incremental-checkpoint"
+                row["checkpoint_stage"] = job.get("lifecycle_stage")
             measured_rows.append(row)
             raw_rows.append(
                 {

@@ -405,6 +405,33 @@ def inspect_diff(
     }
 
 
+def remote_branch_sha(
+    *,
+    workdir: Path,
+    branch: str,
+    secret: PatSecret,
+) -> str | None:
+    """Read the remote branch tip through the credentialed git boundary."""
+
+    remote_url = _run_git(["remote", "get-url", "origin"], cwd=Path(workdir)).stdout.strip()
+    result = _run_git(
+        ["ls-remote", "origin", f"refs/heads/{branch}"],
+        cwd=Path(workdir),
+        secret=secret if remote_url.startswith("https://") else None,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise AdapterError(
+            "git ls-remote failed while reconciling push uncertainty (exit "
+            f"{result.returncode}): {secret.redact(result.stderr.strip())}"
+        )
+    first = result.stdout.strip().splitlines()[0] if result.stdout.strip() else ""
+    if not first:
+        return None
+    sha = first.split()[0]
+    return sha if sha else None
+
+
 def push_branch(
     *,
     workdir: Path,
@@ -441,11 +468,30 @@ def push_branch(
         secret=secret if remote_url.startswith("https://") else None,
         check=False,
     )
+    uncertain_reconciled = False
     if push.returncode != 0:
-        raise AdapterError(
-            "git push failed (exit "
-            f"{push.returncode}): {secret.redact(push.stderr.strip())}"
-        )
+        # Push uncertainty is normal crash semantics: the reference may have
+        # been updated remotely even though the local client died or the
+        # network dropped before the response. Reconcile against the remote
+        # ref instead of assuming either success or failure.
+        remote_sha = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+        if remote_sha != report["head_sha"]:
+            raise AdapterError(
+                "git push failed (exit "
+                f"{push.returncode}) and remote reconciliation did not find the expected head "
+                f"(remote={remote_sha}): {secret.redact(push.stderr.strip())}"
+            )
+        uncertain_reconciled = True
+    else:
+        # Even a successful client exit is not treated as the only witness:
+        # the remote ref is re-read so delivery recovery is grounded in
+        # external terminal state rather than local belief.
+        remote_sha = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+        if remote_sha != report["head_sha"]:
+            raise AdapterError(
+                f"git push reported success but remote reconciliation found {remote_sha}, "
+                f"not expected head {report['head_sha']}; delivery state is uncertain"
+            )
     return {
         "pushed": True,
         "branch": branch,
@@ -454,6 +500,8 @@ def push_branch(
         "remote_url": remote_url,
         "force": False,
         "policy_passed": True,
+        "remote_reconciled": True,
+        "uncertain_push_reconciled": uncertain_reconciled,
     }
 
 
@@ -881,6 +929,7 @@ def get_pr(
         "number": pr.get("number"),
         "state": pr.get("state"),
         "merged": bool(pr.get("merged", False)),
+        "merge_commit_sha": pr.get("merge_commit_sha"),
         "head_sha": head.get("sha"),
         "head_ref": head.get("ref"),
         "base_ref": base.get("ref"),
@@ -917,6 +966,22 @@ def merge_pr(
 
     pr = get_pr(repo=repo, pr_number=pr_number, secret=secret, api=api)
     if pr["state"] != "open":
+        if pr.get("merged") and pr["head_sha"] == expected_head_sha:
+            # Idempotent recovery after a kill in the merge/publication
+            # window: GitHub terminal state proves the pinned head is already
+            # merged, so a second mutation is neither needed nor attempted.
+            return {
+                "merged": True,
+                "already_merged": True,
+                "merge_commit": pr.get("merge_commit_sha"),
+                "pr_number": pr_number,
+                "pr_url": pr.get("url"),
+                "branch": pr.get("head_ref"),
+                "base_ref": pr.get("base_ref"),
+                "merged_head_sha": expected_head_sha,
+                "merge_method": "squash",
+                "message": "already merged; recovered from live GitHub terminal state",
+            }
         raise AdapterError(
             f"PR #{pr_number} is not open (state={pr['state']}); refusing to merge"
         )
@@ -950,6 +1015,38 @@ def merge_pr(
         "message": result.get("message"),
     }
 
+
+
+def find_pr_for_branch(
+    *,
+    repo: str,
+    branch: str,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict | None:
+    """Locate the newest pull request for a branch in any state.
+
+    This is the live-GitHub terminality read used for crash recovery. Unlike
+    ``find_open_pr`` it does not disappear merely because a merge succeeded in
+    an uncertain execution window; the caller explicitly inspects ``state``,
+    ``merged``, and the pinned head sha before deciding what is true.
+    """
+
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+    head_filter = f"{owner}:{branch}"
+    query = urllib.parse.urlencode({"head": head_filter, "state": "all", "sort": "updated", "direction": "desc"})
+    _status, existing = api.request("GET", f"/repos/{owner}/{repo_name}/pulls?{query}")
+    if not isinstance(existing, list):
+        raise AdapterError("unexpected GitHub API response listing pull requests; failing closed")
+    if not existing:
+        return None
+    pr = existing[0]
+    # List payloads do not reliably expose the merged boolean/merge commit;
+    # hydrate the exact PR before terminality decisions are made.
+    detailed = get_pr(repo=repo, pr_number=int(pr["number"]), secret=secret, api=api)
+    detailed["url"] = detailed.get("url") or pr.get("html_url")
+    return detailed
 
 def find_open_pr(
     *,

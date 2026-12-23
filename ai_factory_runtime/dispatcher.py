@@ -25,6 +25,7 @@ from ai_factory_github import (
     SecretUnavailableError,
     fetch_check_failure_output,
     find_open_pr,
+    find_pr_for_branch,
     load_pat_secret,
     merge_pr,
     read_check_states,
@@ -41,9 +42,12 @@ from ai_factory_runtime.audit import (
 )
 from ai_factory_runtime.catalog import ActorCatalog, ActorEntry, load_actor_catalog
 from ai_factory_runtime.delivery import (
+    DeliveryContext,
     DeliveryError,
     NonDeliveryError,
     cleanup_delivery,
+    delivery_context_checkpoint,
+    delivery_context_from_checkpoint,
     finalize_delivery,
     prepare_delivery,
 )
@@ -60,7 +64,7 @@ from ai_factory_runtime.merger import (
     verify_pass_correlation,
 )
 from ai_factory_runtime.routing import RoutingBlockError
-from ai_factory_runtime.runtime import AcpDockerRuntime, JobResult, check_docker_available
+from ai_factory_runtime.runtime import AcpDockerRuntime, JobResult, check_docker_available, write_json_atomic
 from ai_factory_runtime.store import DispatcherStore, normalize_event_id, same_uuid
 
 DISPATCHER_SOURCE = "urn:ai-factory:producer:actor-dispatcher"
@@ -633,6 +637,85 @@ class Dispatcher:
         os.replace(temporary, log_path)
         return log_path
 
+    def _lifecycle_checkpoint_path(self, job_id: str) -> Path:
+        return self.config.job_log_root / f"{job_id}.lifecycle.json"
+
+    @staticmethod
+    def _read_json_file(path: Path) -> dict[str, Any] | None:
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            return None
+        return document if isinstance(document, dict) else None
+
+    def _find_recoverable_git_execution(
+        self,
+        *,
+        event_key: str,
+        correction: dict[str, Any] | None,
+    ) -> tuple[DeliveryContext, JobResult, dict[str, Any], Path] | None:
+        """Find durable post-session work for an interrupted git-delivery job.
+
+        Recovery uses only portable evidence: the persisted lifecycle checkpoint,
+        the retained workdir, and the runtime checkpoint written before ACP
+        teardown. No process identity, host identity, systemd state, or lock is
+        consulted. Only a captured ACP stop_reason authorizes skipping a fresh
+        agent execution; absent or incomplete sessions are retried normally.
+        """
+
+        expected_cycle = int((correction or {}).get("cycle", 0))
+        candidates: list[tuple[float, dict[str, Any], dict[str, Any], Path]] = []
+        for lifecycle_path in sorted(self.config.job_log_root.glob(f"{event_key}-attempt-*.lifecycle.json")):
+            lifecycle = self._read_json_file(lifecycle_path)
+            if not lifecycle:
+                continue
+            context_doc = lifecycle.get("delivery_context")
+            if not isinstance(context_doc, dict):
+                continue
+            if int(context_doc.get("correction_cycle", 0)) != expected_cycle:
+                continue
+            recovered_job_id = str(lifecycle.get("job_id", ""))
+            if not recovered_job_id:
+                continue
+            runtime_checkpoint_path = self.config.job_log_root / f"{recovered_job_id}.checkpoint.json"
+            runtime_checkpoint = self._read_json_file(runtime_checkpoint_path)
+            if not runtime_checkpoint:
+                continue
+            protocol_result = runtime_checkpoint.get("protocol_result")
+            if not isinstance(protocol_result, dict) or not protocol_result.get("stop_reason"):
+                continue
+            try:
+                context = delivery_context_from_checkpoint(context_doc)
+            except (DeliveryError, KeyError, TypeError, ValueError):
+                continue
+            if not context.workdir.is_dir():
+                continue
+            moment = float(runtime_checkpoint.get("checkpoint_updated_at_unix") or 0)
+            candidates.append((moment, lifecycle, runtime_checkpoint, lifecycle_path))
+        if not candidates:
+            return None
+        _moment, lifecycle, runtime_checkpoint, lifecycle_path = max(candidates, key=lambda item: item[0])
+        context = delivery_context_from_checkpoint(lifecycle["delivery_context"])
+        recovered_job_id = str(lifecycle["job_id"])
+        final_log_path = self.config.job_log_root / f"{recovered_job_id}.json"
+        if not final_log_path.exists():
+            # The dispatcher died after the ACP result existed but before the
+            # runtime returned/registered it. Promote the last durable
+            # checkpoint to the standard job-log shape without inventing
+            # fields: missing runtime-only fields remain missing.
+            write_json_atomic(final_log_path, dict(runtime_checkpoint))
+        result = JobResult(
+            job_id=recovered_job_id,
+            outcome="exited",
+            exit_code=runtime_checkpoint.get("exit_code"),
+            error=None,
+            log_path=final_log_path,
+            started_at=float(runtime_checkpoint.get("started_at_unix") or runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
+            finished_at=float(runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
+            session_completed=True,
+        )
+        return context, result, lifecycle, lifecycle_path
+
     def _run_job_lifecycle(
         self,
         actor: ActorEntry,
@@ -684,81 +767,124 @@ class Dispatcher:
             secret = load_pat_secret()
         except SecretUnavailableError as error:
             return pre_failure("secret-unavailable", str(error))
-        try:
-            context = prepare_delivery(
-                actor=actor,
-                triggering_event=triggering_event,
-                job_id=job_id,
-                workdir_root=self.config.workdir_root,
-                secret=secret,
-                correction=correction,
-            )
-        except RoutingBlockError as error:
-            return pre_failure("routing-invalid", str(error))
-        except (AdapterError, DeliveryError) as error:
-            return pre_failure("prepare-failed", str(error))
-
-        mediator = HelpRequestMediator(
-            publisher=self.publisher,
-            triggering_event=triggering_event,
-            actor_urn=actor.actor_urn,
-        )
-        mediator_port = mediator.start()
-        mediator_url = f"http://host.docker.internal:{mediator_port}/help"
-        self.log(
-            "git-job-prepared",
-            triggering_event_id=event_key,
-            attempt=attempt,
-            job_id=job_id,
-            repository=context.routing.target_repository,
-            base_branch=context.routing.base_branch,
-            delivery_branch=context.branch,
-        )
-        try:
-            result = self.runtime.run_job(
-                actor,
-                triggering_event,
-                attempt=attempt,
-                delivery=context,
-                mediator_url=mediator_url,
-                job_id=job_id,
-            )
-        finally:
-            mediator.stop()
-        if mediator.requests:
+        recovered = self._find_recoverable_git_execution(event_key=event_key, correction=correction)
+        lifecycle_state: dict[str, Any]
+        if recovered is not None:
+            context, result, lifecycle_state, lifecycle_path = recovered
+            # Recovery continues the original job identity and workdir. The
+            # new dispatcher attempt is bookkeeping for the retry budget only;
+            # it is not a new agent execution and consumes no agent tokens.
+            job_id = result.job_id
+            lifecycle_state["recovered_by_attempt"] = attempt
+            lifecycle_state["recovery_prior_stage"] = lifecycle_state.get("lifecycle_stage")
             self.log(
-                "builder-help-requests-mediated",
+                "git-job-post-session-recovered",
                 triggering_event_id=event_key,
-                job_id=job_id,
-                requests=mediator.requests,
+                attempt=attempt,
+                recovered_job_id=job_id,
+                lifecycle_stage=lifecycle_state.get("lifecycle_stage"),
+                workdir=str(context.workdir),
             )
-            # Escalation-terminal semantics (adjudicated MP-15 correction): a
-            # job that escalates through the mediated request_human_help
-            # channel is TERMINALLY escalated. The intervention fact was
-            # already published host-side by the mediator; the chain halts
-            # here awaiting human resolution. It is never retried as
-            # non-delivery and any committed work is not delivered — the
-            # escalation supersedes, because the agent itself declared the
-            # work blocked or the pitch impossible.
-            cleanup_delivery(context)
-            return replace(
-                result,
-                outcome="agent-escalated",
-                error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
-                mediated_escalation_id=mediator.requests[0]["event_id"],
-            ), None
+        else:
+            try:
+                context = prepare_delivery(
+                    actor=actor,
+                    triggering_event=triggering_event,
+                    job_id=job_id,
+                    workdir_root=self.config.workdir_root,
+                    secret=secret,
+                    correction=correction,
+                )
+            except RoutingBlockError as error:
+                return pre_failure("routing-invalid", str(error))
+            except (AdapterError, DeliveryError) as error:
+                return pre_failure("prepare-failed", str(error))
+            lifecycle_path = self._lifecycle_checkpoint_path(job_id)
+            lifecycle_state = {
+                "schema_version": 1,
+                "job_id": job_id,
+                "triggering_event_id": event_key,
+                "attempt": attempt,
+                "delivery_context": delivery_context_checkpoint(context),
+            }
+
+        def mark_lifecycle(stage: str, **fields: Any) -> None:
+            lifecycle_state.update(fields)
+            lifecycle_state["lifecycle_stage"] = stage
+            lifecycle_state["updated_at_unix"] = self._now()
+            write_json_atomic(lifecycle_path, lifecycle_state)
+
+        if recovered is not None:
+            mark_lifecycle("delivery-recovery-started")
+        else:
+            mark_lifecycle("delivery-prepared")
+            mediator = HelpRequestMediator(
+                publisher=self.publisher,
+                triggering_event=triggering_event,
+                actor_urn=actor.actor_urn,
+            )
+            mediator_port = mediator.start()
+            mediator_url = f"http://host.docker.internal:{mediator_port}/help"
+            self.log(
+                "git-job-prepared",
+                triggering_event_id=event_key,
+                attempt=attempt,
+                job_id=job_id,
+                repository=context.routing.target_repository,
+                base_branch=context.routing.base_branch,
+                delivery_branch=context.branch,
+            )
+            try:
+                result = self.runtime.run_job(
+                    actor,
+                    triggering_event,
+                    attempt=attempt,
+                    delivery=context,
+                    mediator_url=mediator_url,
+                    job_id=job_id,
+                )
+            finally:
+                mediator.stop()
+            if mediator.requests:
+                self.log(
+                    "builder-help-requests-mediated",
+                    triggering_event_id=event_key,
+                    job_id=job_id,
+                    requests=mediator.requests,
+                )
+                # Escalation-terminal semantics (adjudicated MP-15 correction): a
+                # job that escalates through the mediated request_human_help
+                # channel is TERMINALLY escalated. The intervention fact was
+                # already published host-side by the mediator; the chain halts
+                # here awaiting human resolution. It is never retried as
+                # non-delivery and any committed work is not delivered — the
+                # escalation supersedes, because the agent itself declared the
+                # work blocked or the pitch impossible.
+                mark_lifecycle("agent-escalated-terminal")
+                cleanup_delivery(context)
+                return replace(
+                    result,
+                    outcome="agent-escalated",
+                    error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
+                    mediated_escalation_id=mediator.requests[0]["event_id"],
+                ), None
+            mark_lifecycle("agent-runtime-returned", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
         if not job_execution_succeeded(result):
+            mark_lifecycle("agent-runtime-failed", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
             cleanup_delivery(context)
             return result, None
         try:
-            receipt = finalize_delivery(context, secret=secret)
+            receipt = finalize_delivery(context, secret=secret, checkpoint=mark_lifecycle)
         except NonDeliveryError as error:
+            mark_lifecycle("delivery-non-delivery", error=str(error))
             cleanup_delivery(context)
             return replace(result, outcome="non-delivery", error=str(error)), None
         except PolicyViolationError as error:
+            mark_lifecycle("delivery-policy-violation", error=str(error))
             cleanup_delivery(context)
             return replace(result, outcome="policy-violation", error=str(error)), None
         except (AdapterError, DeliveryError) as error:
+            mark_lifecycle("delivery-failed", error=str(error))
             cleanup_delivery(context)
             return replace(result, outcome="delivery-failed", error=str(error)), None
 
@@ -787,15 +913,18 @@ class Dispatcher:
                 "commit": receipt["head_sha"],
             },
         )
+        mark_lifecycle("implementation-completion-publication-started", completion_event_id=completion["id"])
         try:
             self._publish_and_observe(completion)
         except Exception as error:
+            mark_lifecycle("implementation-completion-publication-failed", error=f"{type(error).__name__}: {error}")
             cleanup_delivery(context)
             return replace(
                 result,
                 outcome="completion-emission-failed",
                 error=f"delivery succeeded but completion fact publication failed: {type(error).__name__}: {error}",
             ), None
+        mark_lifecycle("implementation-completion-published", completion_event_id=completion["id"])
         receipt_path = result.log_path.with_suffix(".delivery.json")
         receipt_document = {
             "schema_version": 1,
@@ -819,6 +948,7 @@ class Dispatcher:
             pr_url=receipt["pull_request"]["pr_url"],
         )
         cleanup_delivery(context)
+        mark_lifecycle("delivery-workdir-cleaned")
         return result, receipt
 
     def _run_merger_lifecycle(
@@ -1254,7 +1384,7 @@ class Dispatcher:
             }
 
         try:
-            pr = find_open_pr(repo=repository, branch=branch, secret=secret)
+            pr = find_pr_for_branch(repo=repository, branch=branch, secret=secret)
         except AdapterError as error:
             cleanup_merger_input(context)
             return replace(result, outcome="merge-failed", error=f"pull request lookup failed: {error}"), None
@@ -1263,19 +1393,72 @@ class Dispatcher:
             return replace(
                 result,
                 outcome="merge-failed",
-                error=f"no open pull request found for branch {branch}; cannot merge",
+                error=f"no pull request found for branch {branch}; cannot merge",
             ), None
-        try:
-            merge = merge_pr(
-                repo=repository,
-                pr_number=int(pr["number"]),
-                expected_head_sha=commit,
-                secret=secret,
-            )
-        except AdapterError as error:
-            cleanup_merger_input(context)
-            return replace(result, outcome="merge-failed", error=str(error)), None
 
+        merge_window_path = result.log_path.with_suffix(".merge-window.json")
+        merge_window = {
+            "schema_version": 1,
+            "job_id": job_id,
+            "triggering_event_id": event_key,
+            "repository": repository,
+            "branch": branch,
+            "commit": commit,
+            "pr_number": pr.get("number"),
+            "pr_state_before_merge": pr.get("state"),
+            "stage": "merge-terminality-read",
+            "updated_at_unix": self._now(),
+        }
+        write_json_atomic(merge_window_path, merge_window)
+        if pr.get("state") != "open":
+            if pr.get("merged") and pr.get("head_sha") == commit:
+                # Kill-after-merge-before-publication recovery: the live
+                # GitHub terminal state is the witness. No second mutation is
+                # attempted; publication below is the only missing fact.
+                merge = {
+                    "merged": True,
+                    "already_merged": True,
+                    "merge_commit": pr.get("merge_commit_sha"),
+                    "pr_number": pr.get("number"),
+                    "pr_url": pr.get("url"),
+                    "branch": branch,
+                    "base_ref": pr.get("base_ref"),
+                    "merged_head_sha": commit,
+                    "merge_method": "squash",
+                    "message": "already merged; recovered from live GitHub terminal state",
+                }
+                merge_window.update({"stage": "merge-already-terminal-live-github", "merge": merge, "updated_at_unix": self._now()})
+                write_json_atomic(merge_window_path, merge_window)
+            else:
+                cleanup_merger_input(context)
+                return replace(
+                    result,
+                    outcome="merge-failed",
+                    error=(
+                        f"pull request #{pr.get('number')} for branch {branch} is not open "
+                        f"(state={pr.get('state')}, merged={pr.get('merged')}); cannot merge"
+                    ),
+                ), None
+        else:
+            merge_window.update({"stage": "merge-execution-started", "updated_at_unix": self._now()})
+            write_json_atomic(merge_window_path, merge_window)
+            try:
+                merge = merge_pr(
+                    repo=repository,
+                    pr_number=int(pr["number"]),
+                    expected_head_sha=commit,
+                    secret=secret,
+                )
+            except AdapterError as error:
+                merge_window.update({"stage": "merge-execution-failed-or-uncertain", "error": str(error), "updated_at_unix": self._now()})
+                write_json_atomic(merge_window_path, merge_window)
+                cleanup_merger_input(context)
+                return replace(result, outcome="merge-failed", error=str(error)), None
+            merge_window.update({"stage": "merge-execution-returned", "merge": merge, "updated_at_unix": self._now()})
+            write_json_atomic(merge_window_path, merge_window)
+
+        merge_window.update({"stage": "merge-completion-publication-started", "updated_at_unix": self._now()})
+        write_json_atomic(merge_window_path, merge_window)
         completion = construct_event(
             type=MERGE_COMPLETED,
             source=RUNTIME_SOURCE,
@@ -1302,12 +1485,16 @@ class Dispatcher:
         try:
             self._publish_and_observe(completion)
         except Exception as error:
+            merge_window.update({"stage": "merge-completion-publication-failed", "error": f"{type(error).__name__}: {error}", "updated_at_unix": self._now()})
+            write_json_atomic(merge_window_path, merge_window)
             cleanup_merger_input(context)
             return replace(
                 result,
                 outcome="completion-emission-failed",
                 error=f"merge executed but merge.completed publication failed: {type(error).__name__}: {error}",
             ), None
+        merge_window.update({"stage": "merge-completion-published", "completion_event_id": completion["id"], "updated_at_unix": self._now()})
+        write_json_atomic(merge_window_path, merge_window)
         receipt_path = result.log_path.with_suffix(".merger.json")
         receipt_path.write_text(
             json.dumps(

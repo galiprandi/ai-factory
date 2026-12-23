@@ -176,21 +176,90 @@ def prepare_delivery(
     return context
 
 
-def finalize_delivery(context: DeliveryContext, *, secret: PatSecret) -> dict[str, Any]:
+def delivery_context_checkpoint(context: DeliveryContext) -> dict[str, Any]:
+    """Serialize the portable recovery state needed to continue delivery.
+
+    This is job-private checkpoint data, not a domain fact. It contains no
+    credential material: the PAT is reloaded host-side on recovery and never
+    enters this document.
+    """
+
+    return {
+        "routing": {
+            "target_repository": context.routing.target_repository,
+            "base_branch": context.routing.base_branch,
+        },
+        "workdir": str(context.workdir),
+        "branch": context.branch,
+        "actor_name": context.actor_name,
+        "actor_email": context.actor_email,
+        "base_sha": context.base_sha,
+        "prepare_receipt": context.prepare_receipt,
+        "pitch_title": context.pitch_title,
+        "prompt": context.prompt,
+        "causation_event": context.causation_event,
+        "pre_agent_head": context.pre_agent_head,
+        "correction_cycle": context.correction_cycle,
+    }
+
+
+def delivery_context_from_checkpoint(document: dict[str, Any]) -> DeliveryContext:
+    """Rebuild a delivery context from its checkpoint, failing closed on absence."""
+
+    routing_doc = document.get("routing")
+    if not isinstance(routing_doc, dict):
+        raise DeliveryError("delivery checkpoint lacks routing; cannot recover")
+    required = ("workdir", "branch", "actor_name", "actor_email", "base_sha", "prepare_receipt")
+    missing = [key for key in required if key not in document]
+    if missing:
+        raise DeliveryError(f"delivery checkpoint lacks required fields {missing}; cannot recover")
+    return DeliveryContext(
+        routing=RoutingConfig(
+            target_repository=str(routing_doc["target_repository"]),
+            base_branch=str(routing_doc["base_branch"]),
+        ),
+        workdir=Path(str(document["workdir"])),
+        branch=str(document["branch"]),
+        actor_name=str(document["actor_name"]),
+        actor_email=str(document["actor_email"]),
+        base_sha=str(document["base_sha"]),
+        prepare_receipt=dict(document["prepare_receipt"]),
+        pitch_title=str(document.get("pitch_title", "approved pitch")),
+        prompt=document.get("prompt"),
+        causation_event=document.get("causation_event"),
+        pre_agent_head=document.get("pre_agent_head"),
+        correction_cycle=int(document.get("correction_cycle", 0)),
+    )
+
+
+def finalize_delivery(
+    context: DeliveryContext,
+    *,
+    secret: PatSecret,
+    checkpoint: Any | None = None,
+) -> dict[str, Any]:
     """Verify and deliver agent work mechanically. Pure delivery, no semantics.
 
     Order: credential re-scan (fail closed, destroys nothing but refuses
     delivery) -> inspect diff (empty delivery is non-delivery failure) ->
     push branch (policy re-evaluated inside the adapter) -> open PR.
-    Returns a machine-readable delivery receipt.
+    Returns a machine-readable delivery receipt. ``checkpoint`` is an optional
+    callback invoked immediately before and after externally visible delivery
+    operations so violent death leaves an exact uncertainty window.
     """
 
+    def mark(stage: str, **fields: Any) -> None:
+        if checkpoint is not None:
+            checkpoint(stage, **fields)
+
+    mark("delivery-credential-rescan-started")
     hits = scan_workdir_for_credentials(context.workdir, secret)
     if hits:
         raise DeliveryError(
             f"credential scan of the agent workdir after exit found token material in {hits}; "
             "refusing delivery, failing closed"
         )
+    mark("delivery-credential-rescan-passed")
     report = inspect_diff(
         workdir=context.workdir,
         base_sha=context.base_sha,
@@ -215,6 +284,7 @@ def finalize_delivery(context: DeliveryContext, *, secret: PatSecret) -> dict[st
             f"commit_count={report['summary']['commit_count']} "
             f"file_count={report['summary']['file_count']}"
         )
+    mark("delivery-push-started", branch=context.branch)
     push = push_branch(
         workdir=context.workdir,
         branch=context.branch,
@@ -223,7 +293,9 @@ def finalize_delivery(context: DeliveryContext, *, secret: PatSecret) -> dict[st
         actor_email=context.actor_email,
         secret=secret,
     )
+    mark("delivery-push-completed", push=push)
     title = f"AI factory build: {context.pitch_title}"
+    mark("delivery-open-pr-started", branch=context.branch)
     pr = open_pr(
         repo=context.routing.target_repository,
         branch=context.branch,
@@ -236,7 +308,8 @@ def finalize_delivery(context: DeliveryContext, *, secret: PatSecret) -> dict[st
         ),
         secret=secret,
     )
-    return {
+    mark("delivery-open-pr-completed", pull_request=pr)
+    receipt = {
         "diff_report": report,
         "push": push,
         "pull_request": pr,
@@ -245,6 +318,8 @@ def finalize_delivery(context: DeliveryContext, *, secret: PatSecret) -> dict[st
         "head_sha": push["head_sha"],
         "credential_rescan": {"token_occurrences": 0, "scanned": True},
     }
+    mark("delivery-finalized", delivery=receipt)
+    return receipt
 
 
 def cleanup_delivery(context: DeliveryContext) -> None:

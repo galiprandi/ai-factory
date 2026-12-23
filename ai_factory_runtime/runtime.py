@@ -86,8 +86,10 @@ class JobCheckpointWriter:
         actor: ActorEntry,
         triggering_event_id: str,
         attempt: int | None = None,
+        redact: bool = False,
     ) -> None:
         self.path = path
+        self.redact = redact
         self.state: dict[str, Any] = {
             "checkpoint_schema_version": 1,
             "job_id": job_id,
@@ -103,7 +105,7 @@ class JobCheckpointWriter:
         self.state.update(fields)
         self.state["lifecycle_stage"] = stage
         self.state["checkpoint_updated_at_unix"] = time.time()
-        write_json_atomic(self.path, self.state)
+        write_json_atomic(self.path, self.state, redact=self.redact)
 
 
 class RecordingClient:
@@ -601,6 +603,7 @@ class AcpDockerRuntime:
             actor=actor,
             triggering_event_id=event_key,
             attempt=attempt,
+            redact=delivery is not None,
         )
         try:
             details = asyncio.run(
