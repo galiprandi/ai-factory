@@ -84,6 +84,17 @@ class DispatcherError(RuntimeError):
     """Visible dispatcher failure. Startup/operation fails closed rather than pretending health."""
 
 
+def job_execution_succeeded(result: JobResult) -> bool:
+    """Logical job success independent of post-completion teardown death.
+
+    MP-21 durability semantics: a nonzero/signalled container exit after the
+    ACP prompt response has been captured is teardown evidence, not session
+    failure. Before capture, exit code zero remains mandatory.
+    """
+
+    return result.outcome == "exited" and (result.exit_code == 0 or result.session_completed)
+
+
 @dataclass(frozen=True)
 class DispatcherConfig:
     topic: str = FACTORY_EVENTS_TOPIC
@@ -560,7 +571,7 @@ class Dispatcher:
         return None
 
     def _failure_outcome(self, result: JobResult) -> str:
-        if result.outcome == "exited" and result.exit_code == 0:
+        if job_execution_succeeded(result):
             return "missing-expected-fact"
         return result.outcome
 
@@ -736,7 +747,7 @@ class Dispatcher:
                 error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
                 mediated_escalation_id=mediator.requests[0]["event_id"],
             ), None
-        if not (result.outcome == "exited" and result.exit_code == 0):
+        if not job_execution_succeeded(result):
             cleanup_delivery(context)
             return result, None
         try:
@@ -1124,7 +1135,7 @@ class Dispatcher:
                 error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
                 mediated_escalation_id=mediator.requests[0]["event_id"],
             ), None
-        if not (result.outcome == "exited" and result.exit_code == 0):
+        if not job_execution_succeeded(result):
             cleanup_merger_input(context)
             return result, None
 
@@ -1604,7 +1615,7 @@ class Dispatcher:
                 error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
                 mediated_escalation_id=mediator.requests[0]["event_id"],
             ), None
-        if not (result.outcome == "exited" and result.exit_code == 0):
+        if not job_execution_succeeded(result):
             cleanup_audit_input(context)
             return result, None
 
@@ -1823,7 +1834,7 @@ class Dispatcher:
             return self._finalize_merger_record(record, delivery_receipt, attempt)
         completion = None
         verification_error = None
-        if result.outcome == "exited" and result.exit_code == 0:
+        if job_execution_succeeded(result):
             try:
                 # The expected causation of the completion fact is the
                 # record's own key: for root triggers it is the triggering
@@ -1832,7 +1843,7 @@ class Dispatcher:
                 completion = self.scan_completion(triggering_event, actor, causation_id=str(record["event_id"]))
             except Exception as error:
                 verification_error = f"completion verification failed closed: {type(error).__name__}: {error}"
-        if result.outcome == "exited" and result.exit_code == 0 and completion is not None:
+        if job_execution_succeeded(result) and completion is not None:
             self.store.update_record(
                 str(record["event_id"]),
                 status="succeeded",

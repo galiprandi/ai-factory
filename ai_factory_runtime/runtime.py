@@ -45,6 +45,65 @@ class JobResult:
     # fact id here so the retry machinery can terminate the chain instead of
     # re-dispatching. Construction in this module never sets it.
     mediated_escalation_id: str | None = None
+    # MP-21: true when the ACP prompt response was captured before container
+    # teardown. A negative/nonzero teardown exit after that point is truthful
+    # process evidence, but it is not a session failure.
+    session_completed: bool = False
+
+
+def write_json_atomic(path: Path, document: dict[str, Any], *, redact: bool = False) -> None:
+    """Write one JSON evidence artifact atomically.
+
+    This is the MP-21 execution-checkpoint primitive: plain files, atomic
+    rename, no host identity, no machine-local locking semantics. The writer
+    process is single-threaded for a given job artifact; recovery decisions
+    are made later from persisted content rather than from locks.
+    """
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(document, ensure_ascii=True, indent=2, sort_keys=True) + "\n"
+    if redact:
+        serialized = _redact_harness_auth(serialized)
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(serialized, encoding="utf-8")
+    os.replace(temporary, path)
+
+
+class JobCheckpointWriter:
+    """Incrementally persist the latest execution checkpoint for one job.
+
+    The checkpoint is operational recovery state, not a domain fact. It is
+    rewritten in place as execution advances; every write is atomic, so a
+    violent death leaves either the previous complete checkpoint or the newer
+    complete checkpoint, never a torn file.
+    """
+
+    def __init__(
+        self,
+        path: Path,
+        *,
+        job_id: str,
+        actor: ActorEntry,
+        triggering_event_id: str,
+        attempt: int | None = None,
+    ) -> None:
+        self.path = path
+        self.state: dict[str, Any] = {
+            "checkpoint_schema_version": 1,
+            "job_id": job_id,
+            "actor_catalog_identity": actor.catalog_identity,
+            "actor_identity": actor.actor_urn,
+            "triggering_event_id": triggering_event_id,
+            "attempt": attempt,
+            "lifecycle_stage": "checkpoint-initialized",
+            "checkpoint_updated_at_unix": time.time(),
+        }
+
+    def write(self, stage: str, **fields: Any) -> None:
+        self.state.update(fields)
+        self.state["lifecycle_stage"] = stage
+        self.state["checkpoint_updated_at_unix"] = time.time()
+        write_json_atomic(self.path, self.state)
 
 
 class RecordingClient:
@@ -61,10 +120,13 @@ class RecordingClient:
     def __init__(self) -> None:
         self.session_updates: list[dict[str, Any]] = []
         self.permission_requests: list[dict[str, Any]] = []
+        self.checkpoint_callback: Any = None
 
     async def session_update(self, session_id: str, update: Any, **_kwargs: Any) -> None:
         rendered = update.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(update, "model_dump") else repr(update)
         self.session_updates.append({"session_id": session_id, "update": rendered})
+        if self.checkpoint_callback is not None:
+            self.checkpoint_callback()
 
     async def request_permission(self, session_id: str, tool_call: Any, options: list[Any], **kwargs: Any) -> Any:
         from acp.schema import AllowedOutcome, RequestPermissionResponse
@@ -285,6 +347,7 @@ class AcpDockerRuntime:
         *,
         delivery: DeliveryContext | None = None,
         mediator_url: str | None = None,
+        checkpoint: JobCheckpointWriter | None = None,
     ) -> dict[str, Any]:
         client = RecordingClient()
         protocol_messages: list[dict[str, Any]] = []
@@ -318,10 +381,39 @@ class AcpDockerRuntime:
         command = "docker"
         args = self.docker_args(actor, job_id, delivery=delivery, mediator_url=mediator_url)
         process = None
-        stderr_task: asyncio.Task[str] | None = None
-        stderr_text = ""
         protocol_result: dict[str, Any] = {}
         failure: str | None = None
+
+        def current_usage_accounting() -> dict[str, Any]:
+            return build_usage_accounting(protocol_result.get("usage"), client.session_updates)
+
+        def write_checkpoint(stage: str, **fields: Any) -> None:
+            if checkpoint is None:
+                return
+            payload = {
+                "outcome": "running",
+                "exit_code": process.returncode if process is not None else None,
+                "error": failure,
+                "docker_command": [command, *args],
+                "protocol_result": protocol_result,
+                "usage_accounting": current_usage_accounting(),
+                "protocol_message_count": len(protocol_messages),
+                "protocol_methods": [
+                    str(message.get("message", {}).get("method", "response"))
+                    for message in protocol_messages
+                ],
+                "protocol_exchanges": protocol_messages,
+                "session_updates": client.session_updates,
+                "permission_requests": client.permission_requests,
+                "prompt_sha256": __import__("hashlib").sha256(prompt.encode("utf-8")).hexdigest(),
+            }
+            payload.update(fields)
+            checkpoint.write(stage, **payload)
+
+        write_checkpoint("acp-spawn-prepared")
+        client.checkpoint_callback = lambda: write_checkpoint("acp-session-progress")
+        stderr_task: asyncio.Task[str] | None = None
+        stderr_text = ""
         timed_out = False
 
         try:
@@ -329,7 +421,7 @@ class AcpDockerRuntime:
                 client,
                 command,
                 *args,
-                transport_kwargs={"shutdown_timeout": 0.5},
+                transport_kwargs={"shutdown_timeout": 5.0},
                 observers=[observer],
             ) as (connection, process):
                 if process.stderr is not None:
@@ -339,6 +431,7 @@ class AcpDockerRuntime:
                     stderr_task = asyncio.create_task(read_stderr())
 
                 async def drive_agent() -> dict[str, Any]:
+                    nonlocal protocol_result
                     initialized = await connection.initialize(
                         protocol_version=acp.PROTOCOL_VERSION,
                         client_info=Implementation(name="ai-factory-dispatcher", version="mp1213-fixture"),
@@ -364,12 +457,20 @@ class AcpDockerRuntime:
                         session_id=session.session_id,
                         prompt=[TextContentBlock(text=prompt)],
                     )
-                    return {
+                    captured = {
                         "protocol_version": initialized.protocol_version,
                         "session_id": session.session_id,
                         "stop_reason": response.stop_reason,
                         "usage": acp_json_value(response.usage),
                     }
+                    # MP-21 durability ordering: the completed session result
+                    # is persisted before the ACP transport teardown path is
+                    # entered. A teardown escalate/kill after this line can
+                    # destroy the process, but it cannot destroy the evidence
+                    # that the session completed or the usage already measured.
+                    protocol_result = captured
+                    write_checkpoint("acp-session-captured", protocol_result=captured)
+                    return captured
 
                 try:
                     protocol_result = await asyncio.wait_for(
@@ -380,9 +481,15 @@ class AcpDockerRuntime:
                     failure = f"job exceeded timeout_seconds={actor.runtime.timeout_seconds}"
                 except Exception as error:
                     failure = f"ACP/container interaction failed: {type(error).__name__}: {error}"
+                if protocol_result:
+                    write_checkpoint("acp-session-result-retained", protocol_result=protocol_result)
+                else:
+                    write_checkpoint("acp-session-incomplete", error=failure)
 
         except Exception as error:
             failure = failure or f"container spawn failed: {type(error).__name__}: {error}"
+
+        write_checkpoint("acp-transport-teardown-returned", error=failure)
 
         # The agent normally remains alive after returning its prompt response;
         # closing stdin in the transport context is what lets it exit. Wait for
@@ -422,8 +529,17 @@ class AcpDockerRuntime:
                     exit_code = None
             except Exception as error:
                 cleanup_result = {"error": f"{type(error).__name__}: {error}"}
+        session_completed = bool(protocol_result.get("stop_reason"))
+        teardown_death_after_completion = bool(session_completed and exit_code not in (None, 0))
         if timed_out:
             outcome = "timeout"
+        elif session_completed and failure is None:
+            # Completion durability semantic: once prompt response/usage have
+            # been captured, teardown process death is evidence about teardown,
+            # not evidence that the completed session failed. This specifically
+            # covers the ACP transport terminate/kill escalation measured in
+            # MP-20 while preserving the truthful exit code in the job record.
+            outcome = "exited"
         elif failure is not None and exit_code in (None, 0):
             outcome = "protocol-error"
         elif exit_code != 0:
@@ -456,6 +572,8 @@ class AcpDockerRuntime:
             "permission_requests": client.permission_requests,
             "container_stderr": stderr_text,
             "timeout_container_cleanup": cleanup_result,
+            "session_completed": session_completed,
+            "teardown_death_after_completion": teardown_death_after_completion,
             "prompt_sha256": __import__("hashlib").sha256(prompt.encode("utf-8")).hexdigest(),
         }
 
@@ -477,9 +595,23 @@ class AcpDockerRuntime:
         started = time.time()
         self.job_log_root.mkdir(parents=True, exist_ok=True)
         log_path = self.job_log_root / f"{job_id}.json"
+        checkpoint = JobCheckpointWriter(
+            log_path.with_suffix(".checkpoint.json"),
+            job_id=job_id,
+            actor=actor,
+            triggering_event_id=event_key,
+            attempt=attempt,
+        )
         try:
             details = asyncio.run(
-                self._run_async(actor, triggering_event, job_id, delivery=delivery, mediator_url=mediator_url)
+                self._run_async(
+                    actor,
+                    triggering_event,
+                    job_id,
+                    delivery=delivery,
+                    mediator_url=mediator_url,
+                    checkpoint=checkpoint,
+                )
             )
         except Exception as error:
             details = {
@@ -511,12 +643,8 @@ class AcpDockerRuntime:
                 },
             }
         )
-        temporary = log_path.with_suffix(".tmp")
-        serialized = json.dumps(details, ensure_ascii=True, indent=2, sort_keys=True) + "\n"
-        if delivery is not None:
-            serialized = _redact_harness_auth(serialized)
-        temporary.write_text(serialized, encoding="utf-8")
-        os.replace(temporary, log_path)
+        write_json_atomic(log_path, details, redact=delivery is not None)
+        checkpoint.write("host-runtime-finalized", **details)
         return JobResult(
             job_id=job_id,
             outcome=str(details["outcome"]),
@@ -525,4 +653,5 @@ class AcpDockerRuntime:
             log_path=log_path,
             started_at=started,
             finished_at=finished,
+            session_completed=bool(details.get("session_completed")),
         )
