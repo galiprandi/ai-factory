@@ -88,6 +88,23 @@ class DispatcherError(RuntimeError):
     """Visible dispatcher failure. Startup/operation fails closed rather than pretending health."""
 
 
+def find_pr_for_merge_recovery(*, repo: str, branch: str, secret: Any) -> dict[str, Any] | None:
+    """Read PR state for merge execution with open-first compatibility.
+
+    The normal mutation path still starts from the open-PR lookup. Only when
+    no open PR exists do we perform the all-state terminality read; this keeps
+    the recovery semantics live-GitHub grounded without weakening the normal
+    pre-merge interface.
+    """
+
+    open_pr = find_open_pr(repo=repo, branch=branch, secret=secret)
+    if open_pr is not None:
+        open_pr = dict(open_pr)
+        open_pr.setdefault("state", "open")
+        return open_pr
+    return find_pr_for_branch(repo=repo, branch=branch, secret=secret)
+
+
 def job_execution_succeeded(result: JobResult) -> bool:
     """Logical job success independent of post-completion teardown death.
 
@@ -1384,7 +1401,7 @@ class Dispatcher:
             }
 
         try:
-            pr = find_pr_for_branch(repo=repository, branch=branch, secret=secret)
+            pr = find_pr_for_merge_recovery(repo=repository, branch=branch, secret=secret)
         except AdapterError as error:
             cleanup_merger_input(context)
             return replace(result, outcome="merge-failed", error=f"pull request lookup failed: {error}"), None

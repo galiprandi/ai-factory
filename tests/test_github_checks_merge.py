@@ -281,3 +281,17 @@ class GetPrTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergeRecoveryTest(unittest.TestCase):
+    def test_already_merged_exact_head_is_idempotent_recovery_without_second_put(self):
+        document = pr_document(state="closed", merged=True)
+        document["merge_commit_sha"] = "ab" * 20
+        api = FakeChecksApi(pr=document)
+        result = merge_pr(
+            repo="o/r", pr_number=7, expected_head_sha=COMMIT, secret=make_secret(), api=api
+        )
+        self.assertTrue(result["merged"])
+        self.assertTrue(result["already_merged"])
+        self.assertEqual(result["merge_commit"], "ab" * 20)
+        self.assertFalse(any(r[0] == "PUT" for r in api.requests), "terminal recovery must not mutate GitHub again")

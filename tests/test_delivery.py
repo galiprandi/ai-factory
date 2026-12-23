@@ -20,6 +20,8 @@ from ai_factory_runtime.delivery import (
     DeliveryError,
     NonDeliveryError,
     build_prompt,
+    delivery_context_checkpoint,
+    delivery_context_from_checkpoint,
     finalize_delivery,
     prepare_delivery,
 )
@@ -189,6 +191,58 @@ class DeliveryLifecycleTest(unittest.TestCase):
             with self.assertRaisesRegex(DeliveryError, "credential scan"):
                 finalize_delivery(context, secret=secret)
             self.assertIsNone(fixture.ref_sha(f"refs/heads/{context.branch}"))
+
+    def test_delivery_context_checkpoint_roundtrip_is_credential_free(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture = RepoFixture(root)
+            event = make_triggering_event(str(fixture.bare))
+            actor = builder_actor()
+            assert actor is not None
+            secret = make_secret()
+            context = prepare_delivery(
+                actor=actor,
+                triggering_event=event,
+                job_id="job-checkpoint",
+                workdir_root=root / "workdirs",
+                secret=secret,
+            )
+            document = delivery_context_checkpoint(context)
+            serialized = json.dumps(document, sort_keys=True)
+            self.assertNotIn(secret.token, serialized)
+            recovered = delivery_context_from_checkpoint(document)
+            self.assertEqual(recovered.workdir, context.workdir)
+            self.assertEqual(recovered.branch, context.branch)
+            self.assertEqual(recovered.base_sha, context.base_sha)
+            self.assertEqual(recovered.routing.target_repository, context.routing.target_repository)
+
+    def test_finalize_delivery_marks_external_operation_windows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture = RepoFixture(root)
+            event = make_triggering_event(str(fixture.bare))
+            actor = builder_actor()
+            assert actor is not None
+            secret = make_secret()
+            context = prepare_delivery(
+                actor=actor,
+                triggering_event=event,
+                job_id="job-windows",
+                workdir_root=root / "workdirs",
+                secret=secret,
+            )
+            actor_commit(context.workdir, "hello.txt", "hello\n", name="ai-factory-builder", email="ai-factory-builder@ai-factory.local")
+            stages = []
+
+            def fake_open_pr(*, repo, branch, base, title, body, secret):
+                return {"created": True, "already_existed": False, "pr_number": 42, "pr_url": "https://example.test/pr/42", "branch": branch, "base": base}
+
+            with unittest.mock.patch("ai_factory_runtime.delivery.open_pr", side_effect=fake_open_pr):
+                finalize_delivery(context, secret=secret, checkpoint=lambda stage, **_fields: stages.append(stage))
+            self.assertIn("delivery-push-started", stages)
+            self.assertLess(stages.index("delivery-push-started"), stages.index("delivery-push-completed"))
+            self.assertLess(stages.index("delivery-open-pr-started"), stages.index("delivery-open-pr-completed"))
+            self.assertEqual(stages[-1], "delivery-finalized")
 
 
 class PromptTemplateTest(unittest.TestCase):

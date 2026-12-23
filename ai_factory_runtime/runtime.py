@@ -506,12 +506,16 @@ class AcpDockerRuntime:
 
         exit_code = process.returncode if process is not None else None
         cleanup_result = None
+        session_completed = bool(protocol_result.get("stop_reason"))
+        post_completion_teardown_death = bool(session_completed and exit_code not in (None, 0))
         # A timed-out agent may be blocked in user code and therefore never
-        # observe stdin EOF. The attached docker client exiting is not enough
-        # evidence that the daemon-side container stopped, so explicitly remove
-        # the uniquely named fixture job container. This is scoped only to the
-        # job name this runtime just created; it is not broad Docker mutation.
-        if timed_out:
+        # observe stdin EOF. Likewise, when the ACP transport kills the
+        # attached docker client after a completed session, the daemon-side
+        # container can outlive that client. The attached client exiting is
+        # not evidence that the uniquely named job container stopped, so
+        # explicitly remove only that container. This is not broad Docker
+        # mutation and it never touches unrelated workloads.
+        if timed_out or post_completion_teardown_death:
             container_name = f"ai-factory-job-{job_id}"
             try:
                 cleanup = subprocess.run(
@@ -527,12 +531,11 @@ class AcpDockerRuntime:
                     "stdout": cleanup.stdout.strip(),
                     "stderr": cleanup.stderr.strip(),
                 }
-                if cleanup.returncode == 0:
+                if timed_out and cleanup.returncode == 0:
                     exit_code = None
             except Exception as error:
                 cleanup_result = {"error": f"{type(error).__name__}: {error}"}
-        session_completed = bool(protocol_result.get("stop_reason"))
-        teardown_death_after_completion = bool(session_completed and exit_code not in (None, 0))
+        teardown_death_after_completion = post_completion_teardown_death
         if timed_out:
             outcome = "timeout"
         elif session_completed and failure is None:

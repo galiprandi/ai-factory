@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 from unittest.mock import patch
 
@@ -38,3 +39,90 @@ class RuntimeCommandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RuntimeDurabilityTest(unittest.TestCase):
+    def test_post_capture_teardown_sigkill_does_not_invalidate_session(self):
+        """ACP completion remains logically successful when teardown kills the process."""
+        import asyncio
+        import tempfile
+        from contextlib import asynccontextmanager
+        from pathlib import Path
+
+        class Response:
+            stop_reason = "end_turn"
+            usage = {"inputTokens": 11, "outputTokens": 7}
+
+        class Session:
+            session_id = "session-test"
+
+        class Initialized:
+            protocol_version = 1
+
+        class Connection:
+            async def initialize(self, **_kwargs):
+                return Initialized()
+
+            async def new_session(self, **_kwargs):
+                return Session()
+
+            async def prompt(self, **_kwargs):
+                return Response()
+
+        class Process:
+            returncode = -9
+            stderr = None
+
+        @asynccontextmanager
+        async def fake_spawn(*_args, **_kwargs):
+            yield Connection(), Process()
+
+        actor = load_actor_catalog().actors[0]
+        event = {"id": "12345678-1234-1234-1234-123456789abc", "data": {}}
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = AcpDockerRuntime(job_log_root=tmp, bootstrap_servers=[], output_topic="ai-factory.smoke.v1")
+            import socket
+            import _socket
+
+            # The offline runner hard-disables even local socketpairs, while
+            # asyncio requires one for its internal self-pipe. Restoring the
+            # interpreter primitive here permits no network access: it is a
+            # process-local asynchronous wakeup primitive only.
+            with patch("socket.socketpair", _socket.socketpair), patch("acp.spawn_agent_process", fake_spawn):
+                result = runtime.run_job(actor, event, attempt=1, job_id="durability-test")
+            self.assertEqual(result.outcome, "exited")
+            self.assertEqual(result.exit_code, -9)
+            self.assertTrue(result.session_completed)
+            final = json.loads((Path(tmp) / "durability-test.json").read_text())
+            checkpoint = json.loads((Path(tmp) / "durability-test.checkpoint.json").read_text())
+            self.assertTrue(final["teardown_death_after_completion"])
+            self.assertEqual(final["protocol_result"]["stop_reason"], "end_turn")
+            self.assertEqual(final["usage_accounting"]["token_measurement"]["input_tokens"], 11)
+            self.assertEqual(checkpoint["lifecycle_stage"], "host-runtime-finalized")
+            self.assertEqual(checkpoint["protocol_result"]["usage"], {"inputTokens": 11, "outputTokens": 7})
+
+    def test_usage_checkpoint_extraction_skips_checkpoint_only_when_final_exists(self):
+        import json as _json
+        import tempfile
+        from pathlib import Path
+        from scripts.economics.extract_usage_evidence import scan_roots
+
+        base = {
+            "job_id": "job-partial",
+            "triggering_event_id": "12345678-1234-1234-1234-123456789abc",
+            "actor_identity": "urn:ai-factory:actor:builder.test",
+            "protocol_exchanges": [],
+            "session_updates": [
+                {"session_id": "s", "update": {"sessionUpdate": "usage_update", "usage": {"inputTokens": 3, "outputTokens": 2}}}
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "job-partial.checkpoint.json").write_text(_json.dumps(base), encoding="utf-8")
+            measured, _raw, _skipped = scan_roots([root])
+            self.assertEqual(len(measured), 1)
+            self.assertEqual(measured[0]["artifact_kind"], "incremental-checkpoint")
+            (root / "job-partial.json").write_text(_json.dumps(base), encoding="utf-8")
+            measured, _raw, _skipped = scan_roots([root])
+            self.assertEqual(len(measured), 1)
+            self.assertNotIn("artifact_kind", measured[0])

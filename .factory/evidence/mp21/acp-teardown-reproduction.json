@@ -1,0 +1,38 @@
+{
+  "direct_slow_exit": {
+    "elapsed_seconds": 1.0057474619998175,
+    "pid": 513859,
+    "returncode": -9,
+    "signalled": true
+  },
+  "docker_cleanup": {
+    "available": true,
+    "cleanup": {
+      "command": [
+        "docker",
+        "rm",
+        "-f",
+        "ai-factory-mp21-teardown-repro-86299be28f"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "ai-factory-mp21-teardown-repro-86299be28f"
+    },
+    "inspect_after_transport": {
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "running true"
+    }
+  },
+  "docker_container_name": "ai-factory-mp21-teardown-repro-86299be28f",
+  "docker_slow_exit": {
+    "elapsed_seconds": 1.0058918939994328,
+    "pid": 513913,
+    "returncode": -9,
+    "signalled": true
+  },
+  "measured_at_unix": 1798068649.586644,
+  "mechanism": "real installed acp.transports.spawn_stdio_transport",
+  "schema_version": 1,
+  "shutdown_timeout_seconds": 0.5
+}

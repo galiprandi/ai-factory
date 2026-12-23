@@ -516,3 +516,27 @@ class GitHubApiRedactionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PushReconciliationTest(unittest.TestCase):
+    def test_repeat_push_is_remote_reconciled_and_non_mutating(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote = RepoFixture(root)
+            receipt = prepare_workdir(
+                repo=str(remote.bare), workdir=root / "work",
+                actor_name=ACTOR_NAME, actor_email=ACTOR_EMAIL, secret=make_secret(),
+            )
+            workdir = root / "work"
+            actor_commit(workdir, "src/app.py", "print('hello')\n")
+            first = push_branch(
+                workdir=workdir, branch="actor/reconcile", base_sha=receipt["base_sha"],
+                actor_name=ACTOR_NAME, actor_email=ACTOR_EMAIL, secret=make_secret(),
+            )
+            second = push_branch(
+                workdir=workdir, branch="actor/reconcile", base_sha=receipt["base_sha"],
+                actor_name=ACTOR_NAME, actor_email=ACTOR_EMAIL, secret=make_secret(),
+            )
+            self.assertEqual(first["head_sha"], second["head_sha"])
+            self.assertTrue(second["remote_reconciled"])
+            self.assertEqual(remote.ref_sha("refs/heads/actor/reconcile"), second["head_sha"])
