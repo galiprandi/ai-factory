@@ -6,7 +6,7 @@ Status: **completed experimental operation; implementation claim, not independen
 
 ### Public repository bootstrap
 
-The factory repository was pushed public as `galiprandi/ai-factory` with full history (103 commits at bootstrap) and default branch `main`. This was explicitly authorized experiment setup, not a factory lifecycle merge. Evidence: `.factory/journal/20261223-113113Z-mp19-bootstrap.md` and `bootstrap-receipt.json`.
+The factory repository was pushed public as `galiprandi/ai-factory` with the full **sanitized canonical** history (103 commits at bootstrap) and default branch `main`. Qualification: "full history" means every commit of the sanitized canonical lineage. Before publication, the original MP-11-era history — which accidentally contained `.browser-profile/` browser state — was rewritten with explicit user authorization, so original pre-rewrite SHAs (e.g. `fac2617`) do not exist on GitHub. The rewrite and its authorization are disclosed in `.factory/journal/20261223-141932Z-disclosure-mp11-history-rewrite-authorization.md`. This was explicitly authorized experiment setup, not a factory lifecycle merge. Evidence: `.factory/journal/20261223-113113Z-mp19-bootstrap.md` and `bootstrap-receipt.json`.
 
 The repository hygiene scan before operation found:
 

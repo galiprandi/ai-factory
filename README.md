@@ -26,6 +26,26 @@ MP-15 closes the quality loop: the Auditor. When the Builder emits `implementati
 
 MP-19 makes this factory repository public as `galiprandi/ai-factory` and exercises self-modification in regime. Repository-owned validation (`validate.sh` plus the GitHub Actions workflow) was introduced as disclosed one-time bootstrap; after that, two small factory-improvement pitches flowed through the same builder → auditor → CI → merger lifecycle on this repository. The first self-modification was arbitrated as an automatic merge; the second was escalated by the merger as infrastructure-significant and integrated only after explicit human review, manual merge, and bus-recorded resolution. During self-modification the running local machinery is never silently mutated in place: remote-main advancement is pulled only at explicit operator sync points with no job container active, actor images are rebuilt only at those points, and dispatcher-resident configuration remains the catalog loaded at process start until a deliberate restart. The round evidence and limitations live in [`.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md`](.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md).
 
+## MP-19 self-modification — broken-machinery recovery path
+
+The factory never self-heals. If a self-merge breaks the machinery, the operator is always the recovery agent; no automated rollback exists or is planned.
+
+Detecting breakage after a self-merge:
+
+- `./validate.sh` fails on the updated local main where it previously passed;
+- the dispatcher crash-loops, fails at startup, or jobs die immediately after launch (inspect the dispatcher log and the per-job logs retained by the runtime);
+- the ingestion API or other long-running components fail in the same way.
+
+Manual fallback procedure:
+
+1. Stop the machinery: terminate the dispatcher and the ingestion API; confirm no job container remains active (`docker ps`).
+2. Restore last-known-good main: `git revert` the offending merge commit, or — for the local-only laboratory before anything else depends on the bad commit — `git reset --hard` to the last-known-good main SHA recorded in the experiment evidence (sync-point logs under `.factory/evidence/mp19/` record the exact fast-forward sequence). Never force-push over public history that downstream evidence references.
+3. Rebuild the actor images and reinstall/refresh runtime dependencies exactly as the ordinary operator sync point does.
+4. Restart the machinery, confirm the dispatcher replays/reconciles cleanly, and run `./validate.sh` green before approving any new pitch.
+5. Journalize the breakage and the recovery: what broke, which commit caused it, and the exact fallback actions taken.
+
+The escalation path exists precisely because of this posture: a merger escalation is never a failure of the experiment — it is the machinery correctly deferring recovery-significant judgment to the human.
+
 ## MP-11 minimal GitHub adapter
 
 MP-11 implements the trust-boundary architecture journalized in
