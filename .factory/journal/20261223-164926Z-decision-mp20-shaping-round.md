@@ -29,3 +29,27 @@ Conclusion: ACP-native measurement is viable; coverage variance across harnesses
 ## Addendum 4: cost-field hypothesis falsified (user-hypothesized, tested)
 
 User hypothesized devin's empty cost field might be an artifact of the free model tier (swe-2-1-medium is Free per `devin models`). Tested with swe-2-1-medium-priority (paid: $0.5/1M input, $2.5/1M output): cost field STILL None. Conclusion: devin cli does not populate the ACP cost field regardless of model pricing tier — a harness coverage finding. Nuance: cost remains computable without violating no-fallback, because token counts ARE ACP-reported data and model pricing is public (`devin models` output) — conversion is arithmetic over standard-reported data with disclosed pricing source, not estimation substituting for missing standard data.
+
+## Addendum 5: deep harness exploration — actor visibility (user-directed)
+
+User redirected the exploration: not just cost — visibility INTO what happens inside each actor. Deep probe of all locally available ACP harnesses with a tool-use-forcing prompt (file creation), auto-approved permissions, full update stream capture. Probe artifacts: /tmp/acp-probe/results/*.json (ephemeral).
+
+### Coverage matrix (probe date 2026-12-23)
+
+| harness | tokens | cost | thought chunks | tool calls w/ detail | modes/config | auth status |
+|---|---|---|---|---|---|---|
+| devin cli (swe-2-1-medium) | YES incl. cached | NO (None always, any tier) | YES | YES (title, kind, embedded content) | YES richest (config_option_update, current_mode_update) | works |
+| opencode v2.5.1 | YES fullest (thought+cached) | YES native USD | YES detailed reasoning | YES (name, kind, raw input) | basic | works |
+| agy | YES fullest incl. cached write | NO | YES verbose reasoning | YES (name, locations w/ paths) | basic | works |
+| auggie | — | — | — | — | — | BLOCKED: requires `auggie auth login` (no account configured) |
+
+### Update types observed across harnesses
+
+agent_message_chunk, agent_thought_chunk, tool_call (start), tool_call_update (progress/completion), usage_update, session_info_update, available_commands_update, config_option_update, current_mode_update, permission_request. This is a full behavioral stream: reasoning text, every tool invocation with parameters/locations, outcomes, token consumption — the complete inside-the-actor picture.
+
+### Key facts for the factory
+
+1. The factory runtime ALREADY captures the raw stream: `client.session_updates` and `permission_requests` land in the job record (runtime.py:448-449) — but nothing consumes/distills them. Visibility exists in raw form; there is no extraction, no accounting, no behavioral summary.
+2. Token accounting is uniform across all probeable harnesses — the economics measurement is harness-agnostic in practice, not just theory.
+3. Cost is opencode-only; per-harness coverage variance is confirmed data.
+4. Vendor metadata differs (devin uses cognition.ai/* field_meta keys) — distillation must treat field_meta as vendor-specific enrichment, core schema as the portable layer.
