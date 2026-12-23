@@ -1,6 +1,6 @@
-# MP-19 experiment account — stopped at the credential boundary
+# MP-19 experiment account — incomplete
 
-Status: **incomplete by deliberate Builder stop**. This is a factual account of what was executed before the blocker, not acceptance evidence and not a completed MP-19 experiment.
+Status: **incomplete by deliberate Builder stops**. Round 1 stopped at the credential boundary. Round 2 stopped before any machinery operation because the approved MP-19 pitch artifact lacks the empirical done-criteria section that the implementation input says defines completion. This is a factual account, not acceptance evidence and not a completed MP-19 experiment.
 
 ## Executed
 
@@ -48,3 +48,11 @@ The only remote-main advancement is the disclosed validation bootstrap squash me
 ## Honest limitation/deviation
 
 The original intent was to follow MP-16/17 exactly: push non-workflow setup content through the adapter PAT and only the workflow commit through operator SSH. Because the PAT cannot write ai-factory at all, both setup commits were pushed through operator SSH and PR creation/merge used operator `gh` authentication. This is acceptable only as disclosed one-time bootstrap setup; it is not evidence that factory lifecycle writes work. The self-improvement series was therefore not attempted.
+
+## Round 2 pre-operation stop — missing empirical done criteria
+
+The round-2 implementation input instructed the Builder to read `.factory/pitches/mp19-self-modification.pitch.md` first and stated that section 11 defines the empirical done criteria. The approved artifact contradicts that input: it is 64 lines long, ends at `## 10. Rejection criteria`, and contains no section 11. Git history contains only the original pitch commit `7e65f0c` for this file, and a history search found no version containing section 11 or the phrase "empirical done".
+
+Machine evidence: `pitch-structure-check-round2.txt`.
+
+Because the empirical done criteria are part of the approved completion contract, the Builder did not infer them from the implementation prompt or from neighboring journal entries. Per post-pitch custody, this is a wrong/incomplete/contradicted pitch condition requiring Shaper/User resolution rather than Builder improvisation. Consequently, round 2 did not re-run the PAT write probe, start the ingestion API or dispatcher, ingest imp01/imp02, create any branch or PR, run any builder/auditor/merger job, mutate the bus, or change runtime machinery. No new lifecycle events exist for MP-19.

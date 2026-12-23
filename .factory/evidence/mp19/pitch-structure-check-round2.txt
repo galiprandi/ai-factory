@@ -1,0 +1,32 @@
+# MP-19 pitch structure check (round 2 pre-operation)
+
+Command: wc -l .factory/pitches/mp19-self-modification.pitch.md
+64 .factory/pitches/mp19-self-modification.pitch.md
+
+Command: grep -n "^## " .factory/pitches/mp19-self-modification.pitch.md
+3:## 1. Validated final objective
+7:## 2. Problem and evidence
+11:## 3. Appetite: scope budget
+23:## 4. High-level conceptual solution
+27:## 5. Included scope
+33:## 6. No-gos
+42:## 7. Critical constraints
+49:## 8. Builder freedoms
+56:## 9. Rabbit holes and unknowns
+62:## 10. Rejection criteria
+
+Command: tail -8 .factory/pitches/mp19-self-modification.pitch.md
+
+- Self-modification merges may invalidate assumptions of the running system mid-experiment — sync discipline is the mitigation, honest reportage the requirement.
+- The factory repo's test suite as CI validation is fast but the workflow bootstrap itself is a workflow-file pitch — the workflow-scope push limitation (journalized MP-16/17) may bite; honest handling documented.
+- Arbiter behavior on reflexive diffs is genuinely unpredictable — escalation storms or rubber-stamping are both findings.
+
+## 10. Rejection criteria
+
+Audit rejects if: the public repo contains secrets or sensitive data; any self-merge happens without both verified signals; the arbiter is bypassed or biased; divergence produces silent state confusion; any experiment chain is unaccounted; evidence is fabricated.
+
+Command: git log --oneline --all -- .factory/pitches/mp19-self-modification.pitch.md
+7e65f0c MP-19: shaping decisions + pitch draft
+
+History grep for section 11 / empirical done criteria:
+no matches
