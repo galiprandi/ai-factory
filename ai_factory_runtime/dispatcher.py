@@ -119,6 +119,7 @@ CAUSED_OUTPUT_FACT_TYPES = frozenset(
     | MERGE_COMPLETED_TYPES
     | INTAKE_VERDICT_TYPES
 )
+GENERATION_BOUNDARY_UNSET = object()
 
 
 class DispatcherError(RuntimeError):
@@ -151,6 +152,99 @@ def job_execution_succeeded(result: JobResult) -> bool:
     """
 
     return result.outcome == "exited" and (result.exit_code == 0 or result.session_completed)
+
+
+def _gatekeeper_uncertainty_intervention_ids(documents: list[dict[str, Any]], submission_id: str) -> set[str]:
+    """Normalized ids of the subject-idempotent uncertainty interventions for one submission."""
+
+    uncertainty_subject = f"gatekeeper-uncertainty/{submission_id}"
+    intervention_ids: set[str] = set()
+    for document in documents:
+        if not isinstance(document, dict):
+            continue
+        if document.get("type") == INTERVENTION_REQUESTED and document.get("subject") == uncertainty_subject:
+            intervention_id = document.get("id")
+            if isinstance(intervention_id, str):
+                try:
+                    intervention_ids.add(normalize_event_id(intervention_id))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+    return intervention_ids
+
+
+def _is_gatekeeper_uncertainty_resolution(document: dict[str, Any], intervention_ids: set[str]) -> bool:
+    if document.get("type") != INTERVENTION_RESOLVED:
+        return False
+    causation = document.get("causationid")
+    if not isinstance(causation, str):
+        return False
+    try:
+        return normalize_event_id(causation) in intervention_ids
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+def select_gatekeeper_redispatch_boundary(
+    documents: list[dict[str, Any]],
+    submission_id: str,
+    expected_types: set[str],
+) -> str | None:
+    """Select the resolution event that opened the current gatekeeper generation.
+
+    Generation zero (before any human-approved redispatch) has boundary
+    ``None``. The first resolution ordered after an unresolved uncertain
+    verdict supersedes that verdict and opens the next generation; its event id
+    is the durable causal boundary of every execution/checkpoint belonging to
+    that generation. Additional resolutions observed while the generation is
+    still waiting for its next uncertain verdict do not rekey it: they cannot
+    supersede a verdict that does not exist yet. When the next uncertain
+    verdict arrives, the generation becomes active again and a later resolution
+    may open the following generation.
+
+    This is the same ordering discipline as
+    :func:`select_effective_gatekeeper_verdict`, projected to a recovery key.
+    It lets checkpoint recovery distinguish a completed artifact of the current
+    generation from an artifact whose judgment a human has already superseded.
+    """
+
+    intervention_ids = _gatekeeper_uncertainty_intervention_ids(documents, submission_id)
+    active_unresolved_uncertain = False
+    boundary: str | None = None
+    for document in documents:
+        if not isinstance(document, dict):
+            continue
+        if document.get("type") in expected_types:
+            causation = document.get("causationid")
+            if (
+                isinstance(causation, str)
+                and same_uuid(causation, submission_id)
+                and document.get("data", {}).get("verdict") == "uncertain"
+                and not active_unresolved_uncertain
+            ):
+                # Duplicate uncertain writes inside one unresolved generation do
+                # not open a new generation; the first one remains the active
+                # judgment until a resolution supersedes it.
+                active_unresolved_uncertain = True
+            continue
+        if active_unresolved_uncertain and _is_gatekeeper_uncertainty_resolution(document, intervention_ids):
+            resolution_id = document.get("id")
+            if isinstance(resolution_id, str):
+                try:
+                    boundary = normalize_event_id(resolution_id)
+                except (ValueError, TypeError, AttributeError):
+                    boundary = resolution_id
+            else:
+                boundary = None
+            active_unresolved_uncertain = False
+    return boundary
+
+
+def same_optional_event_id(left: Any, right: Any) -> bool:
+    """Compare nullable generation-boundary event ids without type confusion."""
+
+    if left is None or right is None:
+        return left is None and right is None
+    return isinstance(left, str) and isinstance(right, str) and same_uuid(left, right)
 
 
 def select_effective_gatekeeper_verdict(
@@ -769,6 +863,25 @@ class Dispatcher:
                 return document
         return None
 
+    def scan_gatekeeper_terminality(self, actor: ActorEntry, *, causation_id: str) -> tuple[dict[str, Any] | None, str | None]:
+        """Scan bus order once and return ``(effective verdict, generation boundary)``.
+
+        The two projections must come from the same ordered bus snapshot:
+        reconciliation chooses the effective terminal verdict, while recovery
+        keys checkpoint reuse to the resolution generation that verdict
+        terminality implies. Reading them independently could mix causal
+        generations across a scan boundary.
+        """
+
+        scanned = self._scan_bus_events()
+        documents = [getattr(item, "document", item) for item in scanned]
+        documents = [document for document in documents if isinstance(document, dict)]
+        expected = self._compatible_completion_types(actor)
+        return (
+            select_effective_gatekeeper_verdict(documents, str(causation_id), expected),
+            select_gatekeeper_redispatch_boundary(documents, str(causation_id), expected),
+        )
+
     def scan_effective_gatekeeper_verdict(self, actor: ActorEntry, *, causation_id: str) -> dict[str, Any] | None:
         """Bus scan that selects the effective terminal verdict for one intake submission.
 
@@ -780,10 +893,8 @@ class Dispatcher:
         verdicts remain effective reconciliation targets.
         """
 
-        scanned = self._scan_bus_events()
-        documents = [getattr(item, "document", item) for item in scanned]
-        documents = [document for document in documents if isinstance(document, dict)]
-        return select_effective_gatekeeper_verdict(documents, str(causation_id), self._compatible_completion_types(actor))
+        effective, _boundary = self.scan_gatekeeper_terminality(actor, causation_id=causation_id)
+        return effective
 
     def _failure_outcome(self, result: JobResult) -> str:
         if job_execution_succeeded(result):
@@ -935,8 +1046,9 @@ class Dispatcher:
         lifecycle_kind: str,
         context_loader: Callable[[dict[str, Any]], Any],
         verdict_filename: str,
+        required_generation_boundary: str | None | object = GENERATION_BOUNDARY_UNSET,
     ) -> tuple[Any, JobResult, dict[str, Any], Path] | None:
-        """Find durable post-session work for an interrupted audit/merger job.
+        """Find durable post-session work for an interrupted verdict-artifact job.
 
         MP-21 audit correction: the same checkpoint-first recovery discipline
         as the builder git-delivery path, generalized to the verdict-artifact
@@ -954,6 +1066,15 @@ class Dispatcher:
         completed reusable work exists. Only the mechanical registration/
         publication steps resume; the stochastic agent is never re-executed
         for work whose verdict was already captured.
+
+        Gatekeeper callers additionally pass the bus-derived redispatch
+        generation boundary. A checkpoint whose recorded boundary differs is
+        inert even when every MP-21 artifact survives: it belongs to a verdict
+        generation superseded by human resolution, and reusing it would
+        resurrect a judgment the human explicitly ordered beyond. Legacy
+        generation-zero checkpoints have no boundary field and therefore match
+        only the unresolved initial generation (``None``), never a
+        post-resolution generation.
         """
 
         candidates: list[tuple[float, dict[str, Any], dict[str, Any], Path]] = []
@@ -962,6 +1083,15 @@ class Dispatcher:
             if not lifecycle:
                 continue
             if lifecycle.get("lifecycle_kind") != lifecycle_kind:
+                continue
+            if required_generation_boundary is not GENERATION_BOUNDARY_UNSET and not same_optional_event_id(
+                lifecycle.get("generation_boundary_event_id"), required_generation_boundary
+            ):
+                # The artifact may be perfectly durable and still be causally
+                # inert: durability evidence proves work completed, but only
+                # terminality/generation identity proves that reusing it is
+                # still the effective judgment rather than resurrection of a
+                # superseded one.
                 continue
             context_doc = lifecycle.get("session_context")
             if not isinstance(context_doc, dict):
@@ -2193,7 +2323,7 @@ class Dispatcher:
         # folding the old judgment back in would make that resolution
         # impossible to execute.
         try:
-            existing_completion = self.scan_effective_gatekeeper_verdict(actor, causation_id=event_key)
+            existing_completion, generation_boundary = self.scan_gatekeeper_terminality(actor, causation_id=event_key)
         except Exception as error:
             return pre_failure(
                 "completion-reconciliation-failed",
@@ -2255,6 +2385,7 @@ class Dispatcher:
             lifecycle_kind="gatekeeper",
             context_loader=gatekeeper_context_from_checkpoint,
             verdict_filename=GATEKEEPER_VERDICT_FILENAME,
+            required_generation_boundary=generation_boundary,
         )
         lifecycle_state: dict[str, Any]
         if recovered is not None:
@@ -2287,6 +2418,7 @@ class Dispatcher:
                 "job_id": job_id,
                 "triggering_event_id": event_key,
                 "attempt": attempt,
+                "generation_boundary_event_id": generation_boundary,
                 "session_context": gatekeeper_context_checkpoint(context),
                 "stage_history": [],
             }
