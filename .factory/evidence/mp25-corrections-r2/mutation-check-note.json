@@ -1,0 +1,5 @@
+{
+  "procedure": "git stash push -- ai_factory_runtime/dispatcher.py (temporarily restoring the round-1 unfixed dispatcher), run tests/test_mp25_redispatch_reconciliation.py, restore the fixed dispatcher with git stash pop",
+  "result": "3 of 5 (FAIL lines: test_human_redispatch_after_uncertain_resolution_reexecutes_gatekeeper, test_ambiguous_verdict_after_redispatch_still_reconciles_without_third_run, test_repeated_uncertain_generations_each_redispatch_reexecutes) redispatch-reconciliation tests FAIL against the unfixed dispatcher and all 5 pass against the fixed one; the 2 pure-retry reconciliation tests pass in both because that original protection was never defective",
+  "meaning": "the new fault-injection tests would have caught the round-1 regression empirically"
+}
