@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-22 deploy-time validation catalog selecting pi-acp as builder while auditor and merger remain devin. Harness selection is a catalog choice because the catalog uniqueness invariant permits exactly one actor per event type. Authentication locations are declarative runtime injection configuration and carry no credential values. The pi-acp builder additionally mounts the host pi provider catalog and the existing local LiteLLM credential file it references so the declared lenovo provider remains selected inside the container; no credential value is present in this catalog.",
+  "description": "MP-22 deploy-time validation catalog selecting pi-acp as builder while auditor and merger remain devin. Harness selection is a catalog choice because the catalog uniqueness invariant permits exactly one actor per event type. Authentication locations are declarative runtime injection configuration and carry no credential values.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -48,14 +48,6 @@
           {
             "host_path": "~/.pi/agent/auth.json",
             "container_path": "/home/builder/.pi/agent/auth.json"
-          },
-          {
-            "host_path": "~/.pi/agent/models.json",
-            "container_path": "/home/builder/.pi/agent/models.json"
-          },
-          {
-            "host_path": "~/.config/devin/secrets/litellm-local-agents-key",
-            "container_path": "/home/galiprandi/.config/devin/secrets/litellm-local-agents-key"
           }
         ]
       },
