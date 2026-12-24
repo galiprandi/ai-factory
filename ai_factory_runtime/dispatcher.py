@@ -2060,6 +2060,66 @@ class Dispatcher:
                 finished_at=finished,
             ), None
 
+        # Bus reality is the causal witness for verdict publication. A
+        # producer acknowledgment timeout is explicitly ambiguous: the verdict
+        # may already have reached the bus even though the publish call failed.
+        # Reconcile that reality before any repeated preparation/agent work.
+        # This check runs on every gatekeeper execution, not only dispatcher
+        # startup, because completion-emission-failed retries otherwise re-enter
+        # here directly from persisted scheduling state.
+        try:
+            existing_completion = self.scan_completion(triggering_event, actor, causation_id=event_key)
+        except Exception as error:
+            return pre_failure(
+                "completion-reconciliation-failed",
+                f"cannot verify whether an intake verdict already reached the bus; refusing duplicate-risk execution: {type(error).__name__}: {error}",
+            )
+        if existing_completion is not None:
+            finished = self._now()
+            self.config.job_log_root.mkdir(parents=True, exist_ok=True)
+            log_path = self.config.job_log_root / f"{job_id}.json"
+            write_json_atomic(
+                log_path,
+                {
+                    "schema_version": 1,
+                    "job_id": job_id,
+                    "outcome": "exited",
+                    "exit_code": 0,
+                    "error": None,
+                    "actor_catalog_identity": actor.catalog_identity,
+                    "actor_identity": actor.actor_urn,
+                    "triggering_event_id": event_key,
+                    "attempt": attempt,
+                    "lifecycle_stage": "gatekeeper-bus-reconciled-existing-verdict",
+                    "reconciled_completion_event_id": existing_completion["id"],
+                    "usage_accounting": {
+                        "measurement_rule": "existing bus verdict reconciled before retry; no agent session executed in this attempt",
+                        "token_measurement": {"basis": "marginal-attempt", "total_tokens": 0, "input_tokens": 0, "output_tokens": 0},
+                    },
+                },
+            )
+            self.log(
+                "gatekeeper-existing-verdict-reconciled-before-retry",
+                triggering_event_id=event_key,
+                attempt=attempt,
+                completion_event_id=existing_completion["id"],
+                verdict=existing_completion.get("data", {}).get("verdict"),
+            )
+            return JobResult(
+                job_id=job_id,
+                outcome="exited",
+                exit_code=0,
+                error=None,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+                session_completed=False,
+            ), {
+                "verdict_event": existing_completion,
+                "verdict": existing_completion.get("data", {}).get("verdict"),
+                "bus_reconciled": True,
+            }
+
         try:
             secret = load_pat_secret()
         except SecretUnavailableError as error:
@@ -2585,15 +2645,27 @@ class Dispatcher:
         data = verdict_event.get("data", {})
         verdict = data.get("verdict")
         if verdict == "buildable":
+            # Positive triggering is submission-scoped, not verdict-scoped.
+            # Ack-timeout ambiguity or a retried semantic judgment can produce
+            # two distinct verdict facts for the same submission. Each verdict
+            # has a different id, so causation-only dedupe is insufficient.
+            # The stable bus subject ``intake-build/<submission-id>`` is the
+            # idempotence key: at most one positive-trigger pitch may exist for
+            # one submission, regardless of which positive verdict caused it.
+            positive_subject = f"intake-build/{submission_event['id']}"
             scanned = self._scan_bus_events()
             existing: list[dict[str, Any]] = []
             for item in scanned:
                 document = getattr(item, "document", item)
                 if not isinstance(document, dict):
                     continue
-                if document.get("type") == PITCH_APPROVED and isinstance(document.get("causationid"), str) and same_uuid(
+                if document.get("type") != PITCH_APPROVED:
+                    continue
+                same_subject = document.get("subject") == positive_subject
+                same_verdict_causation = isinstance(document.get("causationid"), str) and same_uuid(
                     str(document.get("causationid")), str(verdict_event["id"])
-                ):
+                )
+                if same_subject or same_verdict_causation:
                     existing.append(document)
             if existing:
                 pitch_event = existing[0]
