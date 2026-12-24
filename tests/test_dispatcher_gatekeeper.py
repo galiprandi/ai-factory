@@ -273,6 +273,60 @@ class GatekeeperLifecycleTest(unittest.TestCase):
             self.assertEqual(emitted["data"]["verdict"], "buildable")
             self.assertEqual(emitted["data"]["acp_session_metadata"], metadata)
 
+    def test_execute_record_uncertain_verdict_reaches_terminal_human_intervention(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            submission = submission_event()
+            context = self.context(tmp, submission, [])
+            artifact = {
+                "verdict": "uncertain",
+                "summary": "Repository evidence leaves a genuine sufficiency judgment call.",
+                "feedback": [
+                    {
+                        "kind": "uncertainty",
+                        "message": "The boundary may or may not be sufficient depending on an unstated interpretation.",
+                        "action": "A human must choose the intended interpretation or ask the submitter to sharpen it.",
+                    }
+                ],
+                "reviewed_submission_id": submission["id"],
+                "base_commit": context.base_commit,
+            }
+            scan_events = [submission]
+
+            class Pub:
+                def __init__(self):
+                    self.published = []
+
+                def publish(self, event):
+                    self.published.append(event)
+                    scan_events.append(event)
+                    return type("Delivery", (), {"topic": "ai-factory.smoke.v1", "partition": 0, "offset": len(scan_events)})()
+
+            class Runtime:
+                def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+                    (delivery.workdir / VERDICT_FILENAME).write_text(json.dumps(artifact), encoding="utf-8")
+                    log = Path(tmp) / "job-logs" / "uncertain.json"
+                    log.parent.mkdir(parents=True, exist_ok=True)
+                    log.write_text("{}", encoding="utf-8")
+                    return JobResult("uncertain-job", "exited", 0, None, log, 100.0, 101.0, session_completed=True)
+
+            pub = Pub()
+            dispatcher, _unused = make_dispatcher(tmp, scanned=scan_events, publisher=pub, runtime=Runtime())
+            # Replace the fixed iterator factory with one that sees publications appended during execution.
+            dispatcher._replay_scanner = lambda: iter(scan_events)
+            with unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), unittest.mock.patch(
+                "ai_factory_runtime.dispatcher.prepare_gatekeeper_input", return_value=context
+            ), unittest.mock.patch("ai_factory_runtime.dispatcher.HelpRequestMediator", FakeMediator):
+                self.assertEqual(dispatcher.handle_event(submission), "accepted")
+                outcome = dispatcher.process_one_due_job()
+            self.assertEqual(outcome, "escalated")
+            record = dispatcher.store.records[submission["id"]]
+            self.assertEqual(record["status"], "escalated")
+            types = [event["type"] for event in pub.published]
+            self.assertEqual(types.count("ai_factory.intake.verdict_recorded.v1"), 1)
+            self.assertEqual(types.count(INTERVENTION_REQUESTED), 1)
+            self.assertNotIn(PITCH_APPROVED, types)
+            self.assertIn("uncertain", pub.published[0]["data"]["verdict"])
+
     def test_prohibited_semantic_verdict_language_is_non_delivery_and_emits_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             submission = submission_event()
