@@ -40,15 +40,20 @@ class InMemoryBus:
 class AmbiguousOncePublisher:
     """Transport fault injector: first verdict write lands, then ack is lost."""
 
-    def __init__(self, bus: InMemoryBus):
+    def __init__(self, bus: InMemoryBus, *, land_before_error: bool = True):
         self.bus = bus
         self.published = []
         self.verdict_fault_pending = True
+        self.land_before_error = land_before_error
 
     def publish(self, event):
+        should_fault = event.get("type") == "ai_factory.intake.verdict_recorded.v1" and self.verdict_fault_pending
+        if should_fault and not self.land_before_error:
+            self.verdict_fault_pending = False
+            raise EventPublishError("injected publication failure before any broker write")
         self.bus.events.append(event)
         self.published.append(event)
-        if event.get("type") == "ai_factory.intake.verdict_recorded.v1" and self.verdict_fault_pending:
+        if should_fault:
             self.verdict_fault_pending = False
             raise EventPublishError(
                 "injected acknowledgment timeout after broker write; the publish outcome is unknown"
@@ -184,6 +189,44 @@ class AmbiguousPublicationFaultInjectionTest(unittest.TestCase):
                 "gatekeeper-bus-reconciled-existing-verdict",
                 lifecycle_logs[-1].read_text(encoding="utf-8"),
             )
+
+
+    def test_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            submission = submission_event(number=7331)
+            artifact = {
+                "verdict": "buildable",
+                "summary": "Concrete bounded change; repository evidence is sufficient.",
+                "feedback": [],
+                "reviewed_submission_id": submission["id"],
+                "base_commit": "0123456789abcdef0123456789abcdef01234567",
+            }
+            bus = InMemoryBus([submission])
+            publisher = AmbiguousOncePublisher(bus, land_before_error=False)
+            runtime = RecordingSemanticRuntime(tmp, artifact)
+            dispatcher = make_correction_dispatcher(tmp, bus, publisher, runtime)
+
+            def prepare_boundary(*, triggering_event, job_id, workdir_root, secret):
+                return self.make_context(tmp, triggering_event)
+
+            with unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), unittest.mock.patch(
+                "ai_factory_runtime.dispatcher.prepare_gatekeeper_input", side_effect=prepare_boundary
+            ), unittest.mock.patch("ai_factory_runtime.dispatcher.HelpRequestMediator", FakeMediator):
+                self.assertEqual(dispatcher.handle_event(submission), "accepted")
+                self.assertEqual(dispatcher.process_one_due_job(), "retry-scheduled")
+                self.assertEqual(
+                    sum(event.get("type") == "ai_factory.intake.verdict_recorded.v1" for event in bus.events),
+                    0,
+                    "this inverse injection must fail before the write reaches bus reality",
+                )
+                second = dispatcher.execute_record(dispatcher.store.records[submission["id"]])
+
+            self.assertEqual(second, "succeeded")
+            self.assertEqual(len(runtime.calls), 2, "a verdict that truly never reached the bus must be retried")
+            verdicts = [event for event in bus.events if event.get("type") == "ai_factory.intake.verdict_recorded.v1"]
+            pitches = [event for event in bus.events if event.get("type") == PITCH_APPROVED]
+            self.assertEqual(len(verdicts), 1)
+            self.assertEqual(len(pitches), 1)
 
     def test_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,0 +1,25 @@
+{
+  "all_reproduced": true,
+  "checked_at": "2026-12-24T21:52:31Z",
+  "economics_analysis_comparison": "identical except generated_at timestamp",
+  "economics_analysis_identical_except_generated_at": true,
+  "files": {
+    "economics_tables": {
+      "byte_identical": true,
+      "committed_sha256": "b4ebefd062bbb782adee0b3d58218df70536af8ea62e0fb830030790abcd5f4a",
+      "reproduced_sha256": "b4ebefd062bbb782adee0b3d58218df70536af8ea62e0fb830030790abcd5f4a"
+    },
+    "usage_raw": {
+      "byte_identical": true,
+      "committed_sha256": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
+      "reproduced_sha256": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f"
+    },
+    "usage_summary": {
+      "byte_identical": true,
+      "committed_sha256": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6",
+      "reproduced_sha256": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6"
+    }
+  },
+  "reproduction_directory_ephemeral": "/tmp/mp25corr-econ",
+  "schema_version": 1
+}

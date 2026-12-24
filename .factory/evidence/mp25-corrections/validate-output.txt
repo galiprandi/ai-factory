@@ -1,0 +1,1 @@
+NO-NETWORK OFFLINE EVIDENCE: PASS (all offline tests passed with Python-level network access hard-disabled)

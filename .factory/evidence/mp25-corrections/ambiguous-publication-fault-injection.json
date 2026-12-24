@@ -1,0 +1,58 @@
+{
+  "dispatcher_sha256": "55d5a3c58591522dd4a10408f5ff78d8d1a3470284c8a61711ca10d1a8e84481",
+  "evidence_kind": "mp25 ambiguous publication offline fault injection",
+  "generated_at": "2026-12-24T21:52:02Z",
+  "injection_honesty": "the verdict fact is appended to shared bus reality before EventPublishError is raised, reproducing an acknowledgment timeout whose write actually landed; dispatcher retry/reconciliation/outcome code is not mocked",
+  "network": "not used; the transport is an append-first/raise-after in-memory fault injector and the normal offline runner separately hard-disables Python network access",
+  "scenarios": [
+    {
+      "injected_fault": "first positive verdict publish lands in bus reality, then acknowledgment is reported unknown",
+      "required_observations": [
+        "first execution schedules retry",
+        "retry performs no repository preparation",
+        "retry performs no semantic agent rerun",
+        "exactly one intake verdict fact exists",
+        "exactly one pitch.approved exists",
+        "dispatcher record terminates succeeded"
+      ],
+      "test": "test_ack_timeout_after_verdict_write_reconciles_bus_before_retry_and_emits_one_pitch"
+    },
+    {
+      "injected_fault": "first verdict publication fails before any bus write",
+      "required_observations": [
+        "retry does execute the agent again",
+        "exactly one intake verdict fact exists after retry",
+        "exactly one pitch.approved exists"
+      ],
+      "test": "test_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch"
+    },
+    {
+      "injected_fault": "two distinct positive verdict ids already exist for one submission",
+      "required_observations": [
+        "first outcome creates the pitch",
+        "second outcome is suppressed by stable intake-build/<submission-id> subject",
+        "exactly one pitch.approved exists"
+      ],
+      "test": "test_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger"
+    },
+    {
+      "injected_fault": "bus replay/reconciliation fails before retry work",
+      "required_observations": [
+        "execution fails closed as completion-reconciliation-failed",
+        "no repository preparation occurs",
+        "no agent execution occurs"
+      ],
+      "test": "test_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation"
+    }
+  ],
+  "schema_version": 1,
+  "test_module": "tests/test_mp25_ambiguous_publication.py",
+  "test_module_sha256": "cce7a76b251f9532a5d923dbb25512a794732144a2a30b579eda363fc3c926ff",
+  "unittest": {
+    "errors": 0,
+    "failures": 0,
+    "output": "test_ack_timeout_after_verdict_write_reconciles_bus_before_retry_and_emits_one_pitch (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_ack_timeout_after_verdict_write_reconciles_bus_before_retry_and_emits_one_pitch) ... ok\ntest_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch) ... ok\ntest_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger) ... ok\ntest_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.049s\n\nOK\n",
+    "successful": true,
+    "tests_run": 4
+  }
+}

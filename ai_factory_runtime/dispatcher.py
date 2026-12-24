@@ -455,8 +455,8 @@ class Dispatcher:
                     # consequence (positive build transposition or uncertainty
                     # escalation) may have been lost in the interruption
                     # window. Re-applying it is idempotent: positive pitch
-                    # facts are causally scanned and interventions are
-                    # causally/subject deduplicated.
+                    # facts are submission-scoped/causally scanned and
+                    # interventions are causally/subject deduplicated.
                     gatekeeper_outcome = self._apply_gatekeeper_outcome(triggering_event, completion, actor)
                 if gatekeeper_outcome is not None and gatekeeper_outcome.get("gatekeeper_outcome") == "uncertain":
                     request = gatekeeper_outcome["intervention_request"]
@@ -2634,10 +2634,12 @@ class Dispatcher:
     ) -> dict[str, Any]:
         """Deterministic post-verdict choreography for MP-25.
 
-        Buildable verdicts are mechanically transposed into exactly one
-        ``pitch.approved`` fact caused by the verdict; the pre-existing
-        builder remains the sole reactor to that type. Negative verdicts are
-        terminal feedback facts. Uncertain verdicts escalate through the same
+        The first buildable outcome applied for a submission is mechanically
+        transposed into one ``pitch.approved`` fact caused by that verdict;
+        later positive verdicts for the same stable submission subject reuse
+        the existing bus fact instead of creating another trigger. The
+        pre-existing builder remains the sole reactor to that type. Negative
+        verdicts are terminal feedback facts. Uncertain verdicts escalate through the same
         human-intervention machinery as the rest of the factory — they are
         never converted into buildable/not-buildable by a coin flip.
         """
@@ -2677,7 +2679,7 @@ class Dispatcher:
                     source=RUNTIME_SOURCE,
                     actor=actor.actor_urn,
                     caused_by=verdict_event,
-                    subject=f"intake-build/{submission_event['id']}",
+                    subject=positive_subject,
                     data={
                         "title": str(submission_data.get("title", "intake work submission")),
                         "pitch_text": build_pitch_text_from_submission(submission_data),
