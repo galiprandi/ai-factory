@@ -54,6 +54,7 @@ Terminality and uniqueness evidence:
 - Bus scan for exp06: exactly one `pitch.approved`, one `implementation.completed`, one `audit.completed`, and one `merge.completed`; duplicate scan empty.
 - Live GitHub verification for PR #20: closed/merged, pinned head `4baecb934257b5fffd8f545ee3d1a411ea4d300f` equals the implementation commit, merge commit `d4d97772087e61480d38f96950538a1a48beb9ed` equals the bus fact.
 - The calibration chain exp05 also ended with exactly one implementation/audit/merge fact; PR #19 live terminality matches its bus merge fact. Cross-chain verification lives in `.factory/evidence/mp21/live-chain-terminality-verification.json`.
+- Disposable-projection coherence was checked after both chains: `.factory/evidence/mp21/projection/mp21-chain-rows.jsonl` shows exp05 and exp06 each as `merged` with 4 valid events and 0 invalid/unknown events. The combined bus/projection/GitHub consistency artifact is `.factory/evidence/mp21/bus-projection-github-consistency.json` and records `consistent=true` for both chains.
 - No double-merge was observed. Merge mutation idempotence is not inferred only from local state: the verification hydrated live GitHub PR terminal state through the credentialed adapter.
 - Evidence credential scan: `.factory/evidence/mp21/evidence-credential-scan.json` found no plaintext PAT or git Basic-auth token bytes in committed MP-21 evidence.
 
