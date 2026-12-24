@@ -1,0 +1,9 @@
+injected_at_unix=1798069776.403723612
+method=docker kill --signal=KILL exact job container (manual operator injection after harness first-seen age defect)
+intended_moment=mid-merge-arbitration
+actor=merger.devin.v1
+container=ai-factory-job-e81087a0-09b5-4d42-8bae-f8ef23b06d85-attempt-1-596eff11
+docker_returncode=1
+stdout=
+stderr=Error response from daemon: cannot kill container: ai-factory-job-e81087a0-09b5-4d42-8bae-f8ef23b06d85-attempt-1-596eff11: No such container: ai-factory-job-e81087a0-09b5-4d42-8bae-f8ef23b06d85-attempt-1-596eff11
+violent=false

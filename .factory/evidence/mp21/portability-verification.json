@@ -1,0 +1,107 @@
+{
+  "claim_scope": "supported local Linux/native-Docker substrate verification only; not a claim of Kubernetes, rootless Docker, remote Docker, macOS, or Windows portability",
+  "environmental_prerequisites": [
+    "Linux-compatible host with a functioning Docker daemon accessible to the operator",
+    "network reachability to configured Kafka-compatible bootstrap servers",
+    "sops/age access to the factory GitHub PAT for credentialed adapter operations",
+    "prebuilt local actor images or an operator sync point that rebuilds them",
+    "no shared-broker mutation or unrelated topic/workload access"
+  ],
+  "evidence_roots": {
+    "calibration_chain": ".factory/evidence/mp21/live-exp05",
+    "canonical_live_chain": ".factory/evidence/mp21/live-exp06",
+    "runtime_checkpoint_shape": "ignored local dispatcher-state root; curated summaries and dispatcher logs are committed under the live evidence roots"
+  },
+  "generated_at_unix": 1798070403.3742623,
+  "host": {
+    "host_identity_role": "recorded environmental fact only; recovery logic does not read or depend on host identity",
+    "machine": "x86_64",
+    "platform": "Linux-7.0.0-48-generic-x86_64-desconocido-with-glibc2.43",
+    "python": "3.14.4",
+    "uname": {
+      "argv": [
+        "uname",
+        "-a"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "Linux lenovo 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64 GNU/Linux\n"
+    }
+  },
+  "portable_primitives_review": {
+    "absent_host_coupling": [
+      "no systemd unit or host service manager dependency",
+      "no hostname/machine identity keying",
+      "no machine-local flock or process-identity ownership semantics",
+      "no broker mutation or Redpanda-administration coupling"
+    ],
+    "bus_system_of_record": "Kafka-compatible event log; no machine-local delivery truth",
+    "dispatcher_state": "plain JSON retry/dedup records and atomic checkpoint files",
+    "recovery_reexecution": "same container image plus retained credential-free workdir when a completed session is recovered",
+    "terminality": "live GitHub remote refs/PR state and bus causal output scans"
+  },
+  "schema_version": 1,
+  "substrate": {
+    "broker_bootstrap_servers": "lenovo.local:9092",
+    "broker_tail_probe": {
+      "argv": [
+        ".venv/bin/python",
+        "scripts/events/event_cli.py",
+        "tail",
+        "ai-factory.events.v1",
+        "-n",
+        "1",
+        "--timeout-seconds",
+        "5"
+      ],
+      "returncode": 0,
+      "stderr": ""
+    },
+    "docker_info_selected": {
+      "argv": [
+        "docker",
+        "info",
+        "--format",
+        "{{json .ServerVersion}} {{json .Driver}} {{json .OSType}} {{json .Architecture}}"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "\"29.10.1\" \"overlayfs\" \"linux\" \"x86_64\"\n"
+    },
+    "docker_version": {
+      "argv": [
+        "docker",
+        "version",
+        "--format",
+        "{{json .}}"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "{\"Client\":{\"Platform\":{\"Name\":\"Docker Engine - Community\"},\"Version\":\"29.10.1\",\"ApiVersion\":\"1.57\",\"DefaultAPIVersion\":\"1.57\",\"GitCommit\":\"c48360f\",\"GoVersion\":\"go1.27.4\",\"Os\":\"linux\",\"Arch\":\"amd64\",\"BuildTime\":\"Tue Nov 24 19:44:28 2026\",\"Context\":\"default\"},\"Server\":{\"Platform\":{\"Name\":\"Docker Engine - Community\"},\"Version\":\"29.10.1\",\"ApiVersion\":\"1.57\",\"MinAPIVersion\":\"1.40\",\"Os\":\"linux\",\"Arch\":\"amd64\",\"Components\":[{\"Name\":\"Engine\",\"Version\":\"29.10.1\",\"Details\":{\"ApiVersion\":\"1.57\",\"Arch\":\"amd64\",\"BuildTime\":\"Tue Nov 24 19:44:30 2026\",\"Experimental\":\"false\",\"GitCommit\":\"54cd494\",\"GoVersion\":\"go1.27.4\",\"KernelVersion\":\"7.0.0-48-generic\",\"MinAPIVersion\":\"1.40\",\"Module\":\"github.com/moby/moby/v2\",\"ModuleVersion\":\"v2.0.0-beta.31+54cd494d0b39\",\"Os\":\"linux\"}},{\"Name\":\"containerd\",\"Version\":\"v2.4.2\",\"Details\":{\"GitCommit\":\"b7a25261e029d68978bbf290df0a62fc819b3c51\"}},{\"Name\":\"runc\",\"Version\":\"1.5.3\",\"Details\":{\"GitCommit\":\"v1.5.3-0-g46365c62\"}},{\"Name\":\"docker-init\",\"Version\":\"0.19.0\",\"Details\":{\"GitCommit\":\"de40ad0\"}}],\"GitCommit\":\"54cd494\",\"GoVersion\":\"go1.27.4\",\"KernelVersion\":\"7.0.0-48-generic\",\"BuildTime\":\"2026-11-24T19:44:30.000000000+00:00\"}}\n"
+    },
+    "factory_actor_images": {
+      "argv": [
+        "docker",
+        "image",
+        "ls",
+        "--filter",
+        "reference=ai-factory-*-devin:local",
+        "--format",
+        "{{.Repository}}:{{.Tag}} {{.ID}}"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "ai-factory-auditor-devin:local aed736eab210\nai-factory-merger-devin:local 37bd76c54233\nai-factory-builder-devin:local 21577a2b2162\n"
+    },
+    "factory_pat_decrypt_probe": {
+      "argv": [
+        "sh",
+        "-c",
+        "sops --decrypt ~/secrets/ai-factory-github-pat >/dev/null 2>/tmp/mp21-sops-err; rc=$?; echo rc=$rc"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "rc=0\n"
+    }
+  }
+}

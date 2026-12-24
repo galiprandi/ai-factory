@@ -1,0 +1,94 @@
+{
+  "chains": {
+    "exp05": {
+      "event_ids_by_type": {
+        "ai_factory.audit.completed.v1": [
+          "e81087a0-09b5-4d42-8bae-f8ef23b06d85"
+        ],
+        "ai_factory.implementation.completed.v1": [
+          "b242b67a-a4fa-4ba0-893a-d3a56bc6322b"
+        ],
+        "ai_factory.merge.completed.v1": [
+          "b9bfe28b-a142-4880-94f9-34806b71035b"
+        ],
+        "ai_factory.pitch.approved.v1": [
+          "adcdaca5-b3ee-430c-bd33-30bc873b7f67"
+        ]
+      },
+      "event_type_counts": {
+        "ai_factory.audit.completed.v1": 1,
+        "ai_factory.implementation.completed.v1": 1,
+        "ai_factory.merge.completed.v1": 1,
+        "ai_factory.pitch.approved.v1": 1
+      },
+      "exactly_one_implementation_audit_merge": true,
+      "github_live_verification": {
+        "branch": "ai-factory/adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+        "checked": true,
+        "implementation_commit": "362fc84cd37bc8933950d55641459b20546048ef",
+        "merge_commit_matches_bus": true,
+        "merge_event_count": 1,
+        "pinned_head_matches_implementation": true,
+        "pr": {
+          "base_ref": "main",
+          "head_ref": "ai-factory/adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+          "head_sha": "362fc84cd37bc8933950d55641459b20546048ef",
+          "merge_commit_sha": "72eb7fe8c0f583976623adbd51e2c0871140da52",
+          "mergeable": null,
+          "merged": true,
+          "number": 19,
+          "state": "closed",
+          "url": "https://github.com/galiprandi/sudoku/pull/19"
+        },
+        "repository": "galiprandi/sudoku"
+      },
+      "root_event_id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67"
+    },
+    "exp06": {
+      "event_ids_by_type": {
+        "ai_factory.audit.completed.v1": [
+          "6d73c2c9-5ad0-4ecc-a137-30962154d51b"
+        ],
+        "ai_factory.implementation.completed.v1": [
+          "9b7dc1da-605d-4fa2-8efd-35597db1da1f"
+        ],
+        "ai_factory.merge.completed.v1": [
+          "cec1f3c9-25a5-48f7-98b9-54531d0bff3d"
+        ],
+        "ai_factory.pitch.approved.v1": [
+          "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27"
+        ]
+      },
+      "event_type_counts": {
+        "ai_factory.audit.completed.v1": 1,
+        "ai_factory.implementation.completed.v1": 1,
+        "ai_factory.merge.completed.v1": 1,
+        "ai_factory.pitch.approved.v1": 1
+      },
+      "exactly_one_implementation_audit_merge": true,
+      "github_live_verification": {
+        "branch": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+        "checked": true,
+        "implementation_commit": "4baecb934257b5fffd8f545ee3d1a411ea4d300f",
+        "merge_commit_matches_bus": true,
+        "merge_event_count": 1,
+        "pinned_head_matches_implementation": true,
+        "pr": {
+          "base_ref": "main",
+          "head_ref": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+          "head_sha": "4baecb934257b5fffd8f545ee3d1a411ea4d300f",
+          "merge_commit_sha": "d4d97772087e61480d38f96950538a1a48beb9ed",
+          "mergeable": null,
+          "merged": true,
+          "number": 20,
+          "state": "closed",
+          "url": "https://github.com/galiprandi/sudoku/pull/20"
+        },
+        "repository": "galiprandi/sudoku"
+      },
+      "root_event_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27"
+    }
+  },
+  "generated_at_unix": 1798070287.9978755,
+  "schema_version": 1
+}

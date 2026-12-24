@@ -1,0 +1,9 @@
+injected_at_unix=1798069695.093427812
+method=docker kill --signal=KILL exact job container (manual operator injection after harness first-seen age defect)
+intended_moment=mid-session
+actor=auditor.devin.v1
+container=ai-factory-job-b242b67a-a4fa-4ba0-893a-d3a56bc6322b-attempt-1-7a027a25
+docker_returncode=0
+stdout=ai-factory-job-b242b67a-a4fa-4ba0-893a-d3a56bc6322b-attempt-1-7a027a25
+stderr=
+violent=true

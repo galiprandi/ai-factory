@@ -87,6 +87,7 @@ class Harness:
         self.workdir_root.mkdir(parents=True, exist_ok=True)
         self.dispatcher: subprocess.Popen[bytes] | None = None
         self.dispatcher_log_handle: Any = None
+        self.session_first_seen: dict[str, float] = {}
         self.evidence: dict[str, Any] = {
             "schema_version": 1,
             "run_id": self.run_id,
@@ -131,8 +132,13 @@ class Harness:
             "--workdir-root", str(self.workdir_root),
             "--backoff-seconds", str(self.args.first_backoff), str(self.args.second_backoff),
             "--poll-seconds", "0.1",
-            "--start-at-end",
         ]
+        if reason == "initial":
+            # End-positioning is only safe for the very first onboarding of the
+            # experiment group. On crash recovery it would skip causal facts
+            # published while the dispatcher was dead; recovery must resume
+            # from the committed group position instead.
+            command.append("--start-at-end")
         env = dict(os.environ)
         env["AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"] = self.args.bootstrap_servers
         self.dispatcher = subprocess.Popen(
@@ -297,9 +303,11 @@ class Harness:
                     stage = str(document.get("lifecycle_stage", ""))
                     if "builder.devin" not in actor or stage not in {"acp-session-progress", "acp-spawn-prepared"}:
                         continue
-                    age = now - float(document.get("checkpoint_updated_at_unix") or now)
+                    job_id = str(document["job_id"])
+                    first_seen = self.session_first_seen.setdefault(job_id, now)
+                    age = now - first_seen
                     if age >= self.args.mid_session_delay:
-                        self.kill_job_container("mid-session", str(document["job_id"]), self.artifact_summary(path, document))
+                        self.kill_job_container("mid-session", job_id, self.artifact_summary(path, document))
                         break
 
             # (b) Post-session pre-registration dispatcher death. The runtime
@@ -338,9 +346,11 @@ class Harness:
                     stage = str(document.get("lifecycle_stage", ""))
                     if "merger.devin" not in actor or stage not in {"acp-session-progress", "acp-spawn-prepared"}:
                         continue
-                    age = now - float(document.get("checkpoint_updated_at_unix") or now)
+                    job_id = str(document["job_id"])
+                    first_seen = self.session_first_seen.setdefault(job_id, now)
+                    age = now - first_seen
                     if age >= self.args.mid_session_delay:
-                        self.kill_job_container("mid-merge-arbitration", str(document["job_id"]), self.artifact_summary(path, document))
+                        self.kill_job_container("mid-merge-arbitration", job_id, self.artifact_summary(path, document))
                         break
 
             if now - last_bus_scan >= self.args.bus_scan_interval:

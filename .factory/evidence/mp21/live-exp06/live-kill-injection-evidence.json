@@ -1,0 +1,838 @@
+{
+  "chain_event_type_counts": {
+    "ai_factory.audit.completed.v1": 1,
+    "ai_factory.implementation.completed.v1": 1,
+    "ai_factory.merge.completed.v1": 1,
+    "ai_factory.pitch.approved.v1": 1
+  },
+  "constraints": {
+    "container_injection": "docker kill --signal=KILL exact ai-factory-job-* name only",
+    "process_injection": "SIGKILL dispatcher process group only",
+    "redpanda_mutation": "none",
+    "unrelated_workload_targeting": "none"
+  },
+  "duplicate_fact_scan": {
+    "duplicate_facts": [],
+    "zero_duplicate_completion_facts": true
+  },
+  "github_live_verification": {
+    "branch": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+    "checked": true,
+    "implementation_commit": "4baecb934257b5fffd8f545ee3d1a411ea4d300f",
+    "merge_commit_matches_bus": true,
+    "merge_event_count": 1,
+    "pinned_head_matches_implementation": true,
+    "pr": {
+      "base_ref": "main",
+      "head_ref": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+      "head_sha": "4baecb934257b5fffd8f545ee3d1a411ea4d300f",
+      "merge_commit_sha": "d4d97772087e61480d38f96950538a1a48beb9ed",
+      "mergeable": null,
+      "merged": true,
+      "number": 20,
+      "state": "closed",
+      "url": "https://github.com/galiprandi/sudoku/pull/20"
+    },
+    "repository": "galiprandi/sudoku"
+  },
+  "injections": {
+    "mid-merge-arbitration": {
+      "container_name": "ai-factory-job-6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "docker_returncode": 0,
+      "docker_stderr": "",
+      "docker_stdout": "ai-factory-job-6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "injected_at_unix": 1798070055.781457,
+      "intended_moment": "mid-merge-arbitration",
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "method": "docker kill --signal=KILL exact job container",
+      "observed_artifact": {
+        "actor_identity": "urn:ai-factory:actor:merger.devin",
+        "attempt": 1,
+        "has_stop_reason": false,
+        "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+        "lifecycle_stage": "acp-session-progress",
+        "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0.checkpoint.json",
+        "usage_accounting": {
+          "final_native_cost_report": null,
+          "measurement_rule": "ACP-reported data only; no fallback estimation",
+          "native_cost_report_count": 0,
+          "native_cost_reports": [],
+          "prompt_response_usage": null,
+          "schema_version": 1,
+          "token_measurement": {
+            "basis": "unavailable",
+            "cached_read_tokens": null,
+            "cached_write_tokens": null,
+            "coverage_limitation": "the harness did not populate PromptResponse.usage",
+            "input_tokens": null,
+            "output_tokens": null,
+            "thought_tokens": null,
+            "total_tokens": null
+          },
+          "usage_update_count": 0,
+          "usage_updates": []
+        }
+      },
+      "violent": true
+    },
+    "mid-push": {
+      "dispatcher_returncode": -9,
+      "injected_at_unix": 1798069918.730773,
+      "intended_moment": "mid-push",
+      "method": "SIGKILL dispatcher process group",
+      "observed_artifact": {
+        "branch": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+        "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+        "lifecycle_stage": "delivery-push-started",
+        "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed.lifecycle.json"
+      },
+      "pgid": 603908,
+      "pid": 603908,
+      "violent": true
+    },
+    "mid-session": {
+      "container_name": "ai-factory-job-60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "docker_returncode": 0,
+      "docker_stderr": "",
+      "docker_stdout": "ai-factory-job-60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "injected_at_unix": 1798069835.7708778,
+      "intended_moment": "mid-session",
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "method": "docker kill --signal=KILL exact job container",
+      "observed_artifact": {
+        "actor_identity": "urn:ai-factory:actor:builder.devin",
+        "attempt": 1,
+        "has_stop_reason": false,
+        "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+        "lifecycle_stage": "acp-session-progress",
+        "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e.checkpoint.json",
+        "usage_accounting": {
+          "final_native_cost_report": null,
+          "measurement_rule": "ACP-reported data only; no fallback estimation",
+          "native_cost_report_count": 0,
+          "native_cost_reports": [],
+          "prompt_response_usage": null,
+          "schema_version": 1,
+          "token_measurement": {
+            "basis": "unavailable",
+            "cached_read_tokens": null,
+            "cached_write_tokens": null,
+            "coverage_limitation": "the harness did not populate PromptResponse.usage",
+            "input_tokens": null,
+            "output_tokens": null,
+            "thought_tokens": null,
+            "total_tokens": null
+          },
+          "usage_update_count": 2,
+          "usage_updates": [
+            {
+              "session_id": "marsh-smoke",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11789,
+                  "cognition.ai/outputTokens": 196
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 11985
+              }
+            },
+            {
+              "session_id": "marsh-smoke",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11789,
+                  "cognition.ai/outputTokens": 196,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 11985
+              }
+            }
+          ]
+        }
+      },
+      "violent": true
+    },
+    "post-session-pre-registration": {
+      "dispatcher_returncode": -9,
+      "injected_at_unix": 1798069916.9728138,
+      "intended_moment": "post-session-pre-registration",
+      "method": "SIGKILL dispatcher process group",
+      "observed_artifact": {
+        "actor_identity": "urn:ai-factory:actor:builder.devin",
+        "attempt": 2,
+        "has_stop_reason": true,
+        "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+        "lifecycle_stage": "acp-session-result-retained",
+        "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed.checkpoint.json",
+        "usage_accounting": {
+          "final_native_cost_report": null,
+          "measurement_rule": "ACP-reported data only; no fallback estimation",
+          "native_cost_report_count": 0,
+          "native_cost_reports": [],
+          "prompt_response_usage": {
+            "cachedReadTokens": 15264,
+            "inputTokens": 15685,
+            "outputTokens": 248,
+            "totalTokens": 15933
+          },
+          "schema_version": 1,
+          "token_measurement": {
+            "basis": "prompt_response_usage",
+            "cached_read_tokens": 15264,
+            "cached_write_tokens": null,
+            "coverage_limitation": null,
+            "input_tokens": 15685,
+            "output_tokens": 248,
+            "thought_tokens": null,
+            "total_tokens": 15933
+          },
+          "usage_update_count": 10,
+          "usage_updates": [
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11789,
+                  "cognition.ai/outputTokens": 74
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 11863
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11789,
+                  "cognition.ai/outputTokens": 74,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 11863
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 14356,
+                  "cognition.ai/outputTokens": 148
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 14504
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 14356,
+                  "cognition.ai/outputTokens": 148,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 14504
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14336,
+                  "cognition.ai/inputTokens": 14658,
+                  "cognition.ai/outputTokens": 556
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15214
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14336,
+                  "cognition.ai/inputTokens": 14658,
+                  "cognition.ai/outputTokens": 556,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15214
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14656,
+                  "cognition.ai/inputTokens": 15295,
+                  "cognition.ai/outputTokens": 213
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15508
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14656,
+                  "cognition.ai/inputTokens": 15295,
+                  "cognition.ai/outputTokens": 213,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15508
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 15264,
+                  "cognition.ai/inputTokens": 15685,
+                  "cognition.ai/outputTokens": 248
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15933
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 15264,
+                  "cognition.ai/inputTokens": 15685,
+                  "cognition.ai/outputTokens": 248,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15933
+              }
+            }
+          ]
+        }
+      },
+      "pgid": 593300,
+      "pid": 593300,
+      "violent": true
+    }
+  },
+  "job_usage_evidence": [
+    {
+      "actor_identity": "urn:ai-factory:actor:builder.devin",
+      "attempt": 1,
+      "checkpoint_artifact": true,
+      "exit_code": 137,
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "unavailable",
+      "outcome": "exit-error",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e.checkpoint.json",
+      "token_total_observed": null,
+      "usage_update_count": 2
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:builder.devin",
+      "attempt": 1,
+      "checkpoint_artifact": false,
+      "exit_code": 137,
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "lifecycle_stage": null,
+      "measurement_basis": "unavailable",
+      "outcome": "exit-error",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e.json",
+      "token_total_observed": null,
+      "usage_update_count": 2
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:builder.devin",
+      "attempt": 2,
+      "checkpoint_artifact": true,
+      "exit_code": null,
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "lifecycle_stage": "acp-session-result-retained",
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "running",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed.checkpoint.json",
+      "token_total_observed": 15933,
+      "usage_update_count": 10
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:builder.devin",
+      "attempt": 2,
+      "checkpoint_artifact": false,
+      "exit_code": null,
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "lifecycle_stage": "acp-session-result-retained",
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "running",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed.json",
+      "token_total_observed": 15933,
+      "usage_update_count": 10
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:merger.devin",
+      "attempt": 1,
+      "checkpoint_artifact": true,
+      "exit_code": 137,
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "unavailable",
+      "outcome": "exit-error",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0.checkpoint.json",
+      "token_total_observed": null,
+      "usage_update_count": 0
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:merger.devin",
+      "attempt": 1,
+      "checkpoint_artifact": false,
+      "exit_code": 137,
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "lifecycle_stage": null,
+      "measurement_basis": "unavailable",
+      "outcome": "exit-error",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0.json",
+      "token_total_observed": null,
+      "usage_update_count": 0
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:merger.devin",
+      "attempt": 2,
+      "checkpoint_artifact": true,
+      "exit_code": 0,
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-2-80999232",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "exited",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-2-80999232.checkpoint.json",
+      "token_total_observed": 15265,
+      "usage_update_count": 8
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:merger.devin",
+      "attempt": 2,
+      "checkpoint_artifact": false,
+      "exit_code": 0,
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-2-80999232",
+      "lifecycle_stage": null,
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "exited",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-2-80999232.json",
+      "token_total_observed": 15265,
+      "usage_update_count": 8
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:auditor.devin",
+      "attempt": 1,
+      "checkpoint_artifact": true,
+      "exit_code": 0,
+      "job_id": "9b7dc1da-605d-4fa2-8efd-35597db1da1f-attempt-1-682513d0",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "exited",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/9b7dc1da-605d-4fa2-8efd-35597db1da1f-attempt-1-682513d0.checkpoint.json",
+      "token_total_observed": 16764,
+      "usage_update_count": 8
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:auditor.devin",
+      "attempt": 1,
+      "checkpoint_artifact": false,
+      "exit_code": 0,
+      "job_id": "9b7dc1da-605d-4fa2-8efd-35597db1da1f-attempt-1-682513d0",
+      "lifecycle_stage": null,
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "exited",
+      "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/9b7dc1da-605d-4fa2-8efd-35597db1da1f-attempt-1-682513d0.json",
+      "token_total_observed": 16764,
+      "usage_update_count": 8
+    }
+  ],
+  "pitch_event": {
+    "actor": "urn:ai-factory:actor:human.mp21-builder-operator",
+    "correlationid": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+    "data": {
+      "pitch_text": "---\ntarget_repository: galiprandi/sudoku\nbase_branch: main\n---\n\n# Sudoku experiment increment \u2014 application name metadata\n\n## Goal\n\nGive the Sudoku document a concise machine-readable application-name label so browser and indexing surfaces can identify the application consistently.\n\n## Requirements\n\n1. `index.html` includes exactly one `<meta name=\"application-name\" ...>` element in the document head.\n2. The application-name content clearly identifies the application as Sudoku.\n3. The change does not alter gameplay behavior, layout, styling, puzzle content, or application logic.\n4. `validate.sh` is extended with a mechanical check that the application-name metadata exists, following the repository's existing static validation pattern.\n5. No frameworks, no build step, no external dependencies.\n\n## Out of scope\n\n- No visual design changes.\n- No changes to the existing description metadata beyond coexistence with it.\n- No changes to service-worker caching or PWA manifest content.\n",
+      "title": "Sudoku experiment increment 06 \u2014 application name metadata"
+    },
+    "datacontenttype": "application/json",
+    "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+    "id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+    "source": "urn:ai-factory:producer:mp21-kill-injection-harness",
+    "specversion": "1.0",
+    "time": "2026-12-23T23:50:24.378554Z",
+    "type": "ai_factory.pitch.approved.v1"
+  },
+  "pitch_publication": {
+    "offset": 99,
+    "partition": 0,
+    "topic": "ai-factory.events.v1"
+  },
+  "recovery_semantics_portable_primitives": [
+    "bus replay as domain-fact system of record",
+    "atomic JSON execution checkpoints",
+    "persisted dispatcher retry records",
+    "idempotent remote/GitHub terminality reconciliation"
+  ],
+  "run_id": "9cbdc1421a",
+  "schema_version": 1,
+  "started_at_unix": 1798069823.0716927,
+  "terminal": "merged",
+  "transitions": [
+    {
+      "time_unix": 1798069823.0716963,
+      "transition": "harness-initialized"
+    },
+    {
+      "command": [
+        "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+        "scripts/events/dispatcher_cli.py",
+        "run",
+        "--topic",
+        "ai-factory.events.v1",
+        "--bootstrap-servers",
+        "lenovo.local:9092",
+        "--group-id",
+        "ai-factory-actor-dispatcher-mp21-9cbdc1421a",
+        "--state-path",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/dedup-store.json",
+        "--job-log-root",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs",
+        "--workdir-root",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/workdirs",
+        "--backoff-seconds",
+        "2.0",
+        "4.0",
+        "--poll-seconds",
+        "0.1",
+        "--start-at-end"
+      ],
+      "pid": 593300,
+      "reason": "initial",
+      "time_unix": 1798069823.072787,
+      "transition": "dispatcher-started"
+    },
+    {
+      "event_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+      "offset": 99,
+      "time_unix": 1798069825.5827637,
+      "transition": "pitch-published"
+    },
+    {
+      "container": "ai-factory-job-60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "docker_returncode": 0,
+      "moment": "mid-session",
+      "time_unix": 1798069835.7708845,
+      "transition": "violent-container-injection"
+    },
+    {
+      "artifact": {
+        "actor_identity": "urn:ai-factory:actor:builder.devin",
+        "attempt": 2,
+        "has_stop_reason": true,
+        "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+        "lifecycle_stage": "acp-session-result-retained",
+        "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed.checkpoint.json",
+        "usage_accounting": {
+          "final_native_cost_report": null,
+          "measurement_rule": "ACP-reported data only; no fallback estimation",
+          "native_cost_report_count": 0,
+          "native_cost_reports": [],
+          "prompt_response_usage": {
+            "cachedReadTokens": 15264,
+            "inputTokens": 15685,
+            "outputTokens": 248,
+            "totalTokens": 15933
+          },
+          "schema_version": 1,
+          "token_measurement": {
+            "basis": "prompt_response_usage",
+            "cached_read_tokens": 15264,
+            "cached_write_tokens": null,
+            "coverage_limitation": null,
+            "input_tokens": 15685,
+            "output_tokens": 248,
+            "thought_tokens": null,
+            "total_tokens": 15933
+          },
+          "usage_update_count": 10,
+          "usage_updates": [
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11789,
+                  "cognition.ai/outputTokens": 74
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 11863
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11789,
+                  "cognition.ai/outputTokens": 74,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 11863
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 14356,
+                  "cognition.ai/outputTokens": 148
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 14504
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 14356,
+                  "cognition.ai/outputTokens": 148,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 14504
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14336,
+                  "cognition.ai/inputTokens": 14658,
+                  "cognition.ai/outputTokens": 556
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15214
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14336,
+                  "cognition.ai/inputTokens": 14658,
+                  "cognition.ai/outputTokens": 556,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15214
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14656,
+                  "cognition.ai/inputTokens": 15295,
+                  "cognition.ai/outputTokens": 213
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15508
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14656,
+                  "cognition.ai/inputTokens": 15295,
+                  "cognition.ai/outputTokens": 213,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15508
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 15264,
+                  "cognition.ai/inputTokens": 15685,
+                  "cognition.ai/outputTokens": 248
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15933
+              }
+            },
+            {
+              "session_id": "worried-pint",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 15264,
+                  "cognition.ai/inputTokens": 15685,
+                  "cognition.ai/outputTokens": 248,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 15933
+              }
+            }
+          ]
+        }
+      },
+      "moment": "post-session-pre-registration",
+      "pid": 593300,
+      "time_unix": 1798069916.9728267,
+      "transition": "violent-process-injection"
+    },
+    {
+      "command": [
+        "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+        "scripts/events/dispatcher_cli.py",
+        "run",
+        "--topic",
+        "ai-factory.events.v1",
+        "--bootstrap-servers",
+        "lenovo.local:9092",
+        "--group-id",
+        "ai-factory-actor-dispatcher-mp21-9cbdc1421a",
+        "--state-path",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/dedup-store.json",
+        "--job-log-root",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs",
+        "--workdir-root",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/workdirs",
+        "--backoff-seconds",
+        "2.0",
+        "4.0",
+        "--poll-seconds",
+        "0.1"
+      ],
+      "pid": 603908,
+      "reason": "restart-after-injected-death",
+      "time_unix": 1798069917.0295424,
+      "transition": "dispatcher-started"
+    },
+    {
+      "artifact": {
+        "branch": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+        "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+        "lifecycle_stage": "delivery-push-started",
+        "path": ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed.lifecycle.json"
+      },
+      "moment": "mid-push",
+      "pid": 603908,
+      "time_unix": 1798069918.7307904,
+      "transition": "violent-process-injection"
+    },
+    {
+      "command": [
+        "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+        "scripts/events/dispatcher_cli.py",
+        "run",
+        "--topic",
+        "ai-factory.events.v1",
+        "--bootstrap-servers",
+        "lenovo.local:9092",
+        "--group-id",
+        "ai-factory-actor-dispatcher-mp21-9cbdc1421a",
+        "--state-path",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/dedup-store.json",
+        "--job-log-root",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/job-logs",
+        "--workdir-root",
+        ".factory/dispatcher-state/mp21/run-9cbdc1421a/workdirs",
+        "--backoff-seconds",
+        "2.0",
+        "4.0",
+        "--poll-seconds",
+        "0.1"
+      ],
+      "pid": 604112,
+      "reason": "restart-after-injected-death",
+      "time_unix": 1798069918.7921352,
+      "transition": "dispatcher-started"
+    },
+    {
+      "container": "ai-factory-job-6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "docker_returncode": 0,
+      "moment": "mid-merge-arbitration",
+      "time_unix": 1798070055.781466,
+      "transition": "violent-container-injection"
+    },
+    {
+      "event_types": [
+        "ai_factory.pitch.approved.v1",
+        "ai_factory.implementation.completed.v1",
+        "ai_factory.audit.completed.v1",
+        "ai_factory.merge.completed.v1"
+      ],
+      "terminal": "merged",
+      "time_unix": 1798070119.9870627,
+      "transition": "chain-terminal-detected"
+    },
+    {
+      "terminal": "merged",
+      "time_unix": 1798070119.9876883,
+      "transition": "chain-terminal"
+    },
+    {
+      "terminal": "merged",
+      "time_unix": 1798070123.1411123,
+      "transition": "evidence-finalized"
+    }
+  ],
+  "updated_at_unix": 1798070123.1411097,
+  "warnings": []
+}

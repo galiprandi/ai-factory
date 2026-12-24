@@ -1,0 +1,588 @@
+{
+  "constraints": {
+    "container_injection": "docker kill --signal=KILL exact ai-factory-job-* name only",
+    "process_injection": "SIGKILL dispatcher process group only",
+    "redpanda_mutation": "none",
+    "unrelated_workload_targeting": "none"
+  },
+  "injections": {
+    "mid-push": {
+      "dispatcher_returncode": -9,
+      "injected_at_unix": 1798069375.936644,
+      "intended_moment": "mid-push",
+      "method": "SIGKILL dispatcher process group",
+      "observed_artifact": {
+        "branch": "ai-factory/adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+        "job_id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761",
+        "lifecycle_stage": "delivery-push-started",
+        "path": ".factory/dispatcher-state/mp21/run-582790440b/job-logs/adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761.lifecycle.json"
+      },
+      "pgid": 563208,
+      "pid": 563208,
+      "violent": true
+    },
+    "post-session-pre-registration": {
+      "dispatcher_returncode": -9,
+      "injected_at_unix": 1798069373.92403,
+      "intended_moment": "post-session-pre-registration",
+      "method": "SIGKILL dispatcher process group",
+      "observed_artifact": {
+        "actor_identity": "urn:ai-factory:actor:builder.devin",
+        "attempt": 1,
+        "has_stop_reason": true,
+        "job_id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761",
+        "lifecycle_stage": "acp-session-result-retained",
+        "path": ".factory/dispatcher-state/mp21/run-582790440b/job-logs/adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761.checkpoint.json",
+        "usage_accounting": {
+          "final_native_cost_report": null,
+          "measurement_rule": "ACP-reported data only; no fallback estimation",
+          "native_cost_report_count": 0,
+          "native_cost_reports": [],
+          "prompt_response_usage": {
+            "cachedReadTokens": 17536,
+            "inputTokens": 17837,
+            "outputTokens": 214,
+            "totalTokens": 18051
+          },
+          "schema_version": 1,
+          "token_measurement": {
+            "basis": "prompt_response_usage",
+            "cached_read_tokens": 17536,
+            "cached_write_tokens": null,
+            "coverage_limitation": null,
+            "input_tokens": 17837,
+            "output_tokens": 214,
+            "thought_tokens": null,
+            "total_tokens": 18051
+          },
+          "usage_update_count": 12,
+          "usage_updates": [
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11796,
+                  "cognition.ai/outputTokens": 207
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12003
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11796,
+                  "cognition.ai/outputTokens": 207,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12003
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 12655,
+                  "cognition.ai/outputTokens": 121
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12776
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 12655,
+                  "cognition.ai/outputTokens": 121,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12776
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 12640,
+                  "cognition.ai/inputTokens": 14958,
+                  "cognition.ai/outputTokens": 1440
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 16398
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 12640,
+                  "cognition.ai/inputTokens": 14958,
+                  "cognition.ai/outputTokens": 1440,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 16398
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14944,
+                  "cognition.ai/inputTokens": 17026,
+                  "cognition.ai/outputTokens": 448
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17474
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14944,
+                  "cognition.ai/inputTokens": 17026,
+                  "cognition.ai/outputTokens": 448,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17474
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17024,
+                  "cognition.ai/inputTokens": 17558,
+                  "cognition.ai/outputTokens": 137
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17695
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17024,
+                  "cognition.ai/inputTokens": 17558,
+                  "cognition.ai/outputTokens": 137,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17695
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17536,
+                  "cognition.ai/inputTokens": 17837,
+                  "cognition.ai/outputTokens": 214
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 18051
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17536,
+                  "cognition.ai/inputTokens": 17837,
+                  "cognition.ai/outputTokens": 214,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 18051
+              }
+            }
+          ]
+        }
+      },
+      "pgid": 558284,
+      "pid": 558284,
+      "violent": true
+    }
+  },
+  "pitch_event": {
+    "actor": "urn:ai-factory:actor:human.mp21-builder-operator",
+    "correlationid": "adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+    "data": {
+      "pitch_text": "---\ntarget_repository: galiprandi/sudoku\nbase_branch: main\n---\n\n# Sudoku experiment increment \u2014 document metadata description\n\n## Goal\n\nGive the Sudoku page a concise machine-readable document description so browser tabs, sharing previews, and search/indexing surfaces identify the application accurately.\n\n## Requirements\n\n1. `index.html` includes exactly one `<meta name=\"description\" ...>` element in the document head.\n2. The description text clearly identifies the application as a browser-playable Sudoku game.\n3. The change does not alter gameplay behavior, layout, styling, puzzle content, or application logic.\n4. `validate.sh` is extended with a mechanical check that the metadata description exists, following the repository's existing static validation pattern.\n5. No frameworks, no build step, no external dependencies.\n\n## Out of scope\n\n- No social-card/Open Graph metadata beyond the single standard description element.\n- No visual design changes.\n- No changes to service-worker caching or PWA manifest content.\n",
+      "title": "Sudoku experiment increment 05 \u2014 document metadata description"
+    },
+    "datacontenttype": "application/json",
+    "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+    "id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+    "source": "urn:ai-factory:producer:mp21-kill-injection-harness",
+    "specversion": "1.0",
+    "time": "2026-12-23T23:41:44.061685Z",
+    "type": "ai_factory.pitch.approved.v1"
+  },
+  "pitch_publication": {
+    "offset": 95,
+    "partition": 0,
+    "topic": "ai-factory.events.v1"
+  },
+  "run_id": "582790440b",
+  "schema_version": 1,
+  "started_at_unix": 1798069303.15722,
+  "transitions": [
+    {
+      "time_unix": 1798069303.1572237,
+      "transition": "harness-initialized"
+    },
+    {
+      "command": [
+        "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+        "scripts/events/dispatcher_cli.py",
+        "run",
+        "--topic",
+        "ai-factory.events.v1",
+        "--bootstrap-servers",
+        "lenovo.local:9092",
+        "--group-id",
+        "ai-factory-actor-dispatcher-mp21-582790440b",
+        "--state-path",
+        ".factory/dispatcher-state/mp21/run-582790440b/dedup-store.json",
+        "--job-log-root",
+        ".factory/dispatcher-state/mp21/run-582790440b/job-logs",
+        "--workdir-root",
+        ".factory/dispatcher-state/mp21/run-582790440b/workdirs",
+        "--backoff-seconds",
+        "2.0",
+        "4.0",
+        "--poll-seconds",
+        "0.1",
+        "--start-at-end"
+      ],
+      "pid": 558284,
+      "reason": "initial",
+      "time_unix": 1798069303.1582904,
+      "transition": "dispatcher-started"
+    },
+    {
+      "event_id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+      "offset": 95,
+      "time_unix": 1798069305.1587195,
+      "transition": "pitch-published"
+    },
+    {
+      "artifact": {
+        "actor_identity": "urn:ai-factory:actor:builder.devin",
+        "attempt": 1,
+        "has_stop_reason": true,
+        "job_id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761",
+        "lifecycle_stage": "acp-session-result-retained",
+        "path": ".factory/dispatcher-state/mp21/run-582790440b/job-logs/adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761.checkpoint.json",
+        "usage_accounting": {
+          "final_native_cost_report": null,
+          "measurement_rule": "ACP-reported data only; no fallback estimation",
+          "native_cost_report_count": 0,
+          "native_cost_reports": [],
+          "prompt_response_usage": {
+            "cachedReadTokens": 17536,
+            "inputTokens": 17837,
+            "outputTokens": 214,
+            "totalTokens": 18051
+          },
+          "schema_version": 1,
+          "token_measurement": {
+            "basis": "prompt_response_usage",
+            "cached_read_tokens": 17536,
+            "cached_write_tokens": null,
+            "coverage_limitation": null,
+            "input_tokens": 17837,
+            "output_tokens": 214,
+            "thought_tokens": null,
+            "total_tokens": 18051
+          },
+          "usage_update_count": 12,
+          "usage_updates": [
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11796,
+                  "cognition.ai/outputTokens": 207
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12003
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/inputTokens": 11796,
+                  "cognition.ai/outputTokens": 207,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12003
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 12655,
+                  "cognition.ai/outputTokens": 121
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12776
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 11776,
+                  "cognition.ai/inputTokens": 12655,
+                  "cognition.ai/outputTokens": 121,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 12776
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 12640,
+                  "cognition.ai/inputTokens": 14958,
+                  "cognition.ai/outputTokens": 1440
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 16398
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 12640,
+                  "cognition.ai/inputTokens": 14958,
+                  "cognition.ai/outputTokens": 1440,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 16398
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14944,
+                  "cognition.ai/inputTokens": 17026,
+                  "cognition.ai/outputTokens": 448
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17474
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 14944,
+                  "cognition.ai/inputTokens": 17026,
+                  "cognition.ai/outputTokens": 448,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17474
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17024,
+                  "cognition.ai/inputTokens": 17558,
+                  "cognition.ai/outputTokens": 137
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17695
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17024,
+                  "cognition.ai/inputTokens": 17558,
+                  "cognition.ai/outputTokens": 137,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 17695
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17536,
+                  "cognition.ai/inputTokens": 17837,
+                  "cognition.ai/outputTokens": 214
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 18051
+              }
+            },
+            {
+              "session_id": "plausible-calliandra",
+              "update": {
+                "_meta": {
+                  "cognition.ai/cachedReadTokens": 17536,
+                  "cognition.ai/inputTokens": 17837,
+                  "cognition.ai/outputTokens": 214,
+                  "cognition.ai/subagent_context": {
+                    "parentAgentId": "root"
+                  }
+                },
+                "sessionUpdate": "usage_update",
+                "size": 262144,
+                "used": 18051
+              }
+            }
+          ]
+        }
+      },
+      "moment": "post-session-pre-registration",
+      "pid": 558284,
+      "time_unix": 1798069373.9240446,
+      "transition": "violent-process-injection"
+    },
+    {
+      "command": [
+        "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+        "scripts/events/dispatcher_cli.py",
+        "run",
+        "--topic",
+        "ai-factory.events.v1",
+        "--bootstrap-servers",
+        "lenovo.local:9092",
+        "--group-id",
+        "ai-factory-actor-dispatcher-mp21-582790440b",
+        "--state-path",
+        ".factory/dispatcher-state/mp21/run-582790440b/dedup-store.json",
+        "--job-log-root",
+        ".factory/dispatcher-state/mp21/run-582790440b/job-logs",
+        "--workdir-root",
+        ".factory/dispatcher-state/mp21/run-582790440b/workdirs",
+        "--backoff-seconds",
+        "2.0",
+        "4.0",
+        "--poll-seconds",
+        "0.1",
+        "--start-at-end"
+      ],
+      "pid": 563208,
+      "reason": "restart-after-injected-death",
+      "time_unix": 1798069373.9793139,
+      "transition": "dispatcher-started"
+    },
+    {
+      "artifact": {
+        "branch": "ai-factory/adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+        "job_id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761",
+        "lifecycle_stage": "delivery-push-started",
+        "path": ".factory/dispatcher-state/mp21/run-582790440b/job-logs/adcdaca5-b3ee-430c-bd33-30bc873b7f67-attempt-1-f5343761.lifecycle.json"
+      },
+      "moment": "mid-push",
+      "pid": 563208,
+      "time_unix": 1798069375.93666,
+      "transition": "violent-process-injection"
+    },
+    {
+      "command": [
+        "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+        "scripts/events/dispatcher_cli.py",
+        "run",
+        "--topic",
+        "ai-factory.events.v1",
+        "--bootstrap-servers",
+        "lenovo.local:9092",
+        "--group-id",
+        "ai-factory-actor-dispatcher-mp21-582790440b",
+        "--state-path",
+        ".factory/dispatcher-state/mp21/run-582790440b/dedup-store.json",
+        "--job-log-root",
+        ".factory/dispatcher-state/mp21/run-582790440b/job-logs",
+        "--workdir-root",
+        ".factory/dispatcher-state/mp21/run-582790440b/workdirs",
+        "--backoff-seconds",
+        "2.0",
+        "4.0",
+        "--poll-seconds",
+        "0.1",
+        "--start-at-end"
+      ],
+      "pid": 563430,
+      "reason": "restart-after-injected-death",
+      "time_unix": 1798069375.9957368,
+      "transition": "dispatcher-started"
+    }
+  ],
+  "updated_at_unix": 1798069375.9957354,
+  "warnings": []
+}

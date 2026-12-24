@@ -1,0 +1,23 @@
+{
+  "actor_identity": "urn:ai-factory:actor:auditor.devin",
+  "attempt": 1,
+  "checkpoint_updated_at_unix": 1798069694.1050925,
+  "exit_code": null,
+  "has_stop_reason": false,
+  "job_id": "b242b67a-a4fa-4ba0-893a-d3a56bc6322b-attempt-1-7a027a25",
+  "lifecycle_stage": "acp-session-progress",
+  "outcome": "running",
+  "schema_version": 1,
+  "source_copy_note": "derived summary of the pre-kill checkpoint copy; the full original checkpoint remains in the ignored local dispatcher-state forensic root, not in the public evidence artifact",
+  "token_measurement": {
+    "basis": "unavailable",
+    "cached_read_tokens": null,
+    "cached_write_tokens": null,
+    "coverage_limitation": "the harness did not populate PromptResponse.usage",
+    "input_tokens": null,
+    "output_tokens": null,
+    "thought_tokens": null,
+    "total_tokens": null
+  },
+  "usage_update_count": 18
+}

@@ -1,0 +1,287 @@
+{
+  "calibration_chain_exp05": {
+    "harness_defect_found": "the first harness version passed --start-at-end on every restart, causing a post-crash consumer-position skip; the defect and operator recovery are recorded, and the harness was corrected before the canonical exp06 run",
+    "missed_injection": "manual mid-merge attempt missed because the merger session/container had already completed; the miss is recorded with violent=false rather than counted",
+    "status": "merged after explicit operator recovery; not the canonical automated evidence chain",
+    "terminality": {
+      "event_ids_by_type": {
+        "ai_factory.audit.completed.v1": [
+          "e81087a0-09b5-4d42-8bae-f8ef23b06d85"
+        ],
+        "ai_factory.implementation.completed.v1": [
+          "b242b67a-a4fa-4ba0-893a-d3a56bc6322b"
+        ],
+        "ai_factory.merge.completed.v1": [
+          "b9bfe28b-a142-4880-94f9-34806b71035b"
+        ],
+        "ai_factory.pitch.approved.v1": [
+          "adcdaca5-b3ee-430c-bd33-30bc873b7f67"
+        ]
+      },
+      "event_type_counts": {
+        "ai_factory.audit.completed.v1": 1,
+        "ai_factory.implementation.completed.v1": 1,
+        "ai_factory.merge.completed.v1": 1,
+        "ai_factory.pitch.approved.v1": 1
+      },
+      "exactly_one_implementation_audit_merge": true,
+      "github_live_verification": {
+        "branch": "ai-factory/adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+        "checked": true,
+        "implementation_commit": "362fc84cd37bc8933950d55641459b20546048ef",
+        "merge_commit_matches_bus": true,
+        "merge_event_count": 1,
+        "pinned_head_matches_implementation": true,
+        "pr": {
+          "base_ref": "main",
+          "head_ref": "ai-factory/adcdaca5-b3ee-430c-bd33-30bc873b7f67",
+          "head_sha": "362fc84cd37bc8933950d55641459b20546048ef",
+          "merge_commit_sha": "72eb7fe8c0f583976623adbd51e2c0871140da52",
+          "mergeable": null,
+          "merged": true,
+          "number": 19,
+          "state": "closed",
+          "url": "https://github.com/galiprandi/sudoku/pull/19"
+        },
+        "repository": "galiprandi/sudoku"
+      },
+      "root_event_id": "adcdaca5-b3ee-430c-bd33-30bc873b7f67"
+    },
+    "useful_additional_evidence": "manual auditor mid-session SIGKILL with 18 partial usage updates survived and correctly retried; automatic post-session and mid-push recovery also occurred before the harness defect was repaired"
+  },
+  "canonical_chain": {
+    "chain_event_type_counts": {
+      "ai_factory.audit.completed.v1": 1,
+      "ai_factory.implementation.completed.v1": 1,
+      "ai_factory.merge.completed.v1": 1,
+      "ai_factory.pitch.approved.v1": 1
+    },
+    "duplicate_fact_scan": {
+      "duplicate_facts": [],
+      "zero_duplicate_completion_facts": true
+    },
+    "github_live_verification": {
+      "branch": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+      "checked": true,
+      "implementation_commit": "4baecb934257b5fffd8f545ee3d1a411ea4d300f",
+      "merge_commit_matches_bus": true,
+      "merge_event_count": 1,
+      "pinned_head_matches_implementation": true,
+      "pr": {
+        "base_ref": "main",
+        "head_ref": "ai-factory/60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+        "head_sha": "4baecb934257b5fffd8f545ee3d1a411ea4d300f",
+        "merge_commit_sha": "d4d97772087e61480d38f96950538a1a48beb9ed",
+        "mergeable": null,
+        "merged": true,
+        "number": 20,
+        "state": "closed",
+        "url": "https://github.com/galiprandi/sudoku/pull/20"
+      },
+      "repository": "galiprandi/sudoku"
+    },
+    "root_event_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27",
+    "run_id": "9cbdc1421a",
+    "terminal": "merged"
+  },
+  "generated_at_unix": 1798070452.460333,
+  "injection_table": [
+    {
+      "actual_terminal_outcome": "merged",
+      "expected_recovery": "retry bounded incomplete agent work",
+      "had_stop_reason_at_kill": false,
+      "injected_at_unix": 1798069835.7708778,
+      "method": "docker kill --signal=KILL exact job container",
+      "observed_job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "observed_stage": "acp-session-progress",
+      "target": null,
+      "violent_sigkill": true,
+      "window": "mid-session"
+    },
+    {
+      "actual_terminal_outcome": "merged",
+      "expected_recovery": "resume deterministic delivery/registration without rerunning the completed agent",
+      "had_stop_reason_at_kill": true,
+      "injected_at_unix": 1798069916.9728138,
+      "method": "SIGKILL dispatcher process group",
+      "observed_job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "observed_stage": "acp-session-result-retained",
+      "target": 593300,
+      "violent_sigkill": true,
+      "window": "post-session-pre-registration"
+    },
+    {
+      "actual_terminal_outcome": "merged",
+      "expected_recovery": "resume deterministic delivery/registration without rerunning the completed agent",
+      "had_stop_reason_at_kill": null,
+      "injected_at_unix": 1798069918.730773,
+      "method": "SIGKILL dispatcher process group",
+      "observed_job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "observed_stage": "delivery-push-started",
+      "target": 603908,
+      "violent_sigkill": true,
+      "window": "mid-push"
+    },
+    {
+      "actual_terminal_outcome": "merged",
+      "expected_recovery": "retry bounded incomplete agent work",
+      "had_stop_reason_at_kill": false,
+      "injected_at_unix": 1798070055.781457,
+      "method": "docker kill --signal=KILL exact job container",
+      "observed_job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "observed_stage": "acp-session-progress",
+      "target": null,
+      "violent_sigkill": true,
+      "window": "mid-merge-arbitration"
+    }
+  ],
+  "job_usage_rows": [
+    {
+      "actor_identity": "urn:ai-factory:actor:builder.devin",
+      "attempt": 1,
+      "exit_code": 137,
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "unavailable",
+      "outcome": "exit-error",
+      "token_total_observed": null,
+      "usage_update_count": 2
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:builder.devin",
+      "attempt": 2,
+      "exit_code": null,
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "lifecycle_stage": "acp-session-result-retained",
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "running",
+      "token_total_observed": 15933,
+      "usage_update_count": 10
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:merger.devin",
+      "attempt": 1,
+      "exit_code": 137,
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "unavailable",
+      "outcome": "exit-error",
+      "token_total_observed": null,
+      "usage_update_count": 0
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:merger.devin",
+      "attempt": 2,
+      "exit_code": 0,
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-2-80999232",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "exited",
+      "token_total_observed": 15265,
+      "usage_update_count": 8
+    },
+    {
+      "actor_identity": "urn:ai-factory:actor:auditor.devin",
+      "attempt": 1,
+      "exit_code": 0,
+      "job_id": "9b7dc1da-605d-4fa2-8efd-35597db1da1f-attempt-1-682513d0",
+      "lifecycle_stage": "host-runtime-finalized",
+      "measurement_basis": "prompt_response_usage",
+      "outcome": "exited",
+      "token_total_observed": 16764,
+      "usage_update_count": 8
+    }
+  ],
+  "recovery_log_excerpt": [
+    {
+      "attempt": 1,
+      "event": "job-failed",
+      "failure": "exit-error: ACP/container interaction failed: ConnectionError: Connection closed",
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
+      "time_unix": 1798069835.9973369
+    },
+    {
+      "event": "retry-scheduled",
+      "time_unix": 1798069835.997918
+    },
+    {
+      "event": "interrupted-job-resumed",
+      "time_unix": 1798069918.469573
+    },
+    {
+      "attempt": 3,
+      "event": "git-job-post-session-recovered",
+      "lifecycle_stage": "delivery-prepared",
+      "recovered_job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "time_unix": 1798069918.6040976
+    },
+    {
+      "event": "interrupted-job-resumed",
+      "time_unix": 1798069919.7311206
+    },
+    {
+      "attempt": 4,
+      "event": "git-job-post-session-recovered",
+      "lifecycle_stage": "delivery-push-started",
+      "recovered_job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "time_unix": 1798069919.8740897
+    },
+    {
+      "attempt": 4,
+      "completion_event_id": "9b7dc1da-605d-4fa2-8efd-35597db1da1f",
+      "event": "git-delivery-completed",
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "pr_number": 20,
+      "time_unix": 1798069927.8122935
+    },
+    {
+      "attempt": 4,
+      "completion_event_id": "9b7dc1da-605d-4fa2-8efd-35597db1da1f",
+      "event": "job-succeeded",
+      "job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed",
+      "time_unix": 1798069928.0907362
+    },
+    {
+      "attempt": 1,
+      "completion_event_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b",
+      "event": "job-succeeded",
+      "job_id": "9b7dc1da-605d-4fa2-8efd-35597db1da1f-attempt-1-682513d0",
+      "time_unix": 1798070044.2631283
+    },
+    {
+      "attempt": 1,
+      "event": "job-failed",
+      "failure": "exit-error: ACP/container interaction failed: ConnectionError: Connection closed",
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
+      "time_unix": 1798070056.0655262
+    },
+    {
+      "event": "retry-scheduled",
+      "time_unix": 1798070056.066231
+    },
+    {
+      "completion_event_id": "cec1f3c9-25a5-48f7-98b9-54531d0bff3d",
+      "event": "merge-completed",
+      "job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-2-80999232",
+      "merge_commit": "d4d97772087e61480d38f96950538a1a48beb9ed",
+      "pr_number": 20,
+      "time_unix": 1798070117.2007043
+    },
+    {
+      "attempt": 2,
+      "completion_event_id": "cec1f3c9-25a5-48f7-98b9-54531d0bff3d",
+      "event": "job-succeeded",
+      "merger_outcome": "merged",
+      "time_unix": 1798070117.206692
+    }
+  ],
+  "schema_version": 1,
+  "waste_accounting": {
+    "mid_session_retry": "correctly retried because no stop_reason existed; partial ACP usage-update notifications survive in the checkpoint/job artifacts",
+    "partial_usage_bound": "raw ACP usage_update notifications are preserved and counted, but no cumulative token total is synthesized when PromptResponse.usage is absent; UsageUpdate.used/context metadata is not treated as final turn consumption",
+    "post_completion_agent_rerun_count": 0,
+    "post_completion_evidence": "the post-session and mid-push restart recovery log entries reuse recovered_job_id 60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-2-860dffed; no new builder job/container execution exists after its stop_reason was captured",
+    "post_completion_token_waste": "zero newly executed agent tokens after session capture by construction and by job-id continuity evidence",
+    "pre_first_usage_update_window": "still honestly bounded rather than closed: merger attempt 1 died before its first usage_update, so any consumption in that sub-8-second window has no ACP measurement artifact"
+  }
+}

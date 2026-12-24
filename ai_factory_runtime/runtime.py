@@ -98,11 +98,16 @@ class JobCheckpointWriter:
             "triggering_event_id": triggering_event_id,
             "attempt": attempt,
             "lifecycle_stage": "checkpoint-initialized",
+            "stage_history": [],
             "checkpoint_updated_at_unix": time.time(),
         }
 
     def write(self, stage: str, **fields: Any) -> None:
         self.state.update(fields)
+        prior_stage = self.state.get("lifecycle_stage")
+        history = self.state.setdefault("stage_history", [])
+        if isinstance(history, list) and prior_stage != stage:
+            history.append({"stage": prior_stage, "observed_before_unix": self.state.get("checkpoint_updated_at_unix")})
         self.state["lifecycle_stage"] = stage
         self.state["checkpoint_updated_at_unix"] = time.time()
         write_json_atomic(self.path, self.state, redact=self.redact)

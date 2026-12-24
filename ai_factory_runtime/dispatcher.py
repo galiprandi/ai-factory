@@ -823,10 +823,15 @@ class Dispatcher:
                 "triggering_event_id": event_key,
                 "attempt": attempt,
                 "delivery_context": delivery_context_checkpoint(context),
+                "stage_history": [],
             }
 
         def mark_lifecycle(stage: str, **fields: Any) -> None:
             lifecycle_state.update(fields)
+            prior_stage = lifecycle_state.get("lifecycle_stage")
+            history = lifecycle_state.setdefault("stage_history", [])
+            if isinstance(history, list) and prior_stage is not None and prior_stage != stage:
+                history.append({"stage": prior_stage, "observed_before_unix": lifecycle_state.get("updated_at_unix")})
             lifecycle_state["lifecycle_stage"] = stage
             lifecycle_state["updated_at_unix"] = self._now()
             write_json_atomic(lifecycle_path, lifecycle_state)

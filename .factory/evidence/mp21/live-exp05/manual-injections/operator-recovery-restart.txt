@@ -1,0 +1,9 @@
+intervention_at_unix=1798069591.808852220
+reason=harness restart defect: every restart passed --start-at-end, so post-crash consumer initialization skipped the implementation fact; operator recovery is part of the experiment and is recorded explicitly
+harness_pid=577389
+dispatcher_pid=563430
+harness_kill_return=SIGKILL 558280
+dispatcher_stop_return=SIGKILL 563430 (operator recovery restart, not an experiment injection)
+restart_command=AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS=lenovo.local:9092 .venv/bin/python scripts/events/dispatcher_cli.py run --topic ai-factory.events.v1 --bootstrap-servers lenovo.local:9092 --group-id ai-factory-actor-dispatcher-mp21-582790440b --state-path .factory/dispatcher-state/mp21/run-582790440b/dedup-store.json --job-log-root .factory/dispatcher-state/mp21/run-582790440b/job-logs --workdir-root .factory/dispatcher-state/mp21/run-582790440b/workdirs --backoff-seconds 2.0 4.0 --poll-seconds 0.1
+manual_dispatcher_pid=578824
+stopping_manual_dispatcher_pid=578824

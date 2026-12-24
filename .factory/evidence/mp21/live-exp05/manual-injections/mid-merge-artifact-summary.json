@@ -1,0 +1,23 @@
+{
+  "actor_identity": "urn:ai-factory:actor:merger.devin",
+  "attempt": 1,
+  "checkpoint_updated_at_unix": 1798069772.859624,
+  "exit_code": 0,
+  "has_stop_reason": true,
+  "job_id": "e81087a0-09b5-4d42-8bae-f8ef23b06d85-attempt-1-596eff11",
+  "lifecycle_stage": "host-runtime-finalized",
+  "outcome": "exited",
+  "schema_version": 1,
+  "source_copy_note": "derived summary of the pre-kill checkpoint copy; the full original checkpoint remains in the ignored local dispatcher-state forensic root, not in the public evidence artifact",
+  "token_measurement": {
+    "basis": "prompt_response_usage",
+    "cached_read_tokens": 13440,
+    "cached_write_tokens": null,
+    "coverage_limitation": null,
+    "input_tokens": 14047,
+    "output_tokens": 35,
+    "thought_tokens": null,
+    "total_tokens": 14082
+  },
+  "usage_update_count": 8
+}
