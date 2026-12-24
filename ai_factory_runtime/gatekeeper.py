@@ -407,3 +407,38 @@ def build_gatekeeper_prompt(context: GatekeeperContext) -> str:
         submission_id=str(context.submission_event["id"]),
         base_commit=context.base_commit,
     )
+
+
+def feedback_for_hard_failures(report: dict[str, Any]) -> list[dict[str, str]]:
+    """Convert objective mechanical hard failures into structured actionable feedback."""
+
+    feedback: list[dict[str, str]] = []
+    for failure in report.get("hard_failures", []):
+        if failure.startswith("existing-reference-missing:"):
+            path = failure.removeprefix("existing-reference-missing:")
+            feedback.append(
+                {
+                    "kind": "repo-mismatch",
+                    "message": f"The submission treats {path} as an existing repository path, but it does not exist at the inspected base state.",
+                    "action": "Correct the referenced path, or rewrite the submission so it explicitly requests creation of a new path instead of modification of an existing one.",
+                    "target": path,
+                }
+            )
+        elif failure.startswith("routing-invalid:"):
+            detail = failure.removeprefix("routing-invalid:")
+            feedback.append(
+                {
+                    "kind": "mechanical-mismatch",
+                    "message": f"The submission routing metadata cannot be executed by the factory build chain: {detail}",
+                    "action": "Correct target_repository and base_branch so they identify a real repository and branch in the syntax required by the factory.",
+                }
+            )
+        else:
+            feedback.append(
+                {
+                    "kind": "mechanical-mismatch",
+                    "message": f"Deterministic intake verification failed: {failure}",
+                    "action": "Correct the objectively inconsistent submission metadata or repository reference and resubmit.",
+                }
+            )
+    return feedback

@@ -54,6 +54,20 @@ from ai_factory_runtime.delivery import (
     finalize_delivery,
     prepare_delivery,
 )
+from ai_factory_runtime.gatekeeper import (
+    INTAKE_VERDICT_RECORDED,
+    PITCH_APPROVED,
+    VERDICT_FILENAME as GATEKEEPER_VERDICT_FILENAME,
+    GatekeeperError,
+    build_pitch_text_from_submission,
+    cleanup_gatekeeper_input,
+    feedback_for_hard_failures,
+    gatekeeper_context_checkpoint,
+    gatekeeper_context_from_checkpoint,
+    prepare_gatekeeper_input,
+    read_verdict_artifact as read_gatekeeper_verdict_artifact,
+    validate_verdict_artifact as validate_gatekeeper_verdict_artifact,
+)
 from ai_factory_runtime.mediator import HelpRequestMediator
 from ai_factory_runtime.merger import (
     MERGER_MAX_RECHECKS,
@@ -93,15 +107,17 @@ MERGE_COMPLETED = MERGE_COMPLETED_V2
 IMPLEMENTATION_COMPLETED_TYPES = frozenset({IMPLEMENTATION_COMPLETED_V1, IMPLEMENTATION_COMPLETED_V2})
 AUDIT_COMPLETED_TYPES = frozenset({AUDIT_COMPLETED_V1, AUDIT_COMPLETED_V2})
 MERGE_COMPLETED_TYPES = frozenset({MERGE_COMPLETED_V1, MERGE_COMPLETED_V2})
+INTAKE_VERDICT_TYPES = frozenset({INTAKE_VERDICT_RECORDED})
 ALLOWED_DISPATCH_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC})
 # Caused facts that prove a trigger has already been processed. The bus itself
 # is the cross-restart, cross-consumer-group dedup witness; the local store is
 # retry scheduling state, not the only idempotence boundary.
 CAUSED_OUTPUT_FACT_TYPES = frozenset(
-    {INTERVENTION_REQUESTED}
+    {INTERVENTION_REQUESTED, PITCH_APPROVED}
     | IMPLEMENTATION_COMPLETED_TYPES
     | AUDIT_COMPLETED_TYPES
     | MERGE_COMPLETED_TYPES
+    | INTAKE_VERDICT_TYPES
 )
 
 
@@ -296,6 +312,8 @@ class Dispatcher:
             expected.update(AUDIT_COMPLETED_TYPES)
         if expected & MERGE_COMPLETED_TYPES:
             expected.update(MERGE_COMPLETED_TYPES)
+        if expected & INTAKE_VERDICT_TYPES:
+            expected.update(INTAKE_VERDICT_TYPES)
         return expected
 
     def _observe_bus_event(self, event: dict[str, Any]) -> None:
@@ -431,6 +449,32 @@ class Dispatcher:
             completions = [event for event in outputs if event.get("type") in expected]
             if completions:
                 completion = completions[0]
+                gatekeeper_outcome: dict[str, Any] | None = None
+                if actor is not None and actor.gatekeeper is not None:
+                    # The verdict fact is bus reality, but the deterministic
+                    # consequence (positive build transposition or uncertainty
+                    # escalation) may have been lost in the interruption
+                    # window. Re-applying it is idempotent: positive pitch
+                    # facts are causally scanned and interventions are
+                    # causally/subject deduplicated.
+                    gatekeeper_outcome = self._apply_gatekeeper_outcome(triggering_event, completion, actor)
+                if gatekeeper_outcome is not None and gatekeeper_outcome.get("gatekeeper_outcome") == "uncertain":
+                    request = gatekeeper_outcome["intervention_request"]
+                    self.store.update_record(
+                        event_id,
+                        status="escalated",
+                        completion_event_id=completion["id"],
+                        intervention_request_id=request["id"],
+                        last_failure="intake gatekeeper returned uncertain; interrupted job reconciled to escalation",
+                    )
+                    self.log(
+                        "interrupted-job-reconciled",
+                        triggering_event_id=event_id,
+                        reconciled_status="escalated",
+                        output_event_id=completion["id"],
+                        intervention_request_id=request["id"],
+                    )
+                    continue
                 self.store.update_record(
                     event_id,
                     status="succeeded",
@@ -871,6 +915,8 @@ class Dispatcher:
             return self._run_merger_lifecycle(actor, triggering_event, attempt=attempt, record=record)
         if actor.audit is not None:
             return self._run_audit_lifecycle(actor, triggering_event, attempt=attempt)
+        if actor.gatekeeper is not None:
+            return self._run_gatekeeper_lifecycle(actor, triggering_event, attempt=attempt)
         if actor.git is None:
             return self.runtime.run_job(actor, triggering_event, attempt=attempt), None
 
@@ -1894,6 +1940,377 @@ class Dispatcher:
         )
         return "closed-noop"
 
+    def _write_gatekeeper_success_result(
+        self,
+        *,
+        job_id: str,
+        actor: ActorEntry,
+        event_key: str,
+        attempt: int,
+        started: float,
+        lifecycle_stage: str,
+    ) -> JobResult:
+        """Create the standard successful job record for deterministic no-LLM verdicts."""
+
+        finished = self._now()
+        self.config.job_log_root.mkdir(parents=True, exist_ok=True)
+        log_path = self.config.job_log_root / f"{job_id}.json"
+        write_json_atomic(
+            log_path,
+            {
+                "schema_version": 1,
+                "job_id": job_id,
+                "outcome": "exited",
+                "exit_code": 0,
+                "error": None,
+                "actor_catalog_identity": actor.catalog_identity,
+                "actor_identity": actor.actor_urn,
+                "triggering_event_id": event_key,
+                "attempt": attempt,
+                "lifecycle_stage": lifecycle_stage,
+                "usage_accounting": {
+                    "measurement_rule": "deterministic mechanical verdict; no agent session executed",
+                    "token_measurement": {"basis": "not-applicable", "total_tokens": 0, "input_tokens": 0, "output_tokens": 0},
+                },
+            },
+        )
+        return JobResult(
+            job_id=job_id,
+            outcome="exited",
+            exit_code=0,
+            error=None,
+            log_path=log_path,
+            started_at=started,
+            finished_at=finished,
+            session_completed=False,
+        )
+
+    def _publish_gatekeeper_completion(
+        self,
+        *,
+        actor: ActorEntry,
+        triggering_event: dict[str, Any],
+        verdict_document: dict[str, Any],
+        context: Any,
+        result: JobResult,
+        mark_lifecycle: Callable[..., None],
+    ) -> dict[str, Any]:
+        """Validate-shape and publish exactly one machine-actionable intake verdict fact."""
+
+        event_key = str(triggering_event["id"])
+        data = triggering_event.get("data", {})
+        completion = construct_event(
+            type=INTAKE_VERDICT_RECORDED,
+            source=RUNTIME_SOURCE,
+            actor=actor.actor_urn,
+            caused_by=triggering_event,
+            subject=f"intake-verdict/{event_key}",
+            data={
+                "verdict": verdict_document["verdict"],
+                "summary": verdict_document["summary"].strip(),
+                "feedback": verdict_document["feedback"],
+                "mechanical_checks": context.mechanical_report,
+                "submission_title": str(data.get("title", "work submission")),
+                "target_repository": context.repository,
+                "base_branch": context.base_branch,
+                "base_commit": context.base_commit,
+                **(
+                    {"acp_session_metadata": result.acp_session_metadata}
+                    if result.acp_session_metadata is not None
+                    else {}
+                ),
+            },
+        )
+        mark_lifecycle("intake-verdict-publication-started", completion_event_id=completion["id"])
+        self._publish_and_observe(completion)
+        mark_lifecycle("intake-verdict-published", completion_event_id=completion["id"])
+        return completion
+
+    def _run_gatekeeper_lifecycle(
+        self,
+        actor: ActorEntry,
+        triggering_event: dict[str, Any],
+        *,
+        attempt: int,
+    ) -> tuple[JobResult, dict[str, Any] | None]:
+        """MP-25 intake lifecycle: mechanical checks -> repo-grounded semantic judgment.
+
+        Objective mechanical hard failures complete without spending LLM tokens;
+        everything mechanical cannot decide goes to the standard ephemeral ACP
+        actor runtime. Positive/negative/uncertain verdict artifacts are
+        mechanically validated before fact emission. Uncertainty is never
+        coin-flipped: it becomes a human intervention in the post-completion
+        choreography.
+        """
+
+        event_key = str(triggering_event["id"])
+        job_id = f"{event_key}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
+        started = self._now()
+
+        def pre_failure(outcome: str, error: str) -> tuple[JobResult, None]:
+            log_path = self._write_lifecycle_failure_log(job_id, actor, triggering_event, attempt, outcome, error)
+            finished = self._now()
+            return JobResult(
+                job_id=job_id,
+                outcome=outcome,
+                exit_code=None,
+                error=error,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+            ), None
+
+        try:
+            secret = load_pat_secret()
+        except SecretUnavailableError as error:
+            return pre_failure("secret-unavailable", str(error))
+
+        recovered = self._find_recoverable_session_execution(
+            event_key=event_key,
+            lifecycle_kind="gatekeeper",
+            context_loader=gatekeeper_context_from_checkpoint,
+            verdict_filename=GATEKEEPER_VERDICT_FILENAME,
+        )
+        lifecycle_state: dict[str, Any]
+        if recovered is not None:
+            context, result, lifecycle_state, lifecycle_path = recovered
+            job_id = result.job_id
+            lifecycle_state["recovered_by_attempt"] = attempt
+            lifecycle_state["recovery_prior_stage"] = lifecycle_state.get("lifecycle_stage")
+            self.log(
+                "gatekeeper-job-post-session-recovered",
+                triggering_event_id=event_key,
+                attempt=attempt,
+                recovered_job_id=job_id,
+                lifecycle_stage=lifecycle_state.get("lifecycle_stage"),
+                workdir=str(context.workdir),
+            )
+        else:
+            try:
+                context = prepare_gatekeeper_input(
+                    triggering_event=triggering_event,
+                    job_id=job_id,
+                    workdir_root=self.config.workdir_root,
+                    secret=secret,
+                )
+            except (AdapterError, DeliveryError, GatekeeperError) as error:
+                return pre_failure("prepare-failed", str(error))
+            lifecycle_path = self._lifecycle_checkpoint_path(job_id)
+            lifecycle_state = {
+                "schema_version": 1,
+                "lifecycle_kind": "gatekeeper",
+                "job_id": job_id,
+                "triggering_event_id": event_key,
+                "attempt": attempt,
+                "session_context": gatekeeper_context_checkpoint(context),
+                "stage_history": [],
+            }
+
+        def mark_lifecycle(stage: str, **fields: Any) -> None:
+            lifecycle_state.update(fields)
+            prior_stage = lifecycle_state.get("lifecycle_stage")
+            history = lifecycle_state.setdefault("stage_history", [])
+            if isinstance(history, list) and prior_stage is not None and prior_stage != stage:
+                history.append({"stage": prior_stage, "observed_before_unix": lifecycle_state.get("updated_at_unix")})
+            lifecycle_state["lifecycle_stage"] = stage
+            lifecycle_state["updated_at_unix"] = self._now()
+            write_json_atomic(lifecycle_path, lifecycle_state)
+
+        if recovered is not None:
+            mark_lifecycle("gatekeeper-recovery-started")
+        else:
+            mark_lifecycle("gatekeeper-input-prepared", mechanical_hard_failure_count=len(context.mechanical_report["hard_failures"]))
+
+            # Layered economy: objective failures are complete verdicts by
+            # themselves. No agent container is launched and no semantic tokens
+            # are spent when repository/routing reality already decides.
+            if context.mechanical_report["hard_failures"]:
+                result = self._write_gatekeeper_success_result(
+                    job_id=job_id,
+                    actor=actor,
+                    event_key=event_key,
+                    attempt=attempt,
+                    started=started,
+                    lifecycle_stage="gatekeeper-mechanical-verdict",
+                )
+                verdict_document = {
+                    "verdict": "not-buildable",
+                    "summary": "Deterministic intake verification found objective contradictions with executable factory or repository reality; no semantic agent session was needed.",
+                    "feedback": feedback_for_hard_failures(context.mechanical_report),
+                    "reviewed_submission_id": event_key,
+                    "base_commit": context.base_commit,
+                }
+                valid, reason = validate_gatekeeper_verdict_artifact(
+                    verdict_document,
+                    expected_submission_id=event_key,
+                    expected_base_commit=context.base_commit,
+                )
+                if not valid:
+                    cleanup_gatekeeper_input(context)
+                    return replace(result, outcome="non-delivery", error=f"internally generated mechanical verdict invalid: {reason}"), None
+                mark_lifecycle("gatekeeper-mechanical-verdict-validated")
+                try:
+                    completion = self._publish_gatekeeper_completion(
+                        actor=actor,
+                        triggering_event=triggering_event,
+                        verdict_document=verdict_document,
+                        context=context,
+                        result=result,
+                        mark_lifecycle=mark_lifecycle,
+                    )
+                except Exception as error:
+                    mark_lifecycle("intake-verdict-publication-failed", error=f"{type(error).__name__}: {error}")
+                    cleanup_gatekeeper_input(context)
+                    return replace(
+                        result,
+                        outcome="completion-emission-failed",
+                        error=f"mechanical verdict validated but intake verdict publication failed: {type(error).__name__}: {error}",
+                    ), None
+                receipt_path = result.log_path.with_suffix(".gatekeeper.json")
+                receipt_path.write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 1,
+                            "job_id": job_id,
+                            "completion_event_id": completion["id"],
+                            "gatekeeper": {
+                                "repository": context.repository,
+                                "base_branch": context.base_branch,
+                                "base_commit": context.base_commit,
+                                "verdict": verdict_document["verdict"],
+                                "mechanical_only": True,
+                                "agent_tokens": 0,
+                                "prepare_receipt": context.prepare_receipt,
+                            },
+                        },
+                        ensure_ascii=True,
+                        indent=2,
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                self.log(
+                    "gatekeeper-mechanical-verdict-completed",
+                    triggering_event_id=event_key,
+                    attempt=attempt,
+                    job_id=job_id,
+                    completion_event_id=completion["id"],
+                    hard_failures=context.mechanical_report["hard_failures"],
+                )
+                cleanup_gatekeeper_input(context)
+                mark_lifecycle("gatekeeper-workdir-cleaned")
+                return result, {"verdict_event": completion, "verdict": verdict_document["verdict"], "mechanical_only": True}
+
+            mediator = HelpRequestMediator(
+                publisher=self.publisher,
+                triggering_event=triggering_event,
+                actor_urn=actor.actor_urn,
+            )
+            mediator_port = mediator.start()
+            mediator_url = f"http://host.docker.internal:{mediator_port}/help"
+            self.log(
+                "gatekeeper-job-prepared",
+                triggering_event_id=event_key,
+                attempt=attempt,
+                job_id=job_id,
+                repository=context.repository,
+                base_branch=context.base_branch,
+                base_commit=context.base_commit,
+            )
+            try:
+                result = self.runtime.run_job(
+                    actor,
+                    triggering_event,
+                    attempt=attempt,
+                    delivery=context,
+                    mediator_url=mediator_url,
+                    job_id=job_id,
+                )
+            finally:
+                mediator.stop()
+        if not recovered and mediator.requests:
+            self.log(
+                "gatekeeper-help-requests-mediated",
+                triggering_event_id=event_key,
+                job_id=job_id,
+                requests=mediator.requests,
+            )
+            cleanup_gatekeeper_input(context)
+            return replace(
+                result,
+                outcome="agent-escalated",
+                error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
+                mediated_escalation_id=mediator.requests[0]["event_id"],
+            ), None
+        mark_lifecycle("gatekeeper-runtime-returned", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
+        if not job_execution_succeeded(result):
+            mark_lifecycle("gatekeeper-runtime-failed", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
+            cleanup_gatekeeper_input(context)
+            return result, None
+
+        document, read_error = read_gatekeeper_verdict_artifact(context.workdir)
+        if document is None:
+            cleanup_gatekeeper_input(context)
+            return replace(result, outcome="non-delivery", error=read_error), None
+        valid, reason = validate_gatekeeper_verdict_artifact(
+            document,
+            expected_submission_id=event_key,
+            expected_base_commit=context.base_commit,
+        )
+        if not valid:
+            cleanup_gatekeeper_input(context)
+            return replace(result, outcome="non-delivery", error=f"invalid verdict artifact: {reason}"), None
+        mark_lifecycle("gatekeeper-verdict-validated", verdict=document["verdict"])
+        try:
+            completion = self._publish_gatekeeper_completion(
+                actor=actor,
+                triggering_event=triggering_event,
+                verdict_document=document,
+                context=context,
+                result=result,
+                mark_lifecycle=mark_lifecycle,
+            )
+        except Exception as error:
+            mark_lifecycle("intake-verdict-publication-failed", error=f"{type(error).__name__}: {error}")
+            cleanup_gatekeeper_input(context)
+            return replace(
+                result,
+                outcome="completion-emission-failed",
+                error=f"verdict validated but intake verdict publication failed: {type(error).__name__}: {error}",
+            ), None
+        receipt_path = result.log_path.with_suffix(".gatekeeper.json")
+        receipt_document = {
+            "schema_version": 1,
+            "job_id": job_id,
+            "completion_event_id": completion["id"],
+            "gatekeeper": {
+                "repository": context.repository,
+                "base_branch": context.base_branch,
+                "base_commit": context.base_commit,
+                "verdict": document["verdict"],
+                "mechanical_only": False,
+                "prepare_receipt": context.prepare_receipt,
+                "credential_rescan": {"token_occurrences": 0, "scanned": True},
+            },
+        }
+        receipt_path.write_text(
+            json.dumps(receipt_document, ensure_ascii=True, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        self.log(
+            "gatekeeper-completed",
+            triggering_event_id=event_key,
+            attempt=attempt,
+            job_id=job_id,
+            completion_event_id=completion["id"],
+            verdict=document["verdict"],
+            base_commit=context.base_commit,
+        )
+        cleanup_gatekeeper_input(context)
+        mark_lifecycle("gatekeeper-workdir-cleaned")
+        return result, {"verdict_event": completion, "verdict": document["verdict"], "mechanical_only": False}
+
     def _run_audit_lifecycle(
         self,
         actor: ActorEntry,
@@ -2149,6 +2566,118 @@ class Dispatcher:
         cleanup_audit_input(context)
         return result, receipt
 
+    def _apply_gatekeeper_outcome(
+        self,
+        submission_event: dict[str, Any],
+        verdict_event: dict[str, Any],
+        actor: ActorEntry,
+    ) -> dict[str, Any]:
+        """Deterministic post-verdict choreography for MP-25.
+
+        Buildable verdicts are mechanically transposed into exactly one
+        ``pitch.approved`` fact caused by the verdict; the pre-existing
+        builder remains the sole reactor to that type. Negative verdicts are
+        terminal feedback facts. Uncertain verdicts escalate through the same
+        human-intervention machinery as the rest of the factory — they are
+        never converted into buildable/not-buildable by a coin flip.
+        """
+
+        data = verdict_event.get("data", {})
+        verdict = data.get("verdict")
+        if verdict == "buildable":
+            scanned = self._scan_bus_events()
+            existing: list[dict[str, Any]] = []
+            for item in scanned:
+                document = getattr(item, "document", item)
+                if not isinstance(document, dict):
+                    continue
+                if document.get("type") == PITCH_APPROVED and isinstance(document.get("causationid"), str) and same_uuid(
+                    str(document.get("causationid")), str(verdict_event["id"])
+                ):
+                    existing.append(document)
+            if existing:
+                pitch_event = existing[0]
+                created = False
+            else:
+                submission_data = submission_event.get("data", {})
+                pitch_event = construct_event(
+                    type=PITCH_APPROVED,
+                    source=RUNTIME_SOURCE,
+                    actor=actor.actor_urn,
+                    caused_by=verdict_event,
+                    subject=f"intake-build/{submission_event['id']}",
+                    data={
+                        "title": str(submission_data.get("title", "intake work submission")),
+                        "pitch_text": build_pitch_text_from_submission(submission_data),
+                    },
+                )
+                metadata = self._publish_and_observe(pitch_event)
+                created = True
+                self.log(
+                    "gatekeeper-positive-build-trigger-published",
+                    submission_event_id=submission_event["id"],
+                    verdict_event_id=verdict_event["id"],
+                    pitch_event_id=pitch_event["id"],
+                    topic=metadata.topic,
+                    partition=metadata.partition,
+                    offset=metadata.offset,
+                )
+            return {
+                "gatekeeper_outcome": "positive",
+                "pitch_event": pitch_event,
+                "pitch_created": created,
+            }
+        if verdict == "uncertain":
+            feedback = data.get("feedback", [])
+            feedback_text = json.dumps(feedback, ensure_ascii=True, indent=2, sort_keys=True)
+            request = construct_event(
+                type=INTERVENTION_REQUESTED,
+                source=DISPATCHER_SOURCE,
+                actor=DISPATCHER_ACTOR,
+                caused_by=verdict_event,
+                subject=f"gatekeeper-uncertainty/{submission_event['id']}",
+                data={
+                    "summary": "Intake gatekeeper verdict is uncertain; human judgment required",
+                    "context": (
+                        f"Submission {submission_event['id']} ({submission_event.get('data', {}).get('title', 'untitled')}) "
+                        f"received an uncertain buildability verdict. Gatekeeper summary: {data.get('summary', '')}. "
+                        f"Structured uncertainty feedback: {feedback_text}. "
+                        "The factory did not auto-decide this judgment call. Resolve with human guidance, or abandon and resubmit sharper work as a new causally linked intake submission."
+                    ),
+                    "options": [
+                        "provide guidance and approve re-dispatch of the original submission",
+                        "abandon this submission and resubmit a sharpened causally linked intake submission",
+                    ],
+                },
+            )
+            request, _metadata, created = self.publish_intervention_event_once(request)
+            self.log(
+                "gatekeeper-uncertainty-escalated" if created else "gatekeeper-uncertainty-escalation-deduplicated",
+                submission_event_id=submission_event["id"],
+                verdict_event_id=verdict_event["id"],
+                intervention_request_id=request["id"],
+            )
+            return {
+                "gatekeeper_outcome": "uncertain",
+                "intervention_request": request,
+                "intervention_created": created,
+            }
+        if verdict == "not-buildable":
+            self.log(
+                "gatekeeper-negative-terminal",
+                submission_event_id=submission_event["id"],
+                verdict_event_id=verdict_event["id"],
+                feedback_count=len(data.get("feedback", [])),
+            )
+            return {"gatekeeper_outcome": "negative"}
+        self.log(
+            "gatekeeper-outcome-unexpected",
+            submission_event_id=submission_event["id"],
+            verdict_event_id=verdict_event["id"],
+            verdict=verdict,
+        )
+        return {"gatekeeper_outcome": "unexpected", "verdict": verdict}
+
     def _apply_audit_outcome(
         self,
         implementation_event: dict[str, Any],
@@ -2302,6 +2831,29 @@ class Dispatcher:
             except Exception as error:
                 verification_error = f"completion verification failed closed: {type(error).__name__}: {error}"
         if job_execution_succeeded(result) and completion is not None:
+            gatekeeper_outcome: dict[str, Any] | None = None
+            if actor.gatekeeper is not None:
+                gatekeeper_outcome = self._apply_gatekeeper_outcome(triggering_event, completion, actor)
+                if gatekeeper_outcome.get("gatekeeper_outcome") == "uncertain":
+                    request = gatekeeper_outcome["intervention_request"]
+                    self.store.update_record(
+                        str(record["event_id"]),
+                        status="escalated",
+                        last_failure="intake gatekeeper returned uncertain; human intervention requested",
+                        completion_event_id=completion["id"],
+                        intervention_request_id=request["id"],
+                    )
+                    self.log(
+                        "job-escalated-terminal",
+                        triggering_event_id=record["event_id"],
+                        attempt=attempt,
+                        job_id=result.job_id,
+                        completion_event_id=completion["id"],
+                        intervention_request_id=request["id"],
+                        gatekeeper_outcome="uncertain",
+                        log_path=str(result.log_path),
+                    )
+                    return "escalated"
             self.store.update_record(
                 str(record["event_id"]),
                 status="succeeded",
@@ -2315,6 +2867,10 @@ class Dispatcher:
                 job_id=result.job_id,
                 completion_event_id=completion["id"],
                 log_path=str(result.log_path),
+                gatekeeper_outcome=(gatekeeper_outcome or {}).get("gatekeeper_outcome") if actor.gatekeeper is not None else None,
+                positive_pitch_event_id=str((gatekeeper_outcome or {}).get("pitch_event", {}).get("id"))
+                if actor.gatekeeper is not None and isinstance((gatekeeper_outcome or {}).get("pitch_event"), dict)
+                else None,
             )
             if actor.audit is not None:
                 self._apply_audit_outcome(triggering_event, completion, delivery_receipt)
