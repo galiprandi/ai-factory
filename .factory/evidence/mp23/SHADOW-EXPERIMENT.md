@@ -35,22 +35,31 @@ trust in audit verdicts is behaviorally justified; a rigor signal would only bec
 Disagreement decomposes into two distinct, honest failure modes:
 
 1. **Era confounding of the outcome label (dominant mode).** "Troubled" was pre-declared as
-   not-merged OR multiple attempts OR non-pass verdict. But 24 of 36 chains are pre-merger-era
-   (mp14/mp15/mp1617), when the factory had no automated merger at all — non-merge is era-normative,
-   not evidence of trouble. Restricted to merger-era chains the signal still only agrees 4/9.
+   not-merged OR multiple attempts OR non-pass verdict. But 23 of 36 chains are pre-merger-era
+   (chains composed entirely of mp1213/mp14/mp15/mp1617 job records, before the automated
+   merger operated end-to-end in mp18) — for these chains non-merge is
+   era-normative, not evidence of trouble. Restricted to merger-era chains the
+   signal still only agrees 4/9.
    Lesson: behavioral anomaly detection cannot be validated against era-confounded outcome labels;
    a future shadow round needs era-normalized outcome definitions declared up front.
 
 2. **Cross-harness false positives (dialect artifact).** The only clean-merge chains flagged
    anomalous are the pi-acp (max_run 3) and opencode (max_run 6) builders — both merged cleanly.
-   Cause is visible in the distilled coverage facts: pi-acp and opencode emit **no `rawInput`**
-   on tool calls (`tool_target_detail_observed: false` for both harnesses), so repetition
-   signatures collapse — three generic `read` calls look identical even when they read different
-   files. devin and agy expose rawInput, so their signatures are meaningful (the one genuinely
-   repetitive devin builder, chain d4ef2aab, was indeed a troubled multi-attempt chain — a true
-   positive). Lesson: repetition-based anomaly detection is **only valid on harness dialects that
-   expose tool-call targets**. This is exactly the dialect-variance interaction MP-22 predicted,
-   now demonstrated behaviorally rather than in usage accounting.
+   Cause is visible in the distilled coverage facts: pi-acp emits **no `rawInput`** at all on
+   tool calls (`tool_target_detail_observed: false`, and no rawInput presence either), while
+   opencode emits **hollow `rawInput`** — empty dicts for read/edit/search calls and
+   `{"cwd": …}` alone for execute calls, with no commands or paths (`tool_target_detail_observed:
+   false` under the schema-v2 tightened definition; only the loose presence flag is true).
+   Either way neither harness emits usable tool-call targets, so repetition signatures collapse —
+   three generic `read` calls look identical even when they read different files. devin exposes
+   substantive rawInput, so its signatures are meaningful (the one genuinely repetitive devin
+   builder, chain d4ef2aab, was indeed a troubled multi-attempt chain — a true positive). agy
+   also emits substantive rawInput, but under capitalized keys the current extractor does not
+   read, so agy signatures are under-populated in this corpus for pipeline reasons rather than
+   harness reasons (documented in SCHEMA.md). Lesson: repetition-based anomaly detection is
+   **only valid on harness dialects that expose tool-call targets in a form the pipeline
+   extracts**. This is exactly the dialect-variance interaction MP-22 predicted, now
+   demonstrated behaviorally rather than in usage accounting.
 
 Note also: chain 09eefa35 shows a failure mode the signal misses entirely — a builder that
 struggled (first attempt exit-error, retry, 1105s chain) without ever repeating itself.

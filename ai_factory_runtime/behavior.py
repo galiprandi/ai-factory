@@ -16,7 +16,11 @@ import json
 import re
 from typing import Any
 
-BEHAVIOR_SCHEMA_VERSION = 1
+# Version 2: `coverage.tool_target_detail_observed` tightened to require substantive
+# target keys (command/path family), not mere rawInput non-emptiness — hollow rawInput
+# dialects (opencode emits `{}` or cwd-only) no longer count as target detail.  The
+# looser presence signal survives as the companion `tool_rawinput_presence_observed`.
+BEHAVIOR_SCHEMA_VERSION = 2
 
 # Schema traceability: each decision question lists the fact fields it drives.
 DECISION_QUESTIONS = {
@@ -30,6 +34,7 @@ DECISION_QUESTIONS = {
             "errors.failed_tool_call_count",
             "duration_seconds",
             "thinking.acting_ratio",
+            "thinking.plan_entry_count",
         ],
     },
     "DQ2_builder_process_risk": {
@@ -357,6 +362,38 @@ def distill_job(record: dict[str, Any], source_sha256: str | None = None) -> dic
     total_calls = distilled["iteration"]["tool_call_count"]
 
     # Coverage: honestly report which dimensions the harness populated.
+    # Target-detail keys are the ones repetition signatures and target metadata
+    # are built from; rawInput carrying none of them (empty dicts, cwd-only) is
+    # hollow — present, but no usable target detail.
+    # Includes the agy dialect's capitalized variants (CommandLine/Path/Target):
+    # the coverage question is whether the harness emits substantive target detail,
+    # which agy does.  Extraction of those keys into target metadata is a separate
+    # pipeline limitation, documented in SCHEMA.md.
+    target_detail_keys = (
+        "command",
+        "cmd",
+        "path",
+        "file_path",
+        "filePath",
+        "uri",
+        "CommandLine",
+        "Path",
+        "Target",
+    )
+
+    def _raw_inputs() -> list[dict[str, Any]]:
+        inputs = []
+        for e in session_updates:
+            if not (isinstance(e, dict) and isinstance(e.get("update"), dict)):
+                continue
+            if _update_type(e["update"]) != "tool_call":
+                continue
+            raw_input = e["update"].get("rawInput")
+            if isinstance(raw_input, dict):
+                inputs.append(raw_input)
+        return inputs
+
+    raw_inputs = _raw_inputs()
     coverage = {
         "session_updates_present": bool(session_updates),
         "thought_chunks_observed": distilled["thinking"]["thought_chunk_count"] > 0,
@@ -366,10 +403,10 @@ def distill_job(record: dict[str, Any], source_sha256: str | None = None) -> dic
         "permission_requests_observed": bool(permission_requests),
         "prompt_response_usage_present": isinstance(record.get("protocol_result"), dict)
         and isinstance((record.get("protocol_result") or {}).get("usage"), dict),
+        "tool_rawinput_presence_observed": any(bool(raw_input) for raw_input in raw_inputs),
         "tool_target_detail_observed": any(
-            isinstance((e.get("update") or {}).get("rawInput"), dict) and bool((e.get("update") or {}).get("rawInput"))
-            for e in session_updates
-            if isinstance(e, dict) and isinstance(e.get("update"), dict) and _update_type(e["update"]) == "tool_call"
+            any(isinstance(raw_input.get(key), str) and raw_input.get(key).strip() for key in target_detail_keys)
+            for raw_input in raw_inputs
         ),
     }
     actor_identity = record.get("actor_identity") or ""
