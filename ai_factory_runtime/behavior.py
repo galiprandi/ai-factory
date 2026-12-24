@@ -271,20 +271,30 @@ def distill_session_updates(session_updates: list[dict[str, Any]]) -> dict[str, 
     distinct = len(set(signatures))
     repeated_occurrences = len(signatures) - distinct
 
-    # Verification signals: deterministic observations, no interpretation.
+    # Verification signals: deterministic observations over the raw stream,
+    # emitted as booleans only — the scanned text itself is never copied.
     diff_read_observed = False
     validation_exec_observed = False
-    validation_verbs = {"sh", "bash", "./validate.sh", "validate.sh", "python", "python3", "pytest", "npm", "make", "go", "cargo"}
-    for call in tool_calls:
-        target = call.get("target") or {}
-        excerpt = target.get("title_excerpt") or ""
-        path = target.get("path_excerpt") or ""
-        if call.get("kind") == "read" and ("diff" in path or "diff" in excerpt):
+    validation_pattern = re.compile(r"validate|pytest|unittest|\btests?\b|lint|\bcheck\b")
+    for entry in session_updates:
+        update = entry.get("update") if isinstance(entry, dict) else None
+        if not isinstance(update, dict) or _update_type(update) != "tool_call":
+            continue
+        raw_input = update.get("rawInput") if isinstance(update.get("rawInput"), dict) else {}
+        haystack = " ".join(
+            str(part)
+            for part in (
+                update.get("title") or "",
+                raw_input.get("command") or "",
+                raw_input.get("path") or "",
+                raw_input.get("file_path") or "",
+            )
+        ).lower()
+        kind = update.get("kind")
+        if "diff" in haystack and kind in ("read", "execute", "unspecified", None):
             diff_read_observed = True
-        if call.get("kind") == "execute":
-            verb = target.get("exec_verb") or ""
-            haystack = excerpt.lower()
-            if verb in validation_verbs or "validate" in haystack or "test" in haystack:
+        if kind == "execute" or raw_input.get("command"):
+            if validation_pattern.search(haystack):
                 validation_exec_observed = True
 
     return {
@@ -356,6 +366,11 @@ def distill_job(record: dict[str, Any], source_sha256: str | None = None) -> dic
         "permission_requests_observed": bool(permission_requests),
         "prompt_response_usage_present": isinstance(record.get("protocol_result"), dict)
         and isinstance((record.get("protocol_result") or {}).get("usage"), dict),
+        "tool_target_detail_observed": any(
+            isinstance((e.get("update") or {}).get("rawInput"), dict) and bool((e.get("update") or {}).get("rawInput"))
+            for e in session_updates
+            if isinstance(e, dict) and isinstance(e.get("update"), dict) and _update_type(e["update"]) == "tool_call"
+        ),
     }
     actor_identity = record.get("actor_identity") or ""
     harness = actor_identity.rsplit(".", 1)[-1] if actor_identity else "unknown"
