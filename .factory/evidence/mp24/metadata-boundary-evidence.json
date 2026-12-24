@@ -1,0 +1,303 @@
+{
+  "actor_identities": [
+    "auditor.devin.v1",
+    "builder.agy.v1",
+    "builder.devin.v1",
+    "builder.opencode.v1",
+    "builder.pi-acp.v1",
+    "merger.devin.v1"
+  ],
+  "all_metadata_updates_exact_verbatim": true,
+  "all_rows_exact": true,
+  "harness_dialect_count": 6,
+  "no_content_streams_in_metadata": true,
+  "rows": [
+    {
+      "actor_catalog_identity": "auditor.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 53,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/09073cc4-1a5a-4e51-9701-a666ffebb80b-attempt-1-ae5749ba.json",
+      "job_file_sha256": "6e2f145b9a508098072b8d1497c616456b926c7bca264a360f273c4873b55b2e",
+      "metadata_sha256": "a8a93699beb88053dfa0f43bd15ce79b001576ab00be01ea6ef5fe74f710ecc8",
+      "metadata_update_count": 18,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 98,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 18
+    },
+    {
+      "actor_catalog_identity": "builder.pi-acp.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 366,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/27870776-1c76-47ad-ad74-e998eeae6615-attempt-1-97e13c04.json",
+      "job_file_sha256": "d1fee17efaad5bfbd570851a35e99af0a1b6bd3f0081b76c480b9f5f125412f2",
+      "metadata_sha256": "2282fe27ba7faf2b41030e91bf395a87f9217c4664b80a8401f0404e9ecab079",
+      "metadata_update_count": 22,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 394,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 22
+    },
+    {
+      "actor_catalog_identity": "auditor.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 87,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/70a90ccd-a8e5-4a0f-840e-6d0dbdaa9104-attempt-1-13460437.json",
+      "job_file_sha256": "93338784e616751a5b25e3d7da07021b5b22861fce2e3303b445784a0d991aab",
+      "metadata_sha256": "4d3e1d795c37c667c9d9658908efde7ca649b7a0ca1c456a40f523208765fa54",
+      "metadata_update_count": 28,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 149,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 28
+    },
+    {
+      "actor_catalog_identity": "merger.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 52,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/93cb7eb6-25a0-4409-be5e-aac1e6c989d0-attempt-1-1e8a2385.json",
+      "job_file_sha256": "5f6889b206648c80d50b1d6537cc44c0b6a4a939aac7b5d1fe50f3b85d75fb26",
+      "metadata_sha256": "50124923139aa1131c9208f0e4a05046dc8f098c3ddfd769a9aed388b3ba5f99",
+      "metadata_update_count": 18,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 93,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 18
+    },
+    {
+      "actor_catalog_identity": "auditor.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 84,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/9542fd89-51de-4812-987e-ac95b376238f-attempt-1-fb32a963.json",
+      "job_file_sha256": "3e954c069b1dbbaf9a32a4cb22aec7a0dcb0e45167b52b324ff5da3617d3964d",
+      "metadata_sha256": "997e2a47d333575dc055f5e4e5db46f623201b17ed60ab8ebf8e81b490ee5800",
+      "metadata_update_count": 28,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 149,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 28
+    },
+    {
+      "actor_catalog_identity": "merger.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 32,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/b0280bc4-75ef-41a9-a9ec-44ef3e32c586-attempt-1-ea3fcbc6.json",
+      "job_file_sha256": "2fcc0fb6049d348c2643d568d138d1b0925fc9a2deb73aa400f96240b7e356cd",
+      "metadata_sha256": "aa2cda50310e3a3196390de67e4a8c52c24c66e3c513e3ed5e433fbaa7f91bc8",
+      "metadata_update_count": 16,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 68,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 16
+    },
+    {
+      "actor_catalog_identity": "builder.opencode.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 69,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/b7c0aab5-da78-48c4-8224-a949b4a436fe-attempt-1-55e9ada2.json",
+      "job_file_sha256": "bc37a0bdc1e6600f2ebaa158cf0b9d0f23a01bca6324f6b00ada524f2bf8d822",
+      "metadata_sha256": "4ae921eed6983faa9a38db09b7c90d3f8974824e20354cf13869cc7e172890a8",
+      "metadata_update_count": 4,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 79,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 4
+    },
+    {
+      "actor_catalog_identity": "builder.agy.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 43,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/daa62e07-7dbd-4905-b13f-54eef14c7b42-attempt-1-4bf9bb61.json",
+      "job_file_sha256": "80322df044482c96899b1491518fa6620a5488e263a7a5c3a918a7bfd8f9711a",
+      "metadata_sha256": "98ec017bd3c10904422a670887306272fa7c2f6f4185a290f0eb30b2c450ce35",
+      "metadata_update_count": 10,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 59,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 10
+    },
+    {
+      "actor_catalog_identity": "merger.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 55,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/dispatcher-state/mp22/job-logs/fe62c264-16fb-4711-a1ea-a7ab278e21d5-attempt-1-bc50820d.json",
+      "job_file_sha256": "20954633d8cdc233da8d0ed921b6802b8cf3ea5a24dd15ce66944000d558e492",
+      "metadata_sha256": "ec2ed03cdd79704ad2dd4521fbaf639339f03962c2ea8a32ff89a7cb2754c7d6",
+      "metadata_update_count": 26,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 112,
+      "session_completed": true,
+      "wire_metadata_update_params_count": 26
+    },
+    {
+      "actor_catalog_identity": "builder.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new"
+      ],
+      "content_stream_update_count_excluded": 128,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true
+      },
+      "job_file": ".factory/evidence/mp1617/dispatcher-state/jobs/2f9af003-6bb9-4589-905e-561d64ccbed5-attempt-2-ab18dbb1.json",
+      "job_file_sha256": "7de3d3b654a72dfb54cb13cdee2e4961d9d6a45f6b3c1241dae67137a01ec3c7",
+      "metadata_sha256": "94243d860e90cff336f2b90763a1100b143d617303500014054ca9e2c684149f",
+      "metadata_update_count": 19,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 175,
+      "session_completed": null,
+      "wire_metadata_update_params_count": 19
+    },
+    {
+      "actor_catalog_identity": "builder.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 193,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/evidence/mp1617/dispatcher-state/jobs/cc70eefd-2178-4cf1-9a95-02d7c44f0c89-attempt-1-d4fbf8b2.json",
+      "job_file_sha256": "a0ef4bc3a8e503ac51d87940794a7e07970aac801b7bdc280af73c6d33d75fa7",
+      "metadata_sha256": "8f5896b24bb19235923cc31c02202bd6e39a9a70694fe1fe3d30283c2c919566",
+      "metadata_update_count": 33,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 279,
+      "session_completed": null,
+      "wire_metadata_update_params_count": 33
+    },
+    {
+      "actor_catalog_identity": "auditor.devin.v1",
+      "all_wire_results_exact": true,
+      "captured_methods": [
+        "initialize",
+        "session/new",
+        "session/prompt"
+      ],
+      "content_stream_update_count_excluded": 84,
+      "content_streams_present_in_metadata": false,
+      "exact_wire_result_matches": {
+        "initialize": true,
+        "session/new": true,
+        "session/prompt": true
+      },
+      "job_file": ".factory/evidence/mp1617/dispatcher-state/jobs/fe95dcdc-0c67-4045-b3e1-e9c71f2cc9a2-attempt-1-c112dd58.json",
+      "job_file_sha256": "f7d2ab18a3e293a0e3b72bf9e468e621703a3b87ce9e67db924405ed3d2102d5",
+      "metadata_sha256": "d5eafac142684486c38a76e57248a5b4eb1904259e86a9c26e7c1c6456d98265",
+      "metadata_update_count": 22,
+      "metadata_updates_exact_verbatim": true,
+      "protocol_message_count": 138,
+      "session_completed": null,
+      "wire_metadata_update_params_count": 22
+    }
+  ],
+  "schema_version": 1
+}

@@ -46,7 +46,9 @@ def direction(raw: str) -> str:
 
 
 def inspect_job(path: Path) -> dict[str, Any]:
-    record = json.loads(path.read_text(encoding="utf-8"))
+    raw_bytes = path.read_bytes()
+    record = json.loads(raw_bytes.decode("utf-8"))
+    input_sha256 = hashlib.sha256(raw_bytes).hexdigest()
     capture = RawAcpSessionMetadataCapture()
     wire_results: dict[str, Any] = {}
     content_updates = 0
@@ -72,6 +74,7 @@ def inspect_job(path: Path) -> dict[str, Any]:
     # Independent JSON-RPC correlation for comparison. This is evidence
     # bookkeeping, not factory normalization.
     pending: dict[Any, str] = {}
+    wire_metadata_params: list[dict[str, Any]] = []
     for exchange in record.get("protocol_exchanges", []):
         message = exchange.get("message")
         if not isinstance(message, dict):
@@ -83,25 +86,36 @@ def inspect_job(path: Path) -> dict[str, Any]:
             method = pending[message.get("id")]
             if method in {"initialize", "session/new", "session/prompt"}:
                 wire_results[method] = message["result"]
+        if message.get("method") == "session/update":
+            params = message.get("params")
+            if isinstance(params, dict):
+                update = params.get("update")
+                if session_update_type(update) not in CONTENT_STREAM_SESSION_UPDATE_TYPES:
+                    wire_metadata_params.append(params)
 
     metadata = capture.metadata() or {}
     exact = {
         method: metadata.get(method) == wire_result
         for method, wire_result in wire_results.items()
     }
+    captured_updates = metadata.get("session/update", [])
+    updates_exact = captured_updates == wire_metadata_params
     return {
         "job_file": str(path),
+        "job_file_sha256": input_sha256,
         "actor_catalog_identity": record.get("actor_catalog_identity"),
         "protocol_message_count": record.get("protocol_message_count"),
         "captured_methods": sorted(k for k in metadata if k != "session/update"),
         "metadata_sha256": sha(metadata),
         "exact_wire_result_matches": exact,
         "all_wire_results_exact": bool(exact) and all(exact.values()),
+        "metadata_updates_exact_verbatim": updates_exact,
+        "wire_metadata_update_params_count": len(wire_metadata_params),
         "metadata_update_count": metadata_updates,
         "content_stream_update_count_excluded": content_updates,
         "content_streams_present_in_metadata": any(
             session_update_type((item or {}).get("update")) in CONTENT_STREAM_SESSION_UPDATE_TYPES
-            for item in metadata.get("session/update", [])
+            for item in captured_updates
         ),
         "session_completed": record.get("session_completed"),
     }
@@ -119,12 +133,19 @@ def main(argv: list[str] | None = None) -> int:
         "rows": rows,
         "actor_identities": actors,
         "all_rows_exact": all(row["all_wire_results_exact"] for row in rows),
+        "all_metadata_updates_exact_verbatim": all(row["metadata_updates_exact_verbatim"] for row in rows),
         "no_content_streams_in_metadata": all(not row["content_streams_present_in_metadata"] for row in rows),
         "harness_dialect_count": len(actors),
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return 0 if result["all_rows_exact"] and result["no_content_streams_in_metadata"] else 1
+    return (
+        0
+        if result["all_rows_exact"]
+        and result["all_metadata_updates_exact_verbatim"]
+        and result["no_content_streams_in_metadata"]
+        else 1
+    )
 
 
 if __name__ == "__main__":
