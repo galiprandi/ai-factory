@@ -1,0 +1,36 @@
+{
+  "actor_catalog_identity": "auditor.devin.v1",
+  "attempt": 1,
+  "checkpoint_schema_version": 1,
+  "checkpoint_updated_at_unix": 1798072842.2152193,
+  "exit_code": null,
+  "job_id": "22222222-2222-4222-8222-222222222222-attempt-1-e6336300",
+  "lifecycle_stage": "acp-session-result-retained",
+  "outcome": "running",
+  "protocol_result": {
+    "protocol_version": 1,
+    "session_id": "injection-audit",
+    "stop_reason": "end_turn",
+    "usage": {
+      "inputTokens": 321,
+      "outputTokens": 123,
+      "totalTokens": 444
+    }
+  },
+  "session_updates": [
+    {
+      "session_id": "injection-audit",
+      "update": {
+        "kind": "usage"
+      }
+    }
+  ],
+  "stage_history": [],
+  "started_at_unix": 1798072837.2152197,
+  "triggering_event_id": "22222222-2222-4222-8222-222222222222",
+  "usage_accounting": {
+    "token_measurement": {
+      "total_tokens": 444
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "all_scenarios_zero_waste": true,
+  "all_violent": true,
+  "evidence": "mp21-audit-correction-post-capture-recovery-injection",
+  "generated_at_unix": 1798072841.5258236,
+  "scenarios": {
+    "audit": {
+      "captured_job_id": "22222222-2222-4222-8222-222222222222-attempt-1-e6336300",
+      "captured_stop_reason": "end_turn",
+      "final_log_absent_at_kill": true,
+      "job_identity_continuity": {
+        "job_id": "22222222-2222-4222-8222-222222222222-attempt-1-e6336300",
+        "promoted_final_log": true,
+        "receipt_artifact": true
+      },
+      "kill_unix": 1798072842.229321,
+      "pre_registration_window_verified": true,
+      "recovery": {
+        "agent_reexecuted": false,
+        "completion_data": {
+          "commit": "abababababababababababababababababababab",
+          "findings": "injection verdict: requirements met",
+          "verdict": "pass"
+        },
+        "completion_fact_count": 1,
+        "exactly_one_completion": true,
+        "outcome": "succeeded",
+        "published_types": [
+          "ai_factory.audit.completed.v1"
+        ]
+      },
+      "scenario": "audit",
+      "victim_published_before_death": false,
+      "victim_returncode": -9,
+      "violent": true,
+      "zero_post_capture_retry_waste": true
+    },
+    "merger": {
+      "captured_job_id": "33333333-3333-4333-8333-333333333333-attempt-1-32e96396",
+      "captured_stop_reason": "end_turn",
+      "final_log_absent_at_kill": true,
+      "job_identity_continuity": {
+        "job_id": "33333333-3333-4333-8333-333333333333-attempt-1-32e96396",
+        "promoted_final_log": true,
+        "receipt_artifact": true
+      },
+      "kill_unix": 1798072843.712047,
+      "pre_registration_window_verified": true,
+      "recovery": {
+        "agent_reexecuted": false,
+        "completion_data": {
+          "branch": "ai-factory/x",
+          "commit": "abababababababababababababababababababab",
+          "merge_commit": "efefefefefefefefefefefefefefefefefefefef",
+          "pr_number": 7,
+          "pr_url": "https://example.invalid/pr/7",
+          "repository": "owner/repo",
+          "summary": "Merger risk arbitration verdict auto-merge: validated squash merge of pull request #7 (https://example.invalid/pr/7) from branch ai-factory/x at verified commit abababababababababababababababababababab into the base branch as merge commit efefefefefefefefefefefefefefefefefefefef. Both signals re-verified at merge time: audit pass same-commit same-chain, repository validation green. Arbiter rationale: injection rationale: trivial safe change"
+        },
+        "completion_fact_count": 1,
+        "exactly_one_completion": true,
+        "outcome": "succeeded",
+        "published_types": [
+          "ai_factory.merge.completed.v1"
+        ]
+      },
+      "scenario": "merger",
+      "victim_published_before_death": false,
+      "victim_returncode": -9,
+      "violent": true,
+      "zero_post_capture_retry_waste": true
+    }
+  },
+  "schema_version": 1,
+  "scope": "harness-level controlled injection: real SIGKILL against a real victim dispatcher process whose runtime double reproduces the exact durable capture artifacts of the production runtime; the ACP session execution itself is substituted. Everything under test \u2014 checkpoint recovery, job identity continuity, verdict reuse, publication \u2014 is the unmodified production dispatcher code. Adapter boundaries (GitHub, Kafka, mediator) are seam-faked in-process; no network, broker, or docker mutation involved."
+}

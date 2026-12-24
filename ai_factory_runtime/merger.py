@@ -312,6 +312,66 @@ def prepare_merger_input(
     return context
 
 
+def merger_context_checkpoint(context: MergerContext) -> dict[str, Any]:
+    """Serialize the portable recovery state needed to resume registration.
+
+    MP-21 audit correction: job-private checkpoint data, not a domain fact.
+    No credential material — the merge verdict artifact lives in the retained
+    credential-free workdir; the resumed mechanical steps re-read live state
+    through the credentialed boundary with a freshly loaded secret.
+    """
+
+    return {
+        "workdir": str(context.workdir),
+        "repository": context.repository,
+        "branch": context.branch,
+        "commit": context.commit,
+        "base_branch": context.base_branch,
+        "pitch_event": context.pitch_event,
+        "implementation_event": context.implementation_event,
+        "audit_event": context.audit_event,
+        "implementation_count": context.implementation_count,
+        "check_report": context.check_report,
+        "prepare_receipt": context.prepare_receipt,
+        "prompt": context.prompt,
+    }
+
+
+def merger_context_from_checkpoint(document: dict[str, Any]) -> MergerContext:
+    """Rebuild a merger context from its checkpoint, failing closed on absence."""
+
+    required = (
+        "workdir",
+        "repository",
+        "branch",
+        "commit",
+        "base_branch",
+        "pitch_event",
+        "implementation_event",
+        "audit_event",
+        "implementation_count",
+        "check_report",
+        "prepare_receipt",
+    )
+    missing = [key for key in required if key not in document]
+    if missing:
+        raise MergerError(f"merger checkpoint lacks required fields {missing}; cannot recover")
+    return MergerContext(
+        workdir=Path(str(document["workdir"])),
+        repository=str(document["repository"]),
+        branch=str(document["branch"]),
+        commit=str(document["commit"]),
+        base_branch=str(document["base_branch"]),
+        pitch_event=dict(document["pitch_event"]),
+        implementation_event=dict(document["implementation_event"]),
+        audit_event=dict(document["audit_event"]),
+        implementation_count=int(document["implementation_count"]),
+        check_report=dict(document["check_report"]),
+        prepare_receipt=dict(document["prepare_receipt"]),
+        prompt=str(document.get("prompt", "")),
+    )
+
+
 def cleanup_merger_input(context: MergerContext) -> None:
     """Best-effort removal of the ephemeral merger workdir after terminal handling."""
 

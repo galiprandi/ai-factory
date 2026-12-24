@@ -1,0 +1,21 @@
+{
+  "branch": "ai-factory/x",
+  "commit": "abababababababababababababababababababab",
+  "completion_event_id": "b00bedf0-1150-402f-a6be-87b8d8c25d26",
+  "job_id": "33333333-3333-4333-8333-333333333333-attempt-1-32e96396",
+  "merge": {
+    "branch": "ai-factory/x",
+    "merge_commit": "efefefefefefefefefefefefefefefefefefefef",
+    "merge_method": "squash",
+    "merged": true,
+    "pr_number": 7,
+    "pr_url": "https://example.invalid/pr/7"
+  },
+  "pr_number": 7,
+  "pr_state_before_merge": "open",
+  "repository": "owner/repo",
+  "schema_version": 1,
+  "stage": "merge-completion-published",
+  "triggering_event_id": "33333333-3333-4333-8333-333333333333",
+  "updated_at_unix": 1798072843.7637835
+}

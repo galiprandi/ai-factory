@@ -1,0 +1,36 @@
+{
+  "actor_catalog_identity": "merger.devin.v1",
+  "attempt": 1,
+  "checkpoint_schema_version": 1,
+  "checkpoint_updated_at_unix": 1798072843.6707878,
+  "exit_code": null,
+  "job_id": "33333333-3333-4333-8333-333333333333-attempt-1-32e96396",
+  "lifecycle_stage": "acp-session-result-retained",
+  "outcome": "running",
+  "protocol_result": {
+    "protocol_version": 1,
+    "session_id": "injection-merger",
+    "stop_reason": "end_turn",
+    "usage": {
+      "inputTokens": 321,
+      "outputTokens": 123,
+      "totalTokens": 444
+    }
+  },
+  "session_updates": [
+    {
+      "session_id": "injection-merger",
+      "update": {
+        "kind": "usage"
+      }
+    }
+  ],
+  "stage_history": [],
+  "started_at_unix": 1798072838.6707883,
+  "triggering_event_id": "33333333-3333-4333-8333-333333333333",
+  "usage_accounting": {
+    "token_measurement": {
+      "total_tokens": 444
+    }
+  }
+}

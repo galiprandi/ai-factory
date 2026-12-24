@@ -58,6 +58,14 @@ def write_json_atomic(path: Path, document: dict[str, Any], *, redact: bool = Fa
     rename, no host identity, no machine-local locking semantics. The writer
     process is single-threaded for a given job artifact; recovery decisions
     are made later from persisted content rather than from locks.
+
+    Durability layering (MP-21 audit correction): the temporary file content
+    is fsynced before the atomic rename and the containing directory is
+    fsynced after it. The artifact is therefore crash-recoverable for factory
+    process/container death by construction, and additionally ordered for
+    host power-loss on a surviving filesystem whose writeback semantics
+    honor fsync. Filesystem or device destruction remains out of scope: no
+    local file primitive can survive loss of the volume itself.
     """
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,8 +73,21 @@ def write_json_atomic(path: Path, document: dict[str, Any], *, redact: bool = Fa
     if redact:
         serialized = _redact_harness_auth(serialized)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temporary.write_text(serialized, encoding="utf-8")
+    with temporary.open("w", encoding="utf-8") as handle:
+        handle.write(serialized)
+        handle.flush()
+        os.fsync(handle.fileno())
     os.replace(temporary, path)
+    try:
+        directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        return
+    try:
+        os.fsync(directory_fd)
+    except OSError:
+        pass
+    finally:
+        os.close(directory_fd)
 
 
 class JobCheckpointWriter:

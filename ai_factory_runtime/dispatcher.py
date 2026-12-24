@@ -32,8 +32,11 @@ from ai_factory_github import (
 )
 from ai_factory_runtime.audit import (
     MAX_IMPLEMENTATION_RUNS,
+    VERDICT_FILENAME,
     AuditContext,
     AuditError,
+    audit_context_checkpoint,
+    audit_context_from_checkpoint,
     cleanup_audit_input,
     prepare_audit_input,
     read_verdict_artifact,
@@ -55,9 +58,12 @@ from ai_factory_runtime.mediator import HelpRequestMediator
 from ai_factory_runtime.merger import (
     MERGER_MAX_RECHECKS,
     MERGER_RECHECK_BACKOFF_SECONDS,
+    MERGE_VERDICT_FILENAME,
     MergerError,
     cleanup_merger_input,
     find_already_integrated_merge,
+    merger_context_checkpoint,
+    merger_context_from_checkpoint,
     prepare_merger_input,
     read_merge_verdict_artifact,
     validate_merge_verdict_artifact,
@@ -733,6 +739,87 @@ class Dispatcher:
         )
         return context, result, lifecycle, lifecycle_path
 
+    def _find_recoverable_session_execution(
+        self,
+        *,
+        event_key: str,
+        lifecycle_kind: str,
+        context_loader: Callable[[dict[str, Any]], Any],
+        verdict_filename: str,
+    ) -> tuple[Any, JobResult, dict[str, Any], Path] | None:
+        """Find durable post-session work for an interrupted audit/merger job.
+
+        MP-21 audit correction: the same checkpoint-first recovery discipline
+        as the builder git-delivery path, generalized to the verdict-artifact
+        actor lifecycles. Recovery is authorized only when portable evidence
+        proves the session result was captured AND the agent's output artifact
+        survived with it:
+
+        - the lifecycle checkpoint written before the container run, carrying
+          the serialized credential-free context;
+        - the runtime checkpoint with a captured ACP ``stop_reason``;
+        - the retained workdir still holding the verdict artifact.
+
+        Absent or incomplete sessions, missing verdict artifacts, and destroyed
+        workdirs are not recovered — they are retried normally, because no
+        completed reusable work exists. Only the mechanical registration/
+        publication steps resume; the stochastic agent is never re-executed
+        for work whose verdict was already captured.
+        """
+
+        candidates: list[tuple[float, dict[str, Any], dict[str, Any], Path]] = []
+        for lifecycle_path in sorted(self.config.job_log_root.glob(f"{event_key}-attempt-*.lifecycle.json")):
+            lifecycle = self._read_json_file(lifecycle_path)
+            if not lifecycle:
+                continue
+            if lifecycle.get("lifecycle_kind") != lifecycle_kind:
+                continue
+            context_doc = lifecycle.get("session_context")
+            if not isinstance(context_doc, dict):
+                continue
+            recovered_job_id = str(lifecycle.get("job_id", ""))
+            if not recovered_job_id:
+                continue
+            runtime_checkpoint = self._read_json_file(
+                self.config.job_log_root / f"{recovered_job_id}.checkpoint.json"
+            )
+            if not runtime_checkpoint:
+                continue
+            protocol_result = runtime_checkpoint.get("protocol_result")
+            if not isinstance(protocol_result, dict) or not protocol_result.get("stop_reason"):
+                continue
+            try:
+                context = context_loader(context_doc)
+            except Exception:
+                continue
+            if not context.workdir.is_dir():
+                continue
+            if not (context.workdir / verdict_filename).is_file():
+                continue
+            moment = float(runtime_checkpoint.get("checkpoint_updated_at_unix") or 0)
+            candidates.append((moment, lifecycle, runtime_checkpoint, lifecycle_path))
+        if not candidates:
+            return None
+        _moment, lifecycle, runtime_checkpoint, lifecycle_path = max(candidates, key=lambda item: item[0])
+        context = context_loader(lifecycle["session_context"])
+        recovered_job_id = str(lifecycle["job_id"])
+        final_log_path = self.config.job_log_root / f"{recovered_job_id}.json"
+        if not final_log_path.exists():
+            # Same promotion discipline as the builder path: the dispatcher
+            # died after capture but before the runtime returned/registered.
+            write_json_atomic(final_log_path, dict(runtime_checkpoint))
+        result = JobResult(
+            job_id=recovered_job_id,
+            outcome="exited",
+            exit_code=runtime_checkpoint.get("exit_code"),
+            error=None,
+            log_path=final_log_path,
+            started_at=float(runtime_checkpoint.get("started_at_unix") or runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
+            finished_at=float(runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
+            session_completed=True,
+        )
+        return context, result, lifecycle, lifecycle_path
+
     def _run_job_lifecycle(
         self,
         actor: ActorEntry,
@@ -1229,51 +1316,106 @@ class Dispatcher:
             }
 
         # Green path: both witnesses agree on the same commit in the same
-        # chain. Only now does the stochastic risk arbiter run.
-        try:
-            context = prepare_merger_input(
-                audit_event=triggering_event,
-                pitch_event=pitch_event,
-                implementation_event=implementation_event,
-                implementation_count=implementation_count,
-                check_report=check_report,
-                job_id=job_id,
-                workdir_root=self.config.workdir_root,
-                secret=secret,
-            )
-        except RoutingBlockError as error:
-            return pre_failure("routing-invalid", str(error))
-        except (AdapterError, MergerError, DeliveryError) as error:
-            return pre_failure("prepare-failed", str(error))
-
-        mediator = HelpRequestMediator(
-            publisher=self.publisher,
-            triggering_event=triggering_event,
-            actor_urn=actor.actor_urn,
+        # chain. Only now does the stochastic risk arbiter run — unless a
+        # prior dispatcher incarnation already captured its verdict.
+        #
+        # MP-21 audit correction — checkpoint-first post-capture recovery:
+        # the deterministic gates above always re-verify live, but the
+        # stochastic arbitration itself is never re-executed when durable
+        # evidence proves its result was already captured. Death after
+        # capture but before registration resumes only the mechanical steps.
+        recovered = self._find_recoverable_session_execution(
+            event_key=event_key,
+            lifecycle_kind="merger",
+            context_loader=merger_context_from_checkpoint,
+            verdict_filename=MERGE_VERDICT_FILENAME,
         )
-        mediator_port = mediator.start()
-        mediator_url = f"http://host.docker.internal:{mediator_port}/help"
-        self.log(
-            "merger-job-prepared",
-            triggering_event_id=event_key,
-            attempt=attempt,
-            job_id=job_id,
-            repository=context.repository,
-            commit=context.commit,
-            implementation_count=implementation_count,
-        )
-        try:
-            result = self.runtime.run_job(
-                actor,
-                triggering_event,
+        lifecycle_state: dict[str, Any]
+        if recovered is not None:
+            context, result, lifecycle_state, lifecycle_path = recovered
+            job_id = result.job_id
+            lifecycle_state["recovered_by_attempt"] = attempt
+            lifecycle_state["recovery_prior_stage"] = lifecycle_state.get("lifecycle_stage")
+            self.log(
+                "merger-job-post-session-recovered",
+                triggering_event_id=event_key,
                 attempt=attempt,
-                delivery=context,
-                mediator_url=mediator_url,
-                job_id=job_id,
+                recovered_job_id=job_id,
+                lifecycle_stage=lifecycle_state.get("lifecycle_stage"),
+                workdir=str(context.workdir),
             )
-        finally:
-            mediator.stop()
-        if mediator.requests:
+        else:
+            try:
+                context = prepare_merger_input(
+                    audit_event=triggering_event,
+                    pitch_event=pitch_event,
+                    implementation_event=implementation_event,
+                    implementation_count=implementation_count,
+                    check_report=check_report,
+                    job_id=job_id,
+                    workdir_root=self.config.workdir_root,
+                    secret=secret,
+                )
+            except RoutingBlockError as error:
+                return pre_failure("routing-invalid", str(error))
+            except (AdapterError, MergerError, DeliveryError) as error:
+                return pre_failure("prepare-failed", str(error))
+            lifecycle_path = self._lifecycle_checkpoint_path(job_id)
+            lifecycle_state = {
+                "schema_version": 1,
+                "lifecycle_kind": "merger",
+                "job_id": job_id,
+                "triggering_event_id": event_key,
+                "attempt": attempt,
+                "session_context": merger_context_checkpoint(context),
+                "stage_history": [],
+            }
+
+        def mark_lifecycle(stage: str, **fields: Any) -> None:
+            lifecycle_state.update(fields)
+            prior_stage = lifecycle_state.get("lifecycle_stage")
+            history = lifecycle_state.setdefault("stage_history", [])
+            if isinstance(history, list) and prior_stage is not None and prior_stage != stage:
+                history.append({"stage": prior_stage, "observed_before_unix": lifecycle_state.get("updated_at_unix")})
+            lifecycle_state["lifecycle_stage"] = stage
+            lifecycle_state["updated_at_unix"] = self._now()
+            write_json_atomic(lifecycle_path, lifecycle_state)
+
+        if recovered is not None:
+            mark_lifecycle("merger-recovery-started")
+        else:
+            # The lifecycle checkpoint — with the full serialized recovery
+            # context — is durable BEFORE the container runs, so a violent
+            # death at any later point can resume mechanically.
+            mark_lifecycle("merger-input-prepared")
+            mediator = HelpRequestMediator(
+                publisher=self.publisher,
+                triggering_event=triggering_event,
+                actor_urn=actor.actor_urn,
+            )
+            mediator_port = mediator.start()
+            mediator_url = f"http://host.docker.internal:{mediator_port}/help"
+            self.log(
+                "merger-job-prepared",
+                triggering_event_id=event_key,
+                attempt=attempt,
+                job_id=job_id,
+                repository=context.repository,
+                commit=context.commit,
+                implementation_count=implementation_count,
+            )
+            try:
+                result = self.runtime.run_job(
+                    actor,
+                    triggering_event,
+                    attempt=attempt,
+                    delivery=context,
+                    mediator_url=mediator_url,
+                    job_id=job_id,
+                )
+            finally:
+                mediator.stop()
+        if not recovered and mediator.requests:
             self.log(
                 "merger-help-requests-mediated",
                 triggering_event_id=event_key,
@@ -1287,7 +1429,9 @@ class Dispatcher:
                 error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
                 mediated_escalation_id=mediator.requests[0]["event_id"],
             ), None
+        mark_lifecycle("merger-runtime-returned", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
         if not job_execution_succeeded(result):
+            mark_lifecycle("merger-runtime-failed", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
             cleanup_merger_input(context)
             return result, None
 
@@ -1301,6 +1445,7 @@ class Dispatcher:
         if not valid:
             cleanup_merger_input(context)
             return replace(result, outcome="non-delivery", error=f"invalid merge verdict artifact: {reason}"), None
+        mark_lifecycle("merger-verdict-validated", verdict=document["verdict"])
 
         if document["verdict"] == "escalate-human":
             # Exactly one intervention request with the risk context — terminal.
@@ -1326,6 +1471,7 @@ class Dispatcher:
                     ],
                 },
             )
+            mark_lifecycle("merger-escalation-publication-started")
             request, metadata, created = self.publish_intervention_event_once(request)
             log_fields = {
                 "triggering_event_id": event_key,
@@ -1338,6 +1484,7 @@ class Dispatcher:
             else:
                 log_fields["publication"] = "deduplicated-existing-causal-intervention"
             self.log("merger-escalated-to-human", **log_fields)
+            mark_lifecycle("merger-escalation-published", intervention_request_id=request["id"])
             receipt_path = result.log_path.with_suffix(".merger.json")
             receipt_path.write_text(
                 json.dumps(
@@ -1766,48 +1913,102 @@ class Dispatcher:
         except Exception as error:
             return pre_failure("audit-input-unavailable", f"chain resolution failed: {type(error).__name__}: {error}")
 
-        try:
-            context = prepare_audit_input(
-                triggering_event=triggering_event,
-                pitch_event=chain["pitch_event"],
-                implementation_count=int(chain["implementation_count"]),
-                job_id=job_id,
-                workdir_root=self.config.workdir_root,
-                secret=secret,
-            )
-        except RoutingBlockError as error:
-            return pre_failure("routing-invalid", str(error))
-        except (AdapterError, AuditError, DeliveryError) as error:
-            return pre_failure("prepare-failed", str(error))
-
-        mediator = HelpRequestMediator(
-            publisher=self.publisher,
-            triggering_event=triggering_event,
-            actor_urn=actor.actor_urn,
+        # MP-21 audit correction — checkpoint-first post-capture recovery. If
+        # a prior dispatcher incarnation died after the auditor's ACP session
+        # result was captured but before registration/publication completed,
+        # the durable checkpoints plus the retained workdir verdict artifact
+        # authorize resuming only the mechanical steps. The stochastic agent
+        # is never re-executed for already-captured work.
+        recovered = self._find_recoverable_session_execution(
+            event_key=event_key,
+            lifecycle_kind="audit",
+            context_loader=audit_context_from_checkpoint,
+            verdict_filename=VERDICT_FILENAME,
         )
-        mediator_port = mediator.start()
-        mediator_url = f"http://host.docker.internal:{mediator_port}/help"
-        self.log(
-            "audit-job-prepared",
-            triggering_event_id=event_key,
-            attempt=attempt,
-            job_id=job_id,
-            repository=context.repository,
-            audited_commit=context.commit,
-            implementation_count=context.implementation_count,
-        )
-        try:
-            result = self.runtime.run_job(
-                actor,
-                triggering_event,
+        lifecycle_state: dict[str, Any]
+        if recovered is not None:
+            context, result, lifecycle_state, lifecycle_path = recovered
+            job_id = result.job_id
+            lifecycle_state["recovered_by_attempt"] = attempt
+            lifecycle_state["recovery_prior_stage"] = lifecycle_state.get("lifecycle_stage")
+            self.log(
+                "audit-job-post-session-recovered",
+                triggering_event_id=event_key,
                 attempt=attempt,
-                delivery=context,
-                mediator_url=mediator_url,
-                job_id=job_id,
+                recovered_job_id=job_id,
+                lifecycle_stage=lifecycle_state.get("lifecycle_stage"),
+                workdir=str(context.workdir),
             )
-        finally:
-            mediator.stop()
-        if mediator.requests:
+        else:
+            try:
+                context = prepare_audit_input(
+                    triggering_event=triggering_event,
+                    pitch_event=chain["pitch_event"],
+                    implementation_count=int(chain["implementation_count"]),
+                    job_id=job_id,
+                    workdir_root=self.config.workdir_root,
+                    secret=secret,
+                )
+            except RoutingBlockError as error:
+                return pre_failure("routing-invalid", str(error))
+            except (AdapterError, AuditError, DeliveryError) as error:
+                return pre_failure("prepare-failed", str(error))
+            lifecycle_path = self._lifecycle_checkpoint_path(job_id)
+            lifecycle_state = {
+                "schema_version": 1,
+                "lifecycle_kind": "audit",
+                "job_id": job_id,
+                "triggering_event_id": event_key,
+                "attempt": attempt,
+                "session_context": audit_context_checkpoint(context),
+                "stage_history": [],
+            }
+
+        def mark_lifecycle(stage: str, **fields: Any) -> None:
+            lifecycle_state.update(fields)
+            prior_stage = lifecycle_state.get("lifecycle_stage")
+            history = lifecycle_state.setdefault("stage_history", [])
+            if isinstance(history, list) and prior_stage is not None and prior_stage != stage:
+                history.append({"stage": prior_stage, "observed_before_unix": lifecycle_state.get("updated_at_unix")})
+            lifecycle_state["lifecycle_stage"] = stage
+            lifecycle_state["updated_at_unix"] = self._now()
+            write_json_atomic(lifecycle_path, lifecycle_state)
+
+        if recovered is not None:
+            mark_lifecycle("audit-recovery-started")
+        else:
+            # The lifecycle checkpoint — with the full serialized recovery
+            # context — is durable BEFORE the container runs. A violent death
+            # at any later point can therefore resume mechanically.
+            mark_lifecycle("audit-input-prepared")
+            mediator = HelpRequestMediator(
+                publisher=self.publisher,
+                triggering_event=triggering_event,
+                actor_urn=actor.actor_urn,
+            )
+            mediator_port = mediator.start()
+            mediator_url = f"http://host.docker.internal:{mediator_port}/help"
+            self.log(
+                "audit-job-prepared",
+                triggering_event_id=event_key,
+                attempt=attempt,
+                job_id=job_id,
+                repository=context.repository,
+                audited_commit=context.commit,
+                implementation_count=context.implementation_count,
+            )
+            try:
+                result = self.runtime.run_job(
+                    actor,
+                    triggering_event,
+                    attempt=attempt,
+                    delivery=context,
+                    mediator_url=mediator_url,
+                    job_id=job_id,
+                )
+            finally:
+                mediator.stop()
+        if not recovered and mediator.requests:
             self.log(
                 "auditor-help-requests-mediated",
                 triggering_event_id=event_key,
@@ -1824,7 +2025,9 @@ class Dispatcher:
                 error=f"agent escalated through request_human_help: {mediator.requests[0]['summary'][:200]}",
                 mediated_escalation_id=mediator.requests[0]["event_id"],
             ), None
+        mark_lifecycle("audit-runtime-returned", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
         if not job_execution_succeeded(result):
+            mark_lifecycle("audit-runtime-failed", runtime_outcome=result.outcome, runtime_exit_code=result.exit_code)
             cleanup_audit_input(context)
             return result, None
 
@@ -1839,6 +2042,7 @@ class Dispatcher:
         if not valid:
             cleanup_audit_input(context)
             return replace(result, outcome="non-delivery", error=f"invalid verdict artifact: {reason}"), None
+        mark_lifecycle("audit-verdict-validated", verdict=document["verdict"])
 
         completion = construct_event(
             type=AUDIT_COMPLETED,
@@ -1852,15 +2056,18 @@ class Dispatcher:
                 "commit": context.commit,
             },
         )
+        mark_lifecycle("audit-completion-publication-started", completion_event_id=completion["id"])
         try:
             self._publish_and_observe(completion)
         except Exception as error:
+            mark_lifecycle("audit-completion-publication-failed", error=f"{type(error).__name__}: {error}")
             cleanup_audit_input(context)
             return replace(
                 result,
                 outcome="completion-emission-failed",
                 error=f"verdict validated but audit.completed publication failed: {type(error).__name__}: {error}",
             ), None
+        mark_lifecycle("audit-completion-published", completion_event_id=completion["id"])
         receipt_path = result.log_path.with_suffix(".audit.json")
         receipt_document = {
             "schema_version": 1,

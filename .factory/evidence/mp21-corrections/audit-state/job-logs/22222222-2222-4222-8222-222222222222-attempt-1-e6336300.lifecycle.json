@@ -1,0 +1,86 @@
+{
+  "attempt": 1,
+  "completion_event_id": "87afa514-e099-4196-acea-ca7a3f2912a6",
+  "job_id": "22222222-2222-4222-8222-222222222222-attempt-1-e6336300",
+  "lifecycle_kind": "audit",
+  "lifecycle_stage": "audit-completion-published",
+  "recovered_by_attempt": 2,
+  "recovery_prior_stage": "audit-input-prepared",
+  "runtime_exit_code": null,
+  "runtime_outcome": "exited",
+  "schema_version": 1,
+  "session_context": {
+    "base_branch": "main",
+    "branch": "ai-factory/x",
+    "commit": "abababababababababababababababababababab",
+    "implementation_count": 1,
+    "implementation_event": {
+      "actor": "urn:ai-factory:actor:builder.devin",
+      "causationid": "11111111-1111-4111-8111-111111111111",
+      "correlationid": "11111111-1111-4111-8111-111111111111",
+      "data": {
+        "branch": "ai-factory/x",
+        "commit": "abababababababababababababababababababab",
+        "outcome": "completed",
+        "repository": "owner/repo",
+        "summary": "s"
+      },
+      "datacontenttype": "application/json",
+      "dataschema": "urn:ai-factory:schema:implementation.completed.v1",
+      "id": "22222222-2222-4222-8222-222222222222",
+      "source": "urn:ai-factory:producer:actor-runtime",
+      "specversion": "1.0",
+      "time": "2026-01-02T03:04:06Z",
+      "type": "ai_factory.implementation.completed.v1"
+    },
+    "pitch_event": {
+      "actor": "urn:ai-factory:actor:test.operator",
+      "correlationid": "11111111-1111-4111-8111-111111111111",
+      "data": {
+        "pitch_text": "pitch-body",
+        "title": "injection pitch"
+      },
+      "datacontenttype": "application/json",
+      "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "source": "urn:ai-factory:producer:test",
+      "specversion": "1.0",
+      "time": "2026-01-02T03:04:05Z",
+      "type": "ai_factory.pitch.approved.v1"
+    },
+    "prepare_receipt": {
+      "credential_scan": {
+        "token_occurrences": 0
+      },
+      "injected": true
+    },
+    "prompt": "",
+    "repository": "owner/repo",
+    "workdir": "/home/galiprandi/orca/workspaces/ai-factory/penguin/.factory/evidence/mp21-corrections/audit-state/workdirs/22222222-2222-4222-8222-222222222222-attempt-1-e6336300"
+  },
+  "stage_history": [
+    {
+      "observed_before_unix": 1798072842.2086291,
+      "stage": "audit-input-prepared"
+    },
+    {
+      "observed_before_unix": 1798072842.8781648,
+      "stage": "audit-recovery-started"
+    },
+    {
+      "observed_before_unix": 1798072842.8839626,
+      "stage": "audit-runtime-returned"
+    },
+    {
+      "observed_before_unix": 1798072842.890024,
+      "stage": "audit-verdict-validated"
+    },
+    {
+      "observed_before_unix": 1798072842.8959198,
+      "stage": "audit-completion-publication-started"
+    }
+  ],
+  "triggering_event_id": "22222222-2222-4222-8222-222222222222",
+  "updated_at_unix": 1798072842.901936,
+  "verdict": "pass"
+}

@@ -1,0 +1,29 @@
+{
+  "completion_event_id": "b00bedf0-1150-402f-a6be-87b8d8c25d26",
+  "job_id": "33333333-3333-4333-8333-333333333333-attempt-1-32e96396",
+  "merger": {
+    "branch": "ai-factory/x",
+    "check_state_at_merge_time": "pass",
+    "commit": "abababababababababababababababababababab",
+    "credential_rescan": {
+      "scanned": true,
+      "token_occurrences": 0
+    },
+    "implementation_count": 1,
+    "merge_commit": "efefefefefefefefefefefefefefefefefefefef",
+    "merge_method": "squash",
+    "pitch_event_id": "11111111-1111-4111-8111-111111111111",
+    "pr_number": 7,
+    "pr_url": "https://example.invalid/pr/7",
+    "prepare_receipt": {
+      "credential_scan": {
+        "token_occurrences": 0
+      },
+      "injected": true
+    },
+    "rationale": "injection rationale: trivial safe change",
+    "repository": "owner/repo",
+    "verdict": "auto-merge"
+  },
+  "schema_version": 1
+}
