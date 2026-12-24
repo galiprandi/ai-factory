@@ -722,6 +722,18 @@ class Dispatcher:
             raise DispatcherError(
                 f"broker metadata startup check failed closed for {self.config.topic}: {detail}"
             )
+        partition_ids = sorted(getattr(topic_metadata, "partitions", {}) or {})
+        if partition_ids != [0]:
+            # Verdict terminality uses bus order as the causal witness for
+            # supersession. Kafka provides that order only inside one
+            # partition; a multi-partition topic has no cross-partition total
+            # order, so running the intake dispatcher there would silently
+            # weaken recovery correctness. Refuse startup rather than
+            # improvising an ordering approximation.
+            raise DispatcherError(
+                f"broker metadata startup check failed closed for {self.config.topic}: "
+                f"intake verdict terminality requires exactly one partition [0], found {partition_ids}"
+            )
         self.reconcile_interrupted_records()
         self.log(
             "startup-validated",

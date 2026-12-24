@@ -16,11 +16,18 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+from ai_factory_events import construct_event
 from ai_factory_runtime import JobResult
-from ai_factory_runtime.dispatcher import INTERVENTION_REQUESTED, PITCH_APPROVED
+import ai_factory_runtime.dispatcher as dispatcher_module
+from ai_factory_runtime.dispatcher import (
+    INTERVENTION_REQUESTED,
+    PITCH_APPROVED,
+    DispatcherError,
+    select_gatekeeper_redispatch_boundary,
+)
 from ai_factory_runtime.gatekeeper import GatekeeperContext, VERDICT_FILENAME
 
-from tests.test_dispatcher_gatekeeper import submission_event
+from tests.test_dispatcher_gatekeeper import submission_event, verdict_event
 from tests.test_mp25_ambiguous_publication import FakeMediator, InMemoryBus, make_correction_dispatcher
 from tests.test_mp25_redispatch_reconciliation import (
     CleanBusPublisher,
@@ -107,6 +114,36 @@ def patched_boundaries():
 
 
 class CheckpointTerminalityFaultInjectionTest(unittest.TestCase):
+    def with_boundaries(self, fn):
+        secret_patch, prepare_patch, mediator_patch = patched_boundaries()
+        with secret_patch, prepare_patch, mediator_patch:
+            return fn()
+
+    def assert_cleanup_death(self, fn):
+        def die_instead_of_cleanup(context):
+            raise SimulatedProcessDeath("injected violent death after verdict publication, before cleanup/outcome")
+
+        with unittest.mock.patch(
+            "ai_factory_runtime.dispatcher.cleanup_gatekeeper_input", side_effect=die_instead_of_cleanup
+        ), self.assertRaises(SimulatedProcessDeath):
+            fn()
+
+    def assert_validation_death_once(self, fn):
+        real_validate = dispatcher_module.validate_gatekeeper_verdict_artifact
+        validations = {"count": 0}
+
+        def validate_then_die(document, **kwargs):
+            validations["count"] += 1
+            valid, reason = real_validate(document, **kwargs)
+            if validations["count"] == 1 and valid:
+                raise SimulatedProcessDeath("injected violent death after artifact capture/validation, before verdict publication")
+            return valid, reason
+
+        with unittest.mock.patch(
+            "ai_factory_runtime.dispatcher.validate_gatekeeper_verdict_artifact", side_effect=validate_then_die
+        ), self.assertRaises(SimulatedProcessDeath):
+            fn()
+
     def test_stale_checkpoint_after_resolution_is_inert_and_redispatch_executes_fresh(self):
         """Round-3 reproduction: uncertain verdict publication -> crash before
         cleanup/outcome -> startup escalation -> human redispatch. The old
@@ -174,6 +211,250 @@ class CheckpointTerminalityFaultInjectionTest(unittest.TestCase):
             self.assertEqual([event["data"]["verdict"] for event in verdicts], ["uncertain", "buildable"])
             self.assertEqual(len(bus_events_of(bus, PITCH_APPROVED)), 1)
             self.assertEqual(restarted.store.records[submission["id"]]["status"], "succeeded")
+
+    def test_unpublished_current_generation_checkpoint_recovers_without_rerun(self):
+        """MP-21 protection preserved: crash after artifact capture but before
+        publication leaves an unpublished current-generation artifact. Startup
+        resumption may recover that artifact and must not re-run the agent."""
+        with tempfile.TemporaryDirectory() as tmp:
+            submission = submission_event(number=7511)
+            bus = InMemoryBus([submission])
+            publisher = CleanBusPublisher(bus)
+            runtime = CheckpointingSemanticRuntime(tmp, [artifact_for(submission, "buildable")])
+            dispatcher = make_correction_dispatcher(tmp, bus, publisher, runtime)
+
+            def first_cycle():
+                self.assertEqual(dispatcher.handle_event(submission), "accepted")
+                dispatcher.process_one_due_job()
+
+            self.with_boundaries(lambda: self.assert_validation_death_once(first_cycle))
+            self.assertEqual(len(runtime.calls), 1)
+            self.assertEqual(len(bus_events_of(bus, VERDICT_TYPE)), 0, "death happened before verdict publication")
+            self.assertEqual(dispatcher.store.records[submission["id"]]["status"], "running")
+            self.assertTrue((Path(runtime.calls[0]["workdir"]) / VERDICT_FILENAME).is_file())
+
+            restarted = make_correction_dispatcher(tmp, bus, publisher, runtime)
+            restarted.reconcile_interrupted_records()
+            self.assertEqual(restarted.store.records[submission["id"]]["status"], "scheduled")
+
+            outcome = self.with_boundaries(lambda: restarted.execute_record(restarted.store.records[submission["id"]]))
+
+            self.assertEqual(outcome, "succeeded")
+            self.assertEqual(len(runtime.calls), 1, "the captured current-generation artifact must be reused, not re-executed")
+            verdicts = bus_events_of(bus, VERDICT_TYPE)
+            self.assertEqual(len(verdicts), 1)
+            self.assertEqual(verdicts[0]["data"]["verdict"], "buildable")
+            self.assertEqual(len(bus_events_of(bus, PITCH_APPROVED)), 1)
+            self.assertEqual(restarted.store.records[submission["id"]]["status"], "succeeded")
+
+    def test_post_redispatch_unpublished_checkpoint_wins_over_stale_generation_without_third_run(self):
+        """Mixed-checkpoint cell: a stale superseded artifact and a fresh
+        unpublished post-resolution artifact both survive. Recovery must ignore
+        the stale generation, reuse the fresh generation, and avoid a third
+        semantic execution."""
+        with tempfile.TemporaryDirectory() as tmp:
+            submission = submission_event(number=7521)
+            artifacts = [artifact_for(submission, "uncertain"), artifact_for(submission, "buildable")]
+            bus = InMemoryBus([submission])
+            publisher = CleanBusPublisher(bus)
+            runtime = CheckpointingSemanticRuntime(tmp, artifacts)
+            dispatcher = make_correction_dispatcher(tmp, bus, publisher, runtime)
+
+            def first_cycle():
+                self.assertEqual(dispatcher.handle_event(submission), "accepted")
+                dispatcher.process_one_due_job()
+
+            # First generation: verdict reached the bus, then death retained the
+            # whole checkpoint/workdir set before outcome application.
+            self.with_boundaries(lambda: self.assert_cleanup_death(first_cycle))
+            first_restart = make_correction_dispatcher(tmp, bus, publisher, runtime)
+            first_restart.reconcile_interrupted_records()
+            self.assertEqual(first_restart.store.records[submission["id"]]["status"], "escalated")
+            intervention = bus_events_of(bus, INTERVENTION_REQUESTED)[0]
+            resolution = resolution_for(intervention, number=7522)
+            bus.events.append(resolution)
+            self.assertEqual(first_restart.handle_event(resolution), "resolution-applied")
+
+            # Second generation: the fresh agent completes and captures a
+            # buildable artifact, but death happens before that verdict is
+            # published. Now BOTH the stale first-generation artifact and the
+            # fresh second-generation artifact survive on disk.
+            def second_cycle():
+                first_restart.execute_record(first_restart.store.records[submission["id"]])
+
+            self.with_boundaries(lambda: self.assert_validation_death_once(second_cycle))
+            self.assertEqual(len(runtime.calls), 2)
+            self.assertEqual(len(bus_events_of(bus, VERDICT_TYPE)), 1, "the fresh verdict was not published before death")
+            self.assertTrue((Path(runtime.calls[0]["workdir"]) / VERDICT_FILENAME).is_file(), "stale generation artifact retained")
+            self.assertTrue((Path(runtime.calls[1]["workdir"]) / VERDICT_FILENAME).is_file(), "fresh generation artifact retained")
+
+            second_restart = make_correction_dispatcher(tmp, bus, publisher, runtime)
+            second_restart.reconcile_interrupted_records()
+            self.assertEqual(
+                second_restart.store.records[submission["id"]]["status"],
+                "scheduled",
+                "the superseded uncertain verdict is not terminal proof after resolution",
+            )
+            outcome = self.with_boundaries(lambda: second_restart.execute_record(second_restart.store.records[submission["id"]]))
+
+            self.assertEqual(outcome, "succeeded")
+            self.assertEqual(len(runtime.calls), 2, "recovery must reuse the fresh current-generation checkpoint, not run a third agent")
+            verdicts = bus_events_of(bus, VERDICT_TYPE)
+            self.assertEqual([event["data"]["verdict"] for event in verdicts], ["uncertain", "buildable"])
+            self.assertEqual(len(bus_events_of(bus, PITCH_APPROVED)), 1)
+            self.assertEqual(second_restart.store.records[submission["id"]]["status"], "succeeded")
+
+    def test_startup_reconciliation_terminal_states_do_not_use_checkpointed_artifacts(self):
+        """Startup trigger × terminal states: when the verdict is already bus
+        reality, positive/negative/unresolved-uncertain terminality is applied
+        from the bus without runtime re-execution or checkpoint republication."""
+        cases = [
+            ("buildable", "succeeded", 1, 0),
+            ("not-buildable", "succeeded", 0, 0),
+            ("uncertain", "escalated", 0, 1),
+        ]
+        for offset, (verdict, expected_status, expected_pitches, expected_interventions) in enumerate(cases):
+            with self.subTest(verdict=verdict), tempfile.TemporaryDirectory() as tmp:
+                submission = submission_event(number=7531 + offset * 10)
+                bus = InMemoryBus([submission])
+                publisher = CleanBusPublisher(bus)
+                runtime = CheckpointingSemanticRuntime(tmp, [artifact_for(submission, verdict)])
+                dispatcher = make_correction_dispatcher(tmp, bus, publisher, runtime)
+
+                def first_cycle():
+                    self.assertEqual(dispatcher.handle_event(submission), "accepted")
+                    dispatcher.process_one_due_job()
+
+                self.with_boundaries(lambda: self.assert_cleanup_death(first_cycle))
+                self.assertEqual(len(runtime.calls), 1)
+                self.assertEqual(dispatcher.store.records[submission["id"]]["status"], "running")
+
+                restarted = make_correction_dispatcher(tmp, bus, publisher, runtime)
+                restarted.reconcile_interrupted_records()
+
+                self.assertEqual(restarted.store.records[submission["id"]]["status"], expected_status)
+                self.assertEqual(len(runtime.calls), 1, "bus-terminal startup reconciliation must not re-execute")
+                self.assertEqual(len(bus_events_of(bus, VERDICT_TYPE)), 1, "checkpoint recovery must not republish a bus-visible verdict")
+                self.assertEqual(len(bus_events_of(bus, PITCH_APPROVED)), expected_pitches)
+                self.assertEqual(len(bus_events_of(bus, INTERVENTION_REQUESTED)), expected_interventions)
+
+    def test_post_redispatch_fresh_terminal_verdict_startup_reconciliation_matrix(self):
+        """Post-redispatch trigger × fresh terminal states: if the fresh run's
+        verdict reached the bus before death, startup selects that fresh
+        verdict (not the superseded first uncertain one) and applies exactly
+        its outcome without another execution."""
+        cases = [
+            ("buildable", "succeeded", 1, 1),
+            ("not-buildable", "succeeded", 0, 1),
+            ("uncertain", "escalated", 0, 1),
+        ]
+        for offset, (fresh_verdict, expected_status, expected_pitches, expected_interventions) in enumerate(cases):
+            with self.subTest(fresh_verdict=fresh_verdict), tempfile.TemporaryDirectory() as tmp:
+                submission = submission_event(number=7551 + offset * 10)
+                artifacts = [artifact_for(submission, "uncertain"), artifact_for(submission, fresh_verdict)]
+                bus = InMemoryBus([submission])
+                publisher = CleanBusPublisher(bus)
+                runtime = CheckpointingSemanticRuntime(tmp, artifacts)
+                dispatcher = make_correction_dispatcher(tmp, bus, publisher, runtime)
+
+                def first_cycle():
+                    self.assertEqual(dispatcher.handle_event(submission), "accepted")
+                    return dispatcher.process_one_due_job()
+
+                self.assertEqual(self.with_boundaries(first_cycle), "escalated")
+                intervention = bus_events_of(bus, INTERVENTION_REQUESTED)[0]
+                resolution = resolution_for(intervention, number=7552 + offset * 10)
+                bus.events.append(resolution)
+                self.assertEqual(dispatcher.handle_event(resolution), "resolution-applied")
+
+                def fresh_cycle():
+                    dispatcher.execute_record(dispatcher.store.records[submission["id"]])
+
+                self.with_boundaries(lambda: self.assert_cleanup_death(fresh_cycle))
+                self.assertEqual(len(runtime.calls), 2)
+                self.assertEqual(dispatcher.store.records[submission["id"]]["status"], "running")
+                self.assertEqual(len(bus_events_of(bus, VERDICT_TYPE)), 2)
+
+                restarted = make_correction_dispatcher(tmp, bus, publisher, runtime)
+                restarted.reconcile_interrupted_records()
+
+                self.assertEqual(restarted.store.records[submission["id"]]["status"], expected_status)
+                self.assertEqual(len(runtime.calls), 2, "startup must reconcile the fresh bus verdict rather than execute again")
+                self.assertEqual([event["data"]["verdict"] for event in bus_events_of(bus, VERDICT_TYPE)], ["uncertain", fresh_verdict])
+                self.assertEqual(len(bus_events_of(bus, PITCH_APPROVED)), expected_pitches)
+                self.assertEqual(len(bus_events_of(bus, INTERVENTION_REQUESTED)), expected_interventions)
+
+    def test_generation_boundary_ordering_semantics(self):
+        """Pure ordering proof for generation keys: the first resolution after
+        an unresolved uncertain verdict opens a generation; noise while waiting
+        for the next verdict does not rekey it; a resolution after the next
+        uncertain verdict does."""
+        submission = submission_event(number=7571)
+        u1 = verdict_event(submission, "uncertain", number=7572)
+        u2 = verdict_event(submission, "uncertain", number=7576)
+        intervention = construct_event(
+            type=INTERVENTION_REQUESTED,
+            source="urn:ai-factory:producer:test",
+            actor="urn:ai-factory:actor:test.dispatcher",
+            caused_by=u1,
+            subject=f"gatekeeper-uncertainty/{submission['id']}",
+            data={"summary": "uncertain", "context": "offline ordering test", "options": ["redispatch"]},
+            id="00000000-0000-0000-0000-000000007573",
+            time="2026-01-02T03:04:07Z",
+        )
+        r1 = resolution_for(intervention, number=7574)
+        noise = resolution_for(intervention, number=7575)
+        r2 = resolution_for(intervention, number=7577)
+        expected_types = {VERDICT_TYPE}
+        boundary = lambda documents: select_gatekeeper_redispatch_boundary(documents, submission["id"], expected_types)
+
+        self.assertIsNone(boundary([submission, u1, intervention]))
+        self.assertEqual(boundary([submission, u1, intervention, r1]), r1["id"])
+        self.assertEqual(
+            boundary([submission, u1, intervention, r1, noise]),
+            r1["id"],
+            "a second resolution before the next uncertain generation cannot supersede a nonexistent verdict and must not rekey recovery",
+        )
+        self.assertEqual(boundary([submission, u1, intervention, r1, noise, u2]), r1["id"])
+        self.assertEqual(boundary([submission, u1, intervention, r1, noise, u2, r2]), r2["id"])
+
+        other_submission = submission_event(number=7578)
+        other_intervention = dict(intervention)
+        other_intervention["subject"] = f"gatekeeper-uncertainty/{other_submission['id']}"
+        other_intervention["id"] = "00000000-0000-0000-0000-000000007579"
+        cross_noise = resolution_for(other_intervention, number=7580)
+        self.assertEqual(boundary([submission, u1, intervention, cross_noise]), None)
+
+    def test_startup_validate_enforces_single_partition_ordering_invariant(self):
+        """Terminality ordering is meaningful only on a single-partition topic;
+        startup must fail closed if broker metadata violates that invariant."""
+        with tempfile.TemporaryDirectory() as tmp:
+            submission = submission_event(number=7581)
+            bus = InMemoryBus([submission])
+            publisher = CleanBusPublisher(bus)
+            runtime = CheckpointingSemanticRuntime(tmp, [artifact_for(submission, "buildable")])
+            dispatcher = make_correction_dispatcher(tmp, bus, publisher, runtime)
+
+            class MetadataConsumer:
+                def __init__(self, partitions):
+                    self.partitions = partitions
+
+                def subscribe(self, topics, on_assign=None):
+                    pass
+
+                def list_topics(self, topic, timeout):
+                    partition_metadata = {partition: object() for partition in self.partitions}
+                    topic_metadata = type("TopicMetadata", (), {"error": None, "partitions": partition_metadata})()
+                    return type("Metadata", (), {"topics": {topic: topic_metadata}})()
+
+            with unittest.mock.patch("ai_factory_runtime.dispatcher.check_docker_available", return_value=None):
+                dispatcher._consumer = MetadataConsumer([0])
+                dispatcher.startup_validate()
+
+                multi = make_correction_dispatcher(tmp, bus, publisher, runtime)
+                multi._consumer = MetadataConsumer([0, 1])
+                with self.assertRaisesRegex(DispatcherError, "exactly one partition"):
+                    multi.startup_validate()
 
 
 if __name__ == "__main__":
