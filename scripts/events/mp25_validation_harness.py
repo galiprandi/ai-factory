@@ -427,6 +427,7 @@ def main() -> int:
                     "the validation catalog intentionally has no builder reactor; positive-trigger construction is proven by the separate end-to-end harness",
                     "semantic feedback quality is exposed verbatim for audit but only mechanically scored for shape/action presence",
                     "the corpus is small because every judgment is a real containerized ACP session",
+                    "uncertainty escalation is verified only when the semantic actor actually returns uncertain; a decisive judgment-call verdict is a published mismatch, never coerced into escalation evidence",
                 ],
             }
         )

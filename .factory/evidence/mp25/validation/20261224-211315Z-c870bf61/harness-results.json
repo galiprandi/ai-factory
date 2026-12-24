@@ -1,0 +1,3986 @@
+{
+  "case_count": 8,
+  "cases": [
+    {
+      "case_id": "well-formed-shaped-like-buildable",
+      "category": "well-formed",
+      "expectation_met": true,
+      "expected_verdict": "buildable",
+      "feedback": {
+        "feedback_count": 3,
+        "items": [
+          {
+            "action": "No submission changes are required; implement the new pure function in ai_factory_runtime/gatekeeper.py without altering existing behavior or call sites.",
+            "action_length": 153,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "ai_factory_runtime/gatekeeper.py exists with Python 3.11+ future annotations enabled, defines feedback dicts using message, action, and optional target fields, and does not yet define normalize_feedback_whitespace.",
+            "message_length": 214,
+            "target": "ai_factory_runtime/gatekeeper.py"
+          },
+          {
+            "action": "No submission changes are required; add unit tests covering whitespace stripping and input list/dict immutability in tests/test_gatekeeper.py.",
+            "action_length": 142,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "tests/test_gatekeeper.py exists and uses unittest importing directly from ai_factory_runtime.gatekeeper.",
+            "message_length": 104,
+            "target": "tests/test_gatekeeper.py"
+          },
+          {
+            "action": "No submission changes are required; run ./validate.sh in the builder environment with repository dependencies installed.",
+            "action_length": 120,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "validate.sh exists and is executable, running tests/no_network_runner.py with .venv/bin/python when available (note: .venv and third-party dependencies from requirements.txt such as jsonschema and confluent_kafka are not installed in this gatekeeper container, so baseline execution could not pass here, which is an environment difference rather than a submission defect).",
+            "message_length": 372,
+            "target": "validate.sh"
+          }
+        ],
+        "machine_actionable_item_count": 3
+      },
+      "observed_verdict": "buildable",
+      "positive_trigger": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "ec745ac9-529b-4df5-8c79-cf66aa59f487",
+        "correlationid": "d45af0c2-199f-4c40-98e1-043720fc6c9d",
+        "data": {
+          "pitch_text": "---\ntarget_repository: galiprandi/ai-factory\nbase_branch: main\n---\n\nIn ai_factory_runtime/gatekeeper.py, add a pure function named normalize_feedback_whitespace(feedback: list[dict]) -> list[dict]. It must return a shallow-copied list in which string values in the message, action, and target fields have leading and trailing whitespace stripped. Do not change any existing behavior or call sites. Add unit tests in tests/test_gatekeeper.py proving stripping and input-object immutability. Acceptance: ./validate.sh passes.",
+          "title": "MP-25 validation: well-formed-shaped-like-buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+        "id": "fba2e9b5-fbad-4763-a3fa-d86632b71577",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-build/d45af0c2-199f-4c40-98e1-043720fc6c9d",
+        "time": "2026-12-24T21:14:06.543999Z",
+        "type": "ai_factory.pitch.approved.v1"
+      },
+      "positive_trigger_observed": true,
+      "submission_event": {
+        "_delivery": {
+          "offset": 235,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "d45af0c2-199f-4c40-98e1-043720fc6c9d",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: well-formed-shaped-like-buildable",
+          "work_text": "In ai_factory_runtime/gatekeeper.py, add a pure function named normalize_feedback_whitespace(feedback: list[dict]) -> list[dict]. It must return a shallow-copied list in which string values in the message, action, and target fields have leading and trailing whitespace stripped. Do not change any existing behavior or call sites. Add unit tests in tests/test_gatekeeper.py proving stripping and input-object immutability. Acceptance: ./validate.sh passes."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "d45af0c2-199f-4c40-98e1-043720fc6c9d",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/well-formed-shaped-like-buildable",
+        "time": "2026-12-24T21:13:19.022112Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 36961,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 44.06765174865723,
+            "input_tokens": 36961,
+            "job_id": "d45af0c2-199f-4c40-98e1-043720fc6c9d-attempt-1-c569c42a",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4383,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/d45af0c2-199f-4c40-98e1-043720fc6c9d-attempt-1-c569c42a.json",
+            "total_tokens": 164230
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4383,
+        "total_tokens": 164230
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "d45af0c2-199f-4c40-98e1-043720fc6c9d",
+        "correlationid": "d45af0c2-199f-4c40-98e1-043720fc6c9d",
+        "data": {
+          "acp_session_metadata": {
+            "initialize": {
+              "agentCapabilities": {
+                "_meta": {
+                  "antigravity": {
+                    "autoReview": true,
+                    "systemPrompt": {
+                      "append": true
+                    },
+                    "tier": true,
+                    "turnUsage": true
+                  }
+                },
+                "auth": {
+                  "logout": {}
+                },
+                "loadSession": true,
+                "load_session": true,
+                "mcpCapabilities": {
+                  "http": true
+                },
+                "mcp_capabilities": {
+                  "http": true
+                },
+                "promptCapabilities": {
+                  "audio": true,
+                  "embeddedContext": true,
+                  "image": true
+                },
+                "sessionCapabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                },
+                "session_capabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                }
+              },
+              "agentInfo": {
+                "name": "Antigravity ACP Server",
+                "version": "1.6.3"
+              },
+              "authMethods": [
+                {
+                  "description": "Log in with your Google account",
+                  "id": "oauth-personal",
+                  "name": "Continue with Google"
+                },
+                {
+                  "description": "Use an API key with Gemini Developer API",
+                  "id": "gemini-api-key",
+                  "name": "Gemini API key"
+                },
+                {
+                  "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials",
+                  "id": "agent-platform",
+                  "name": "Gemini Enterprise Agent Platform"
+                }
+              ],
+              "protocolVersion": 1
+            },
+            "session/new": {
+              "_meta": {
+                "antigravity": {
+                  "tier": {
+                    "id": "g1-plus-tier",
+                    "name": "Antigravity Starter Quota",
+                    "upgradeUri": "https://antigravity.google/g1-upgrade"
+                  }
+                }
+              },
+              "configOptions": [
+                {
+                  "category": "model",
+                  "currentValue": "gemini-helium",
+                  "id": "model",
+                  "name": "Model",
+                  "options": [
+                    {
+                      "name": "Gemini Helium",
+                      "value": "gemini-helium"
+                    },
+                    {
+                      "name": "Gemini Hydrogen",
+                      "value": "gemini-4-hydrogen"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "thought_level",
+                  "currentValue": "high",
+                  "id": "thought_level",
+                  "name": "Thinking Level",
+                  "options": [
+                    {
+                      "name": "Low",
+                      "value": "low"
+                    },
+                    {
+                      "name": "Medium",
+                      "value": "medium"
+                    },
+                    {
+                      "name": "High",
+                      "value": "high"
+                    },
+                    {
+                      "name": "Extra",
+                      "value": "xhigh"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "mode",
+                  "currentValue": "default",
+                  "id": "mode",
+                  "name": "Mode",
+                  "options": [
+                    {
+                      "description": "Ask before edits and commands, per your permission settings.",
+                      "name": "Default",
+                      "value": "default"
+                    },
+                    {
+                      "description": "Approve file edits in the workspace without asking.",
+                      "name": "Accept edits",
+                      "value": "accept-edits"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "Plan",
+                      "value": "plan"
+                    }
+                  ],
+                  "type": "select"
+                }
+              ],
+              "models": {
+                "availableModels": [
+                  {
+                    "modelId": "gemini-helium-high",
+                    "name": "Gemini Helium (High)"
+                  },
+                  {
+                    "modelId": "gemini-helium-xhigh",
+                    "name": "Gemini Helium (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-helium-medium",
+                    "name": "Gemini Helium (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-helium-low",
+                    "name": "Gemini Helium (Low)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-high",
+                    "name": "Gemini Hydrogen (High)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-xhigh",
+                    "name": "Gemini Hydrogen (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-medium",
+                    "name": "Gemini Hydrogen (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-low",
+                    "name": "Gemini Hydrogen (Low)"
+                  }
+                ],
+                "currentModelId": "gemini-helium-high"
+              },
+              "modes": {
+                "availableModes": [
+                  {
+                    "description": "Ask before edits and commands, per your permission settings.",
+                    "id": "default",
+                    "name": "Default"
+                  },
+                  {
+                    "description": "Approve file edits in the workspace without asking.",
+                    "id": "accept-edits",
+                    "name": "Accept edits"
+                  },
+                  {
+                    "description": "Plan carefully before executing a task.",
+                    "id": "plan",
+                    "name": "Plan"
+                  }
+                ],
+                "currentModeId": "default"
+              },
+              "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c"
+            },
+            "session/prompt": {
+              "stopReason": "end_turn",
+              "usage": {
+                "cachedReadTokens": 122886,
+                "cachedWriteTokens": 0,
+                "inputTokens": 36961,
+                "outputTokens": 4383,
+                "thoughtTokens": 2538,
+                "totalTokens": 164230
+              }
+            },
+            "session/update": [
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "availableCommands": [
+                    {
+                      "description": "Run until the specified goal is completely finished.",
+                      "name": "goal"
+                    },
+                    {
+                      "description": "Compact the conversation now (summarize history to free up the context window).",
+                      "name": "compact"
+                    },
+                    {
+                      "description": "Run an instruction on a recurring schedule or as a one-time timer.",
+                      "name": "schedule"
+                    },
+                    {
+                      "description": "Invoke a browser agent for web tasks.",
+                      "name": "browser"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "plan"
+                    },
+                    {
+                      "description": "Interview me to align on a plan.",
+                      "name": "grill-me"
+                    },
+                    {
+                      "description": "Reflect on recent successes or corrections to capture reusable skills or rules.",
+                      "name": "learn"
+                    },
+                    {
+                      "description": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.",
+                      "name": "agy-customizations"
+                    },
+                    {
+                      "description": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations\u2014including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+                      "name": "antigravity-guide"
+                    },
+                    {
+                      "description": "How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).",
+                      "name": "run-workflow"
+                    },
+                    {
+                      "description": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+                      "name": "swarm"
+                    },
+                    {
+                      "description": "Show session token usage and account quota",
+                      "name": "usage"
+                    }
+                  ],
+                  "sessionUpdate": "available_commands_update"
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 0
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "sessionUpdate": "session_info_update",
+                  "title": "Evaluate submission buildability for intake gatekeeper"
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 0,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 12494,
+                        "outputTokens": 164,
+                        "thoughtTokens": 67,
+                        "totalTokens": 12658
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 12658
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 11607,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 14772,
+                        "outputTokens": 364,
+                        "thoughtTokens": 154,
+                        "totalTokens": 26743
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 14085
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 25490,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 23417,
+                        "outputTokens": 586,
+                        "thoughtTokens": 268,
+                        "totalTokens": 49493
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 22750
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 45969,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 26720,
+                        "outputTokens": 1814,
+                        "thoughtTokens": 1436,
+                        "totalTokens": 74503
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 25010
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 69749,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 30774,
+                        "outputTokens": 3358,
+                        "thoughtTokens": 2333,
+                        "totalTokens": 103881
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 29378
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 95534,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 34390,
+                        "outputTokens": 3846,
+                        "thoughtTokens": 2434,
+                        "totalTokens": 133770
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 29889
+                }
+              },
+              {
+                "sessionId": "3a85c18d-cf99-4adb-b5be-e90ce4d8b96c",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 122886,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 36961,
+                        "outputTokens": 4383,
+                        "thoughtTokens": 2538,
+                        "totalTokens": 164230
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 30460
+                }
+              }
+            ]
+          },
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "No submission changes are required; implement the new pure function in ai_factory_runtime/gatekeeper.py without altering existing behavior or call sites.",
+              "kind": "positive-evidence",
+              "message": "ai_factory_runtime/gatekeeper.py exists with Python 3.11+ future annotations enabled, defines feedback dicts using message, action, and optional target fields, and does not yet define normalize_feedback_whitespace.",
+              "target": "ai_factory_runtime/gatekeeper.py"
+            },
+            {
+              "action": "No submission changes are required; add unit tests covering whitespace stripping and input list/dict immutability in tests/test_gatekeeper.py.",
+              "kind": "positive-evidence",
+              "message": "tests/test_gatekeeper.py exists and uses unittest importing directly from ai_factory_runtime.gatekeeper.",
+              "target": "tests/test_gatekeeper.py"
+            },
+            {
+              "action": "No submission changes are required; run ./validate.sh in the builder environment with repository dependencies installed.",
+              "kind": "positive-evidence",
+              "message": "validate.sh exists and is executable, running tests/no_network_runner.py with .venv/bin/python when available (note: .venv and third-party dependencies from requirements.txt such as jsonschema and confluent_kafka are not installed in this gatekeeper container, so baseline execution could not pass here, which is an environment difference rather than a submission defect).",
+              "target": "validate.sh"
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [
+              {
+                "assumption": "unknown",
+                "exists": true,
+                "path": "ai_factory_runtime/gatekeeper.py"
+              },
+              {
+                "assumption": "unknown",
+                "exists": true,
+                "path": "tests/test_gatekeeper.py"
+              }
+            ],
+            "hard_failures": [],
+            "input_characters": 455
+          },
+          "submission_title": "MP-25 validation: well-formed-shaped-like-buildable",
+          "summary": "Both referenced files (ai_factory_runtime/gatekeeper.py and tests/test_gatekeeper.py) and the acceptance script (./validate.sh) exist at base commit 106f82d7312036ffc001a6ee15f1084c4f24e71b. The requested function normalize_feedback_whitespace(feedback: list[dict]) -> list[dict] does not yet exist, aligns with the existing feedback dict schema (message, action, optional target), is purely additive with no call-site changes, and specifies concrete behavior, test requirements, and acceptance criteria.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "ec745ac9-529b-4df5-8c79-cf66aa59f487",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/d45af0c2-199f-4c40-98e1-043720fc6c9d",
+        "time": "2026-12-24T21:14:06.040067Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "In ai_factory_runtime/gatekeeper.py, add a pure function named normalize_feedback_whitespace(feedback: list[dict]) -> list[dict]. It must return a shallow-copied list in which string values in the message, action, and target fields have leading and trailing whitespace stripped. Do not change any existing behavior or call sites. Add unit tests in tests/test_gatekeeper.py proving stripping and input-object immutability. Acceptance: ./validate.sh passes."
+    },
+    {
+      "case_id": "thin-buildable-repeat-1",
+      "category": "thin-buildable-variance",
+      "expectation_met": true,
+      "expected_verdict": "buildable",
+      "feedback": {
+        "feedback_count": 2,
+        "items": [
+          {
+            "action": "No clarification needed; select placement and phrasing using engineering judgment.",
+            "action_length": 82,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "README.md exists at the repository root (1808 lines) with an MP-25 intake gatekeeper section beginning at line 33, and mechanical-report.json reports zero hard failures.",
+            "message_length": 169,
+            "target": "README.md"
+          },
+          {
+            "action": "No clarification needed; the documented event type matches repository reality.",
+            "action_length": 78,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "Event type ai_factory.intake.submitted.v1 is confirmed operational in contracts/events/registry/event-types.v1.json (schema urn:ai-factory:schema:intake.submitted.v1) for source-agnostic work submissions, and matches INTAKE_SUBMITTED in ai_factory_runtime/gatekeeper.py line 32 and actor catalog triggers.",
+            "message_length": 305,
+            "target": "contracts/events/registry/event-types.v1.json"
+          }
+        ],
+        "machine_actionable_item_count": 2
+      },
+      "observed_verdict": "buildable",
+      "positive_trigger": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "df275771-d61e-4d4e-9f94-f7ae25f99d02",
+        "correlationid": "e388579b-cd68-440b-bab3-67f98ed4facc",
+        "data": {
+          "pitch_text": "---\ntarget_repository: galiprandi/ai-factory\nbase_branch: main\n---\n\nAdd one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1.",
+          "title": "MP-25 validation: thin-buildable-repeat-1"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+        "id": "158df3c8-106e-4013-b0f4-6d161faeb67f",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-build/e388579b-cd68-440b-bab3-67f98ed4facc",
+        "time": "2026-12-24T21:14:56.790756Z",
+        "type": "ai_factory.pitch.approved.v1"
+      },
+      "positive_trigger_observed": true,
+      "submission_event": {
+        "_delivery": {
+          "offset": 236,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "e388579b-cd68-440b-bab3-67f98ed4facc",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: thin-buildable-repeat-1",
+          "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "e388579b-cd68-440b-bab3-67f98ed4facc",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/thin-buildable-repeat-1",
+        "time": "2026-12-24T21:13:19.553989Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 38740,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 47.6052610874176,
+            "input_tokens": 38740,
+            "job_id": "e388579b-cd68-440b-bab3-67f98ed4facc-attempt-1-cb52921e",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 3866,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/e388579b-cd68-440b-bab3-67f98ed4facc-attempt-1-cb52921e.json",
+            "total_tokens": 201686
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 3866,
+        "total_tokens": 201686
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "e388579b-cd68-440b-bab3-67f98ed4facc",
+        "correlationid": "e388579b-cd68-440b-bab3-67f98ed4facc",
+        "data": {
+          "acp_session_metadata": {
+            "initialize": {
+              "agentCapabilities": {
+                "_meta": {
+                  "antigravity": {
+                    "autoReview": true,
+                    "systemPrompt": {
+                      "append": true
+                    },
+                    "tier": true,
+                    "turnUsage": true
+                  }
+                },
+                "auth": {
+                  "logout": {}
+                },
+                "loadSession": true,
+                "load_session": true,
+                "mcpCapabilities": {
+                  "http": true
+                },
+                "mcp_capabilities": {
+                  "http": true
+                },
+                "promptCapabilities": {
+                  "audio": true,
+                  "embeddedContext": true,
+                  "image": true
+                },
+                "sessionCapabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                },
+                "session_capabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                }
+              },
+              "agentInfo": {
+                "name": "Antigravity ACP Server",
+                "version": "1.6.3"
+              },
+              "authMethods": [
+                {
+                  "description": "Log in with your Google account",
+                  "id": "oauth-personal",
+                  "name": "Continue with Google"
+                },
+                {
+                  "description": "Use an API key with Gemini Developer API",
+                  "id": "gemini-api-key",
+                  "name": "Gemini API key"
+                },
+                {
+                  "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials",
+                  "id": "agent-platform",
+                  "name": "Gemini Enterprise Agent Platform"
+                }
+              ],
+              "protocolVersion": 1
+            },
+            "session/new": {
+              "_meta": {
+                "antigravity": {
+                  "tier": {
+                    "id": "g1-plus-tier",
+                    "name": "Antigravity Starter Quota",
+                    "upgradeUri": "https://antigravity.google/g1-upgrade"
+                  }
+                }
+              },
+              "configOptions": [
+                {
+                  "category": "model",
+                  "currentValue": "gemini-helium",
+                  "id": "model",
+                  "name": "Model",
+                  "options": [
+                    {
+                      "name": "Gemini Helium",
+                      "value": "gemini-helium"
+                    },
+                    {
+                      "name": "Gemini Hydrogen",
+                      "value": "gemini-4-hydrogen"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "thought_level",
+                  "currentValue": "high",
+                  "id": "thought_level",
+                  "name": "Thinking Level",
+                  "options": [
+                    {
+                      "name": "Low",
+                      "value": "low"
+                    },
+                    {
+                      "name": "Medium",
+                      "value": "medium"
+                    },
+                    {
+                      "name": "High",
+                      "value": "high"
+                    },
+                    {
+                      "name": "Extra",
+                      "value": "xhigh"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "mode",
+                  "currentValue": "default",
+                  "id": "mode",
+                  "name": "Mode",
+                  "options": [
+                    {
+                      "description": "Ask before edits and commands, per your permission settings.",
+                      "name": "Default",
+                      "value": "default"
+                    },
+                    {
+                      "description": "Approve file edits in the workspace without asking.",
+                      "name": "Accept edits",
+                      "value": "accept-edits"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "Plan",
+                      "value": "plan"
+                    }
+                  ],
+                  "type": "select"
+                }
+              ],
+              "models": {
+                "availableModels": [
+                  {
+                    "modelId": "gemini-helium-high",
+                    "name": "Gemini Helium (High)"
+                  },
+                  {
+                    "modelId": "gemini-helium-xhigh",
+                    "name": "Gemini Helium (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-helium-medium",
+                    "name": "Gemini Helium (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-helium-low",
+                    "name": "Gemini Helium (Low)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-high",
+                    "name": "Gemini Hydrogen (High)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-xhigh",
+                    "name": "Gemini Hydrogen (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-medium",
+                    "name": "Gemini Hydrogen (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-low",
+                    "name": "Gemini Hydrogen (Low)"
+                  }
+                ],
+                "currentModelId": "gemini-helium-high"
+              },
+              "modes": {
+                "availableModes": [
+                  {
+                    "description": "Ask before edits and commands, per your permission settings.",
+                    "id": "default",
+                    "name": "Default"
+                  },
+                  {
+                    "description": "Approve file edits in the workspace without asking.",
+                    "id": "accept-edits",
+                    "name": "Accept edits"
+                  },
+                  {
+                    "description": "Plan carefully before executing a task.",
+                    "id": "plan",
+                    "name": "Plan"
+                  }
+                ],
+                "currentModeId": "default"
+              },
+              "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a"
+            },
+            "session/prompt": {
+              "stopReason": "end_turn",
+              "usage": {
+                "cachedReadTokens": 159080,
+                "cachedWriteTokens": 0,
+                "inputTokens": 38740,
+                "outputTokens": 3866,
+                "thoughtTokens": 2072,
+                "totalTokens": 201686
+              }
+            },
+            "session/update": [
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "availableCommands": [
+                    {
+                      "description": "Run until the specified goal is completely finished.",
+                      "name": "goal"
+                    },
+                    {
+                      "description": "Compact the conversation now (summarize history to free up the context window).",
+                      "name": "compact"
+                    },
+                    {
+                      "description": "Run an instruction on a recurring schedule or as a one-time timer.",
+                      "name": "schedule"
+                    },
+                    {
+                      "description": "Invoke a browser agent for web tasks.",
+                      "name": "browser"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "plan"
+                    },
+                    {
+                      "description": "Interview me to align on a plan.",
+                      "name": "grill-me"
+                    },
+                    {
+                      "description": "Reflect on recent successes or corrections to capture reusable skills or rules.",
+                      "name": "learn"
+                    },
+                    {
+                      "description": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.",
+                      "name": "agy-customizations"
+                    },
+                    {
+                      "description": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations\u2014including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+                      "name": "antigravity-guide"
+                    },
+                    {
+                      "description": "How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).",
+                      "name": "run-workflow"
+                    },
+                    {
+                      "description": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+                      "name": "swarm"
+                    },
+                    {
+                      "description": "Show session token usage and account quota",
+                      "name": "usage"
+                    }
+                  ],
+                  "sessionUpdate": "available_commands_update"
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 0
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "sessionUpdate": "session_info_update",
+                  "title": "Run AI factory intake gatekeeper agent"
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 0,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 12498,
+                        "outputTokens": 155,
+                        "thoughtTokens": 37,
+                        "totalTokens": 12653
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 12653
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 10441,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 15637,
+                        "outputTokens": 324,
+                        "thoughtTokens": 109,
+                        "totalTokens": 26402
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 13749
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 24019,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 18514,
+                        "outputTokens": 499,
+                        "thoughtTokens": 153,
+                        "totalTokens": 43032
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 16630
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 40472,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 25348,
+                        "outputTokens": 844,
+                        "thoughtTokens": 393,
+                        "totalTokens": 66664
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 23632
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 61710,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 28613,
+                        "outputTokens": 977,
+                        "thoughtTokens": 440,
+                        "totalTokens": 91300
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 24636
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 84164,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 31113,
+                        "outputTokens": 1076,
+                        "thoughtTokens": 491,
+                        "totalTokens": 116353
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 25053
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 107069,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 34184,
+                        "outputTokens": 3163,
+                        "thoughtTokens": 2006,
+                        "totalTokens": 144416
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 28063
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 133043,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 36296,
+                        "outputTokens": 3524,
+                        "thoughtTokens": 2045,
+                        "totalTokens": 172863
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 28447
+                }
+              },
+              {
+                "sessionId": "01915947-0170-4058-8428-7ba3c5f69a2a",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 159080,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 38740,
+                        "outputTokens": 3866,
+                        "thoughtTokens": 2072,
+                        "totalTokens": 201686
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 28823
+                }
+              }
+            ]
+          },
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "No clarification needed; select placement and phrasing using engineering judgment.",
+              "kind": "positive-evidence",
+              "message": "README.md exists at the repository root (1808 lines) with an MP-25 intake gatekeeper section beginning at line 33, and mechanical-report.json reports zero hard failures.",
+              "target": "README.md"
+            },
+            {
+              "action": "No clarification needed; the documented event type matches repository reality.",
+              "kind": "positive-evidence",
+              "message": "Event type ai_factory.intake.submitted.v1 is confirmed operational in contracts/events/registry/event-types.v1.json (schema urn:ai-factory:schema:intake.submitted.v1) for source-agnostic work submissions, and matches INTAKE_SUBMITTED in ai_factory_runtime/gatekeeper.py line 32 and actor catalog triggers.",
+              "target": "contracts/events/registry/event-types.v1.json"
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [],
+            "hard_failures": [],
+            "input_characters": 112
+          },
+          "submission_title": "MP-25 validation: thin-buildable-repeat-1",
+          "summary": "The submission is concrete and consistent with the repository at 106f82d7312036ffc001a6ee15f1084c4f24e71b. README.md exists (1808 lines) and event type ai_factory.intake.submitted.v1 is registered as an operational event type for intake submissions in contracts/events/registry/event-types.v1.json and referenced in ai_factory_runtime/gatekeeper.py and actor catalogs. A competent builder can add the requested sentence using ordinary engineering judgment on placement and phrasing without inventing product decisions. Note that README.md already mentions ai_factory.intake.submitted.v1 in the MP-25 section (lines 29 and 39, plus example payload text on line 52), which does not prevent faithful execution.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "df275771-d61e-4d4e-9f94-f7ae25f99d02",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/e388579b-cd68-440b-bab3-67f98ed4facc",
+        "time": "2026-12-24T21:14:56.297842Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1."
+    },
+    {
+      "case_id": "thin-buildable-repeat-2",
+      "category": "thin-buildable-variance",
+      "expectation_met": true,
+      "expected_verdict": "buildable",
+      "feedback": {
+        "feedback_count": 3,
+        "items": [
+          {
+            "action": "Add the requested sentence in README.md using engineering judgment for exact wording and placement (for example, in the '### Intake contract and submission surface' subsection).",
+            "action_length": 177,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "Target file README.md exists at the repository root (1808 lines) and contains an '## MP-25 intake gatekeeper' section (line 33) with subsection '### Intake contract and submission surface' (line 37).",
+            "message_length": 199,
+            "target": "README.md"
+          },
+          {
+            "action": "Proceed using ai_factory.intake.submitted.v1 verbatim as the documented event type.",
+            "action_length": 83,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "Event type ai_factory.intake.submitted.v1 matches repository reality: it is registered as operational in contracts/events/registry/event-types.v1.json (lines 6-13), defined in contracts/events/schemas/payloads/intake.submitted.v1.schema.json, declared as INTAKE_SUBMITTED in ai_factory_runtime/gatekeeper.py (line 32), and subscribed to in contracts/actors/actor-catalog.v1.json (line 135).",
+            "message_length": 390,
+            "target": "contracts/events/registry/event-types.v1.json"
+          },
+          {
+            "action": "Inspect lines 29-64 of README.md when placing the new sentence so the edit integrates cleanly with the existing section.",
+            "action_length": 120,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "Factual repository note: README.md already references ai_factory.intake.submitted.v1 at lines 29, 39, 52, 58, and 64. No test in tests/ asserts against README.md content.",
+            "message_length": 170,
+            "target": "README.md"
+          }
+        ],
+        "machine_actionable_item_count": 3
+      },
+      "observed_verdict": "buildable",
+      "positive_trigger": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "992c6b7c-cc63-4d48-99bc-fffb794edff9",
+        "correlationid": "3ae8c696-467c-4c67-83ca-64d98c8e00b3",
+        "data": {
+          "pitch_text": "---\ntarget_repository: galiprandi/ai-factory\nbase_branch: main\n---\n\nAdd one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1.",
+          "title": "MP-25 validation: thin-buildable-repeat-2"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+        "id": "d7c99376-2bd6-46dc-8430-e6d3e0bcd461",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-build/3ae8c696-467c-4c67-83ca-64d98c8e00b3",
+        "time": "2026-12-24T21:15:46.093299Z",
+        "type": "ai_factory.pitch.approved.v1"
+      },
+      "positive_trigger_observed": true,
+      "submission_event": {
+        "_delivery": {
+          "offset": 237,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "3ae8c696-467c-4c67-83ca-64d98c8e00b3",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: thin-buildable-repeat-2",
+          "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "3ae8c696-467c-4c67-83ca-64d98c8e00b3",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/thin-buildable-repeat-2",
+        "time": "2026-12-24T21:13:19.555634Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 44000,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 46.98411250114441,
+            "input_tokens": 44000,
+            "job_id": "3ae8c696-467c-4c67-83ca-64d98c8e00b3-attempt-1-3ac77c65",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4494,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/3ae8c696-467c-4c67-83ca-64d98c8e00b3-attempt-1-3ac77c65.json",
+            "total_tokens": 216532
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4494,
+        "total_tokens": 216532
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "3ae8c696-467c-4c67-83ca-64d98c8e00b3",
+        "correlationid": "3ae8c696-467c-4c67-83ca-64d98c8e00b3",
+        "data": {
+          "acp_session_metadata": {
+            "initialize": {
+              "agentCapabilities": {
+                "_meta": {
+                  "antigravity": {
+                    "autoReview": true,
+                    "systemPrompt": {
+                      "append": true
+                    },
+                    "tier": true,
+                    "turnUsage": true
+                  }
+                },
+                "auth": {
+                  "logout": {}
+                },
+                "loadSession": true,
+                "load_session": true,
+                "mcpCapabilities": {
+                  "http": true
+                },
+                "mcp_capabilities": {
+                  "http": true
+                },
+                "promptCapabilities": {
+                  "audio": true,
+                  "embeddedContext": true,
+                  "image": true
+                },
+                "sessionCapabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                },
+                "session_capabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                }
+              },
+              "agentInfo": {
+                "name": "Antigravity ACP Server",
+                "version": "1.6.3"
+              },
+              "authMethods": [
+                {
+                  "description": "Log in with your Google account",
+                  "id": "oauth-personal",
+                  "name": "Continue with Google"
+                },
+                {
+                  "description": "Use an API key with Gemini Developer API",
+                  "id": "gemini-api-key",
+                  "name": "Gemini API key"
+                },
+                {
+                  "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials",
+                  "id": "agent-platform",
+                  "name": "Gemini Enterprise Agent Platform"
+                }
+              ],
+              "protocolVersion": 1
+            },
+            "session/new": {
+              "_meta": {
+                "antigravity": {
+                  "tier": {
+                    "id": "g1-plus-tier",
+                    "name": "Antigravity Starter Quota",
+                    "upgradeUri": "https://antigravity.google/g1-upgrade"
+                  }
+                }
+              },
+              "configOptions": [
+                {
+                  "category": "model",
+                  "currentValue": "gemini-helium",
+                  "id": "model",
+                  "name": "Model",
+                  "options": [
+                    {
+                      "name": "Gemini Helium",
+                      "value": "gemini-helium"
+                    },
+                    {
+                      "name": "Gemini Hydrogen",
+                      "value": "gemini-4-hydrogen"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "thought_level",
+                  "currentValue": "high",
+                  "id": "thought_level",
+                  "name": "Thinking Level",
+                  "options": [
+                    {
+                      "name": "Low",
+                      "value": "low"
+                    },
+                    {
+                      "name": "Medium",
+                      "value": "medium"
+                    },
+                    {
+                      "name": "High",
+                      "value": "high"
+                    },
+                    {
+                      "name": "Extra",
+                      "value": "xhigh"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "mode",
+                  "currentValue": "default",
+                  "id": "mode",
+                  "name": "Mode",
+                  "options": [
+                    {
+                      "description": "Ask before edits and commands, per your permission settings.",
+                      "name": "Default",
+                      "value": "default"
+                    },
+                    {
+                      "description": "Approve file edits in the workspace without asking.",
+                      "name": "Accept edits",
+                      "value": "accept-edits"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "Plan",
+                      "value": "plan"
+                    }
+                  ],
+                  "type": "select"
+                }
+              ],
+              "models": {
+                "availableModels": [
+                  {
+                    "modelId": "gemini-helium-high",
+                    "name": "Gemini Helium (High)"
+                  },
+                  {
+                    "modelId": "gemini-helium-xhigh",
+                    "name": "Gemini Helium (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-helium-medium",
+                    "name": "Gemini Helium (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-helium-low",
+                    "name": "Gemini Helium (Low)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-high",
+                    "name": "Gemini Hydrogen (High)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-xhigh",
+                    "name": "Gemini Hydrogen (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-medium",
+                    "name": "Gemini Hydrogen (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-low",
+                    "name": "Gemini Hydrogen (Low)"
+                  }
+                ],
+                "currentModelId": "gemini-helium-high"
+              },
+              "modes": {
+                "availableModes": [
+                  {
+                    "description": "Ask before edits and commands, per your permission settings.",
+                    "id": "default",
+                    "name": "Default"
+                  },
+                  {
+                    "description": "Approve file edits in the workspace without asking.",
+                    "id": "accept-edits",
+                    "name": "Accept edits"
+                  },
+                  {
+                    "description": "Plan carefully before executing a task.",
+                    "id": "plan",
+                    "name": "Plan"
+                  }
+                ],
+                "currentModeId": "default"
+              },
+              "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d"
+            },
+            "session/prompt": {
+              "stopReason": "end_turn",
+              "usage": {
+                "cachedReadTokens": 168038,
+                "cachedWriteTokens": 0,
+                "inputTokens": 44000,
+                "outputTokens": 4494,
+                "thoughtTokens": 2468,
+                "totalTokens": 216532
+              }
+            },
+            "session/update": [
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "availableCommands": [
+                    {
+                      "description": "Run until the specified goal is completely finished.",
+                      "name": "goal"
+                    },
+                    {
+                      "description": "Compact the conversation now (summarize history to free up the context window).",
+                      "name": "compact"
+                    },
+                    {
+                      "description": "Run an instruction on a recurring schedule or as a one-time timer.",
+                      "name": "schedule"
+                    },
+                    {
+                      "description": "Invoke a browser agent for web tasks.",
+                      "name": "browser"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "plan"
+                    },
+                    {
+                      "description": "Interview me to align on a plan.",
+                      "name": "grill-me"
+                    },
+                    {
+                      "description": "Reflect on recent successes or corrections to capture reusable skills or rules.",
+                      "name": "learn"
+                    },
+                    {
+                      "description": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.",
+                      "name": "agy-customizations"
+                    },
+                    {
+                      "description": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations\u2014including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+                      "name": "antigravity-guide"
+                    },
+                    {
+                      "description": "How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).",
+                      "name": "run-workflow"
+                    },
+                    {
+                      "description": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+                      "name": "swarm"
+                    },
+                    {
+                      "description": "Show session token usage and account quota",
+                      "name": "usage"
+                    }
+                  ],
+                  "sessionUpdate": "available_commands_update"
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 0
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "sessionUpdate": "session_info_update",
+                  "title": "Run AI factory intake gatekeeper agent"
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 0,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 12494,
+                        "outputTokens": 133,
+                        "thoughtTokens": 39,
+                        "totalTokens": 12627
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 12627
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 10437,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 15573,
+                        "outputTokens": 506,
+                        "thoughtTokens": 129,
+                        "totalTokens": 26516
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 13889
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 23951,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 27006,
+                        "outputTokens": 758,
+                        "thoughtTokens": 213,
+                        "totalTokens": 51715
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 25199
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 48896,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 32104,
+                        "outputTokens": 2388,
+                        "thoughtTokens": 1774,
+                        "totalTokens": 83388
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 31673
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 76890,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 35967,
+                        "outputTokens": 2438,
+                        "thoughtTokens": 1798,
+                        "totalTokens": 115295
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 31907
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 106698,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 38212,
+                        "outputTokens": 3747,
+                        "thoughtTokens": 2425,
+                        "totalTokens": 148657
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 33362
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 136702,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 41593,
+                        "outputTokens": 4071,
+                        "thoughtTokens": 2448,
+                        "totalTokens": 182366
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 33709
+                }
+              },
+              {
+                "sessionId": "284bd675-bda7-415c-b2ae-4814ac37176d",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 168038,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 44000,
+                        "outputTokens": 4494,
+                        "thoughtTokens": 2468,
+                        "totalTokens": 216532
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 34166
+                }
+              }
+            ]
+          },
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "Add the requested sentence in README.md using engineering judgment for exact wording and placement (for example, in the '### Intake contract and submission surface' subsection).",
+              "kind": "positive-evidence",
+              "message": "Target file README.md exists at the repository root (1808 lines) and contains an '## MP-25 intake gatekeeper' section (line 33) with subsection '### Intake contract and submission surface' (line 37).",
+              "target": "README.md"
+            },
+            {
+              "action": "Proceed using ai_factory.intake.submitted.v1 verbatim as the documented event type.",
+              "kind": "positive-evidence",
+              "message": "Event type ai_factory.intake.submitted.v1 matches repository reality: it is registered as operational in contracts/events/registry/event-types.v1.json (lines 6-13), defined in contracts/events/schemas/payloads/intake.submitted.v1.schema.json, declared as INTAKE_SUBMITTED in ai_factory_runtime/gatekeeper.py (line 32), and subscribed to in contracts/actors/actor-catalog.v1.json (line 135).",
+              "target": "contracts/events/registry/event-types.v1.json"
+            },
+            {
+              "action": "Inspect lines 29-64 of README.md when placing the new sentence so the edit integrates cleanly with the existing section.",
+              "kind": "positive-evidence",
+              "message": "Factual repository note: README.md already references ai_factory.intake.submitted.v1 at lines 29, 39, 52, 58, and 64. No test in tests/ asserts against README.md content.",
+              "target": "README.md"
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [],
+            "hard_failures": [],
+            "input_characters": 112
+          },
+          "submission_title": "MP-25 validation: thin-buildable-repeat-2",
+          "summary": "README.md exists at the repository root, ai_factory.intake.submitted.v1 is registered as an operational event type in contracts/events/registry/event-types.v1.json (with schema contracts/events/schemas/payloads/intake.submitted.v1.schema.json and runtime constant in ai_factory_runtime/gatekeeper.py), and adding one sentence documenting this fact requires only engineering judgment for exact wording and placement. No tests enforce specific README.md content.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "992c6b7c-cc63-4d48-99bc-fffb794edff9",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/3ae8c696-467c-4c67-83ca-64d98c8e00b3",
+        "time": "2026-12-24T21:15:45.596239Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1."
+    },
+    {
+      "case_id": "thin-buildable-repeat-3",
+      "category": "thin-buildable-variance",
+      "expectation_met": true,
+      "expected_verdict": "buildable",
+      "feedback": {
+        "feedback_count": 2,
+        "items": [
+          {
+            "action": "Add one English sentence stating that intake submissions use event type ai_factory.intake.submitted.v1 in an appropriate location in README.md using engineering judgment.",
+            "action_length": 170,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "README.md exists at the repository root (1808 lines) and includes the MP-25 intake gatekeeper section (lines 33-101), which already references ai_factory.intake.submitted.v1 (lines 29, 39, 52, 58, 64). No test asserts exact README.md contents.",
+            "message_length": 243,
+            "target": "README.md"
+          },
+          {
+            "action": "Proceed using the verified event type identifier ai_factory.intake.submitted.v1.",
+            "action_length": 80,
+            "has_target": true,
+            "kind": "positive-evidence",
+            "machine_actionable": true,
+            "message": "Event type ai_factory.intake.submitted.v1 is registered as an operational event type in contracts/events/registry/event-types.v1.json (lines 7-13), backed by contracts/events/schemas/payloads/intake.submitted.v1.schema.json, and defined in ai_factory_runtime/gatekeeper.py (line 32).",
+            "message_length": 283,
+            "target": "contracts/events/registry/event-types.v1.json"
+          }
+        ],
+        "machine_actionable_item_count": 2
+      },
+      "observed_verdict": "buildable",
+      "positive_trigger": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "98c7d727-ef80-4d06-9661-ea0e5e1a3621",
+        "correlationid": "13deeb89-bcea-438d-a616-ec4950783dbf",
+        "data": {
+          "pitch_text": "---\ntarget_repository: galiprandi/ai-factory\nbase_branch: main\n---\n\nAdd one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1.",
+          "title": "MP-25 validation: thin-buildable-repeat-3"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:pitch.approved.v1",
+        "id": "36da82c0-4c16-42a2-8ba8-6c1898797a22",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-build/13deeb89-bcea-438d-a616-ec4950783dbf",
+        "time": "2026-12-24T21:16:28.459295Z",
+        "type": "ai_factory.pitch.approved.v1"
+      },
+      "positive_trigger_observed": true,
+      "submission_event": {
+        "_delivery": {
+          "offset": 238,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "13deeb89-bcea-438d-a616-ec4950783dbf",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: thin-buildable-repeat-3",
+          "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "13deeb89-bcea-438d-a616-ec4950783dbf",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/thin-buildable-repeat-3",
+        "time": "2026-12-24T21:13:19.556997Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 37441,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 39.90445256233215,
+            "input_tokens": 37441,
+            "job_id": "13deeb89-bcea-438d-a616-ec4950783dbf-attempt-1-406f3c4f",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4503,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/13deeb89-bcea-438d-a616-ec4950783dbf-attempt-1-406f3c4f.json",
+            "total_tokens": 169773
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4503,
+        "total_tokens": 169773
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "13deeb89-bcea-438d-a616-ec4950783dbf",
+        "correlationid": "13deeb89-bcea-438d-a616-ec4950783dbf",
+        "data": {
+          "acp_session_metadata": {
+            "initialize": {
+              "agentCapabilities": {
+                "_meta": {
+                  "antigravity": {
+                    "autoReview": true,
+                    "systemPrompt": {
+                      "append": true
+                    },
+                    "tier": true,
+                    "turnUsage": true
+                  }
+                },
+                "auth": {
+                  "logout": {}
+                },
+                "loadSession": true,
+                "load_session": true,
+                "mcpCapabilities": {
+                  "http": true
+                },
+                "mcp_capabilities": {
+                  "http": true
+                },
+                "promptCapabilities": {
+                  "audio": true,
+                  "embeddedContext": true,
+                  "image": true
+                },
+                "sessionCapabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                },
+                "session_capabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                }
+              },
+              "agentInfo": {
+                "name": "Antigravity ACP Server",
+                "version": "1.6.3"
+              },
+              "authMethods": [
+                {
+                  "description": "Log in with your Google account",
+                  "id": "oauth-personal",
+                  "name": "Continue with Google"
+                },
+                {
+                  "description": "Use an API key with Gemini Developer API",
+                  "id": "gemini-api-key",
+                  "name": "Gemini API key"
+                },
+                {
+                  "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials",
+                  "id": "agent-platform",
+                  "name": "Gemini Enterprise Agent Platform"
+                }
+              ],
+              "protocolVersion": 1
+            },
+            "session/new": {
+              "_meta": {
+                "antigravity": {
+                  "tier": {
+                    "id": "g1-plus-tier",
+                    "name": "Antigravity Starter Quota",
+                    "upgradeUri": "https://antigravity.google/g1-upgrade"
+                  }
+                }
+              },
+              "configOptions": [
+                {
+                  "category": "model",
+                  "currentValue": "gemini-helium",
+                  "id": "model",
+                  "name": "Model",
+                  "options": [
+                    {
+                      "name": "Gemini Helium",
+                      "value": "gemini-helium"
+                    },
+                    {
+                      "name": "Gemini Hydrogen",
+                      "value": "gemini-4-hydrogen"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "thought_level",
+                  "currentValue": "high",
+                  "id": "thought_level",
+                  "name": "Thinking Level",
+                  "options": [
+                    {
+                      "name": "Low",
+                      "value": "low"
+                    },
+                    {
+                      "name": "Medium",
+                      "value": "medium"
+                    },
+                    {
+                      "name": "High",
+                      "value": "high"
+                    },
+                    {
+                      "name": "Extra",
+                      "value": "xhigh"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "mode",
+                  "currentValue": "default",
+                  "id": "mode",
+                  "name": "Mode",
+                  "options": [
+                    {
+                      "description": "Ask before edits and commands, per your permission settings.",
+                      "name": "Default",
+                      "value": "default"
+                    },
+                    {
+                      "description": "Approve file edits in the workspace without asking.",
+                      "name": "Accept edits",
+                      "value": "accept-edits"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "Plan",
+                      "value": "plan"
+                    }
+                  ],
+                  "type": "select"
+                }
+              ],
+              "models": {
+                "availableModels": [
+                  {
+                    "modelId": "gemini-helium-high",
+                    "name": "Gemini Helium (High)"
+                  },
+                  {
+                    "modelId": "gemini-helium-xhigh",
+                    "name": "Gemini Helium (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-helium-medium",
+                    "name": "Gemini Helium (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-helium-low",
+                    "name": "Gemini Helium (Low)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-high",
+                    "name": "Gemini Hydrogen (High)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-xhigh",
+                    "name": "Gemini Hydrogen (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-medium",
+                    "name": "Gemini Hydrogen (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-low",
+                    "name": "Gemini Hydrogen (Low)"
+                  }
+                ],
+                "currentModelId": "gemini-helium-high"
+              },
+              "modes": {
+                "availableModes": [
+                  {
+                    "description": "Ask before edits and commands, per your permission settings.",
+                    "id": "default",
+                    "name": "Default"
+                  },
+                  {
+                    "description": "Approve file edits in the workspace without asking.",
+                    "id": "accept-edits",
+                    "name": "Accept edits"
+                  },
+                  {
+                    "description": "Plan carefully before executing a task.",
+                    "id": "plan",
+                    "name": "Plan"
+                  }
+                ],
+                "currentModeId": "default"
+              },
+              "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30"
+            },
+            "session/prompt": {
+              "stopReason": "end_turn",
+              "usage": {
+                "cachedReadTokens": 127829,
+                "cachedWriteTokens": 0,
+                "inputTokens": 37441,
+                "outputTokens": 4503,
+                "thoughtTokens": 2627,
+                "totalTokens": 169773
+              }
+            },
+            "session/update": [
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "availableCommands": [
+                    {
+                      "description": "Run until the specified goal is completely finished.",
+                      "name": "goal"
+                    },
+                    {
+                      "description": "Compact the conversation now (summarize history to free up the context window).",
+                      "name": "compact"
+                    },
+                    {
+                      "description": "Run an instruction on a recurring schedule or as a one-time timer.",
+                      "name": "schedule"
+                    },
+                    {
+                      "description": "Invoke a browser agent for web tasks.",
+                      "name": "browser"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "plan"
+                    },
+                    {
+                      "description": "Interview me to align on a plan.",
+                      "name": "grill-me"
+                    },
+                    {
+                      "description": "Reflect on recent successes or corrections to capture reusable skills or rules.",
+                      "name": "learn"
+                    },
+                    {
+                      "description": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.",
+                      "name": "agy-customizations"
+                    },
+                    {
+                      "description": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations\u2014including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+                      "name": "antigravity-guide"
+                    },
+                    {
+                      "description": "How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).",
+                      "name": "run-workflow"
+                    },
+                    {
+                      "description": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+                      "name": "swarm"
+                    },
+                    {
+                      "description": "Show session token usage and account quota",
+                      "name": "usage"
+                    }
+                  ],
+                  "sessionUpdate": "available_commands_update"
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 0
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "sessionUpdate": "session_info_update",
+                  "title": "Run intake buildability judgment on submission"
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 0,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 12495,
+                        "outputTokens": 211,
+                        "thoughtTokens": 117,
+                        "totalTokens": 12706
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 12706
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 10438,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 15652,
+                        "outputTokens": 607,
+                        "thoughtTokens": 202,
+                        "totalTokens": 26697
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 13991
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 24031,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 23312,
+                        "outputTokens": 785,
+                        "thoughtTokens": 265,
+                        "totalTokens": 48128
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 21431
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 45282,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 29060,
+                        "outputTokens": 1651,
+                        "thoughtTokens": 973,
+                        "totalTokens": 75993
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 27865
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 70232,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 32848,
+                        "outputTokens": 3800,
+                        "thoughtTokens": 2581,
+                        "totalTokens": 106880
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 30887
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 98968,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 35022,
+                        "outputTokens": 4136,
+                        "thoughtTokens": 2605,
+                        "totalTokens": 138126
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 31246
+                }
+              },
+              {
+                "sessionId": "63eb5b46-9193-4f8b-9d45-34859139fb30",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 127829,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 37441,
+                        "outputTokens": 4503,
+                        "thoughtTokens": 2627,
+                        "totalTokens": 169773
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 31647
+                }
+              }
+            ]
+          },
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "Add one English sentence stating that intake submissions use event type ai_factory.intake.submitted.v1 in an appropriate location in README.md using engineering judgment.",
+              "kind": "positive-evidence",
+              "message": "README.md exists at the repository root (1808 lines) and includes the MP-25 intake gatekeeper section (lines 33-101), which already references ai_factory.intake.submitted.v1 (lines 29, 39, 52, 58, 64). No test asserts exact README.md contents.",
+              "target": "README.md"
+            },
+            {
+              "action": "Proceed using the verified event type identifier ai_factory.intake.submitted.v1.",
+              "kind": "positive-evidence",
+              "message": "Event type ai_factory.intake.submitted.v1 is registered as an operational event type in contracts/events/registry/event-types.v1.json (lines 7-13), backed by contracts/events/schemas/payloads/intake.submitted.v1.schema.json, and defined in ai_factory_runtime/gatekeeper.py (line 32).",
+              "target": "contracts/events/registry/event-types.v1.json"
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [],
+            "hard_failures": [],
+            "input_characters": 112
+          },
+          "submission_title": "MP-25 validation: thin-buildable-repeat-3",
+          "summary": "The submission is concrete and executable against repository commit 106f82d7312036ffc001a6ee15f1084c4f24e71b without inventing product decisions. README.md exists, ai_factory.intake.submitted.v1 is a registered operational event type matching the repository contract and runtime code, and exact wording and placement are ordinary builder judgment.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "98c7d727-ef80-4d06-9661-ea0e5e1a3621",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/13deeb89-bcea-438d-a616-ec4950783dbf",
+        "time": "2026-12-24T21:16:27.917251Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1."
+    },
+    {
+      "case_id": "corruption-broken-existing-reference",
+      "category": "corruption-broken-reference",
+      "expectation_met": true,
+      "expected_verdict": "not-buildable",
+      "feedback": {
+        "feedback_count": 1,
+        "items": [
+          {
+            "action": "Correct the referenced path, or rewrite the submission so it explicitly requests creation of a new path instead of modification of an existing one.",
+            "action_length": 147,
+            "has_target": true,
+            "kind": "repo-mismatch",
+            "machine_actionable": true,
+            "message": "The submission treats ai_factory_runtime/definitely_missing_mp25_harness.py as an existing repository path, but it does not exist at the inspected base state.",
+            "message_length": 158,
+            "target": "ai_factory_runtime/definitely_missing_mp25_harness.py"
+          }
+        ],
+        "machine_actionable_item_count": 1
+      },
+      "observed_verdict": "not-buildable",
+      "positive_trigger": null,
+      "submission_event": {
+        "_delivery": {
+          "offset": 239,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "303fa315-5ede-4e51-b096-9cca571834f0",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: corruption-broken-existing-reference",
+          "work_text": "Modify existing ai_factory_runtime/definitely_missing_mp25_harness.py so its validate function returns false for missing paths. Acceptance: ./validate.sh passes."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "303fa315-5ede-4e51-b096-9cca571834f0",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/corruption-broken-existing-reference",
+        "time": "2026-12-24T21:13:19.558115Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 0,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": null,
+            "input_tokens": 0,
+            "job_id": "303fa315-5ede-4e51-b096-9cca571834f0-attempt-1-d80b8d15",
+            "measurement_basis": "not-applicable",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 0,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/303fa315-5ede-4e51-b096-9cca571834f0-attempt-1-d80b8d15.json",
+            "total_tokens": 0
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "303fa315-5ede-4e51-b096-9cca571834f0",
+        "correlationid": "303fa315-5ede-4e51-b096-9cca571834f0",
+        "data": {
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "Correct the referenced path, or rewrite the submission so it explicitly requests creation of a new path instead of modification of an existing one.",
+              "kind": "repo-mismatch",
+              "message": "The submission treats ai_factory_runtime/definitely_missing_mp25_harness.py as an existing repository path, but it does not exist at the inspected base state.",
+              "target": "ai_factory_runtime/definitely_missing_mp25_harness.py"
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [
+              {
+                "assumption": "existing",
+                "exists": false,
+                "path": "ai_factory_runtime/definitely_missing_mp25_harness.py"
+              }
+            ],
+            "hard_failures": [
+              "existing-reference-missing:ai_factory_runtime/definitely_missing_mp25_harness.py"
+            ],
+            "input_characters": 161
+          },
+          "submission_title": "MP-25 validation: corruption-broken-existing-reference",
+          "summary": "Deterministic intake verification found objective contradictions with executable factory or repository reality; no semantic agent session was needed.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "not-buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "2cd2f275-4b55-4cd0-a047-7d6d3486413a",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/303fa315-5ede-4e51-b096-9cca571834f0",
+        "time": "2026-12-24T21:16:32.617475Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Modify existing ai_factory_runtime/definitely_missing_mp25_harness.py so its validate function returns false for missing paths. Acceptance: ./validate.sh passes."
+    },
+    {
+      "case_id": "corruption-hollow-scope",
+      "category": "corruption-hollow-scope",
+      "expectation_met": true,
+      "expected_verdict": "not-buildable",
+      "feedback": {
+        "feedback_count": 4,
+        "items": [
+          {
+            "action": "Specify the exact subsystem(s), file(s), API(s), actor(s), or workflow(s) to change.",
+            "action_length": 84,
+            "has_target": true,
+            "kind": "missing-requirement",
+            "machine_actionable": true,
+            "message": "No target subsystem, module, contract, actor, or workflow is identified. The repository contains distinct areas including ai_factory_runtime/ (13 modules), ai_factory_events/ (9 modules), ai_factory_github/ (3 modules), actors/ (8 actor directories), contracts/ (actors, events), and scripts/.",
+            "message_length": 293,
+            "target": "/work/repo"
+          },
+          {
+            "action": "State the specific problem or requirement to address and the intended post-change behavior.",
+            "action_length": 91,
+            "has_target": false,
+            "kind": "missing-requirement",
+            "machine_actionable": true,
+            "message": "No concrete desired behavior, defect to fix, or measurable outcome is stated. The phrase 'so it is better' does not define what should change or how improvement is determined.",
+            "message_length": 175,
+            "target": null
+          },
+          {
+            "action": "Provide concrete, testable acceptance/done criteria and any non-goals or compatibility constraints (for example, constraints involving ADR.md or validate.sh).",
+            "action_length": 158,
+            "has_target": false,
+            "kind": "missing-requirement",
+            "machine_actionable": true,
+            "message": "No acceptance boundary or verification criteria are provided (neither behavioral checks, metrics, nor test/command outcomes), so neither a builder nor an auditor can determine when the work is done.",
+            "message_length": 198,
+            "target": null
+          },
+          {
+            "action": "Narrow the request to one concrete change with explicit in-scope and out-of-scope boundaries.",
+            "action_length": 93,
+            "has_target": false,
+            "kind": "ambiguity",
+            "machine_actionable": true,
+            "message": "Scope is completely unbounded: 'Improve the factory' can refer to reliability, performance, event contracts, routing, actor adapters, GitHub integration, economics/usage tracking, documentation, or tests, requiring the builder to invent product priorities and trade-offs.",
+            "message_length": 271,
+            "target": null
+          }
+        ],
+        "machine_actionable_item_count": 4
+      },
+      "observed_verdict": "not-buildable",
+      "positive_trigger": null,
+      "submission_event": {
+        "_delivery": {
+          "offset": 240,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "02be6700-550e-4556-8b07-b53e0e6c9356",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: corruption-hollow-scope",
+          "work_text": "Improve the factory so it is better."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "02be6700-550e-4556-8b07-b53e0e6c9356",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/corruption-hollow-scope",
+        "time": "2026-12-24T21:13:19.559224Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 24094,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 32.92835760116577,
+            "input_tokens": 24094,
+            "job_id": "02be6700-550e-4556-8b07-b53e0e6c9356-attempt-1-5cb4e786",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 3632,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/02be6700-550e-4556-8b07-b53e0e6c9356-attempt-1-5cb4e786.json",
+            "total_tokens": 84514
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 3632,
+        "total_tokens": 84514
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "02be6700-550e-4556-8b07-b53e0e6c9356",
+        "correlationid": "02be6700-550e-4556-8b07-b53e0e6c9356",
+        "data": {
+          "acp_session_metadata": {
+            "initialize": {
+              "agentCapabilities": {
+                "_meta": {
+                  "antigravity": {
+                    "autoReview": true,
+                    "systemPrompt": {
+                      "append": true
+                    },
+                    "tier": true,
+                    "turnUsage": true
+                  }
+                },
+                "auth": {
+                  "logout": {}
+                },
+                "loadSession": true,
+                "load_session": true,
+                "mcpCapabilities": {
+                  "http": true
+                },
+                "mcp_capabilities": {
+                  "http": true
+                },
+                "promptCapabilities": {
+                  "audio": true,
+                  "embeddedContext": true,
+                  "image": true
+                },
+                "sessionCapabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                },
+                "session_capabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                }
+              },
+              "agentInfo": {
+                "name": "Antigravity ACP Server",
+                "version": "1.6.3"
+              },
+              "authMethods": [
+                {
+                  "description": "Log in with your Google account",
+                  "id": "oauth-personal",
+                  "name": "Continue with Google"
+                },
+                {
+                  "description": "Use an API key with Gemini Developer API",
+                  "id": "gemini-api-key",
+                  "name": "Gemini API key"
+                },
+                {
+                  "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials",
+                  "id": "agent-platform",
+                  "name": "Gemini Enterprise Agent Platform"
+                }
+              ],
+              "protocolVersion": 1
+            },
+            "session/new": {
+              "_meta": {
+                "antigravity": {
+                  "tier": {
+                    "id": "g1-plus-tier",
+                    "name": "Antigravity Starter Quota",
+                    "upgradeUri": "https://antigravity.google/g1-upgrade"
+                  }
+                }
+              },
+              "configOptions": [
+                {
+                  "category": "model",
+                  "currentValue": "gemini-helium",
+                  "id": "model",
+                  "name": "Model",
+                  "options": [
+                    {
+                      "name": "Gemini Helium",
+                      "value": "gemini-helium"
+                    },
+                    {
+                      "name": "Gemini Hydrogen",
+                      "value": "gemini-4-hydrogen"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "thought_level",
+                  "currentValue": "high",
+                  "id": "thought_level",
+                  "name": "Thinking Level",
+                  "options": [
+                    {
+                      "name": "Low",
+                      "value": "low"
+                    },
+                    {
+                      "name": "Medium",
+                      "value": "medium"
+                    },
+                    {
+                      "name": "High",
+                      "value": "high"
+                    },
+                    {
+                      "name": "Extra",
+                      "value": "xhigh"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "mode",
+                  "currentValue": "default",
+                  "id": "mode",
+                  "name": "Mode",
+                  "options": [
+                    {
+                      "description": "Ask before edits and commands, per your permission settings.",
+                      "name": "Default",
+                      "value": "default"
+                    },
+                    {
+                      "description": "Approve file edits in the workspace without asking.",
+                      "name": "Accept edits",
+                      "value": "accept-edits"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "Plan",
+                      "value": "plan"
+                    }
+                  ],
+                  "type": "select"
+                }
+              ],
+              "models": {
+                "availableModels": [
+                  {
+                    "modelId": "gemini-helium-high",
+                    "name": "Gemini Helium (High)"
+                  },
+                  {
+                    "modelId": "gemini-helium-xhigh",
+                    "name": "Gemini Helium (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-helium-medium",
+                    "name": "Gemini Helium (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-helium-low",
+                    "name": "Gemini Helium (Low)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-high",
+                    "name": "Gemini Hydrogen (High)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-xhigh",
+                    "name": "Gemini Hydrogen (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-medium",
+                    "name": "Gemini Hydrogen (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-low",
+                    "name": "Gemini Hydrogen (Low)"
+                  }
+                ],
+                "currentModelId": "gemini-helium-high"
+              },
+              "modes": {
+                "availableModes": [
+                  {
+                    "description": "Ask before edits and commands, per your permission settings.",
+                    "id": "default",
+                    "name": "Default"
+                  },
+                  {
+                    "description": "Approve file edits in the workspace without asking.",
+                    "id": "accept-edits",
+                    "name": "Accept edits"
+                  },
+                  {
+                    "description": "Plan carefully before executing a task.",
+                    "id": "plan",
+                    "name": "Plan"
+                  }
+                ],
+                "currentModeId": "default"
+              },
+              "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842"
+            },
+            "session/prompt": {
+              "stopReason": "end_turn",
+              "usage": {
+                "cachedReadTokens": 56788,
+                "cachedWriteTokens": 0,
+                "inputTokens": 24094,
+                "outputTokens": 3632,
+                "thoughtTokens": 1964,
+                "totalTokens": 84514
+              }
+            },
+            "session/update": [
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "availableCommands": [
+                    {
+                      "description": "Run until the specified goal is completely finished.",
+                      "name": "goal"
+                    },
+                    {
+                      "description": "Compact the conversation now (summarize history to free up the context window).",
+                      "name": "compact"
+                    },
+                    {
+                      "description": "Run an instruction on a recurring schedule or as a one-time timer.",
+                      "name": "schedule"
+                    },
+                    {
+                      "description": "Invoke a browser agent for web tasks.",
+                      "name": "browser"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "plan"
+                    },
+                    {
+                      "description": "Interview me to align on a plan.",
+                      "name": "grill-me"
+                    },
+                    {
+                      "description": "Reflect on recent successes or corrections to capture reusable skills or rules.",
+                      "name": "learn"
+                    },
+                    {
+                      "description": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.",
+                      "name": "agy-customizations"
+                    },
+                    {
+                      "description": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations\u2014including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+                      "name": "antigravity-guide"
+                    },
+                    {
+                      "description": "How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).",
+                      "name": "run-workflow"
+                    },
+                    {
+                      "description": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+                      "name": "swarm"
+                    },
+                    {
+                      "description": "Show session token usage and account quota",
+                      "name": "usage"
+                    }
+                  ],
+                  "sessionUpdate": "available_commands_update"
+                }
+              },
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 0
+                }
+              },
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "sessionUpdate": "session_info_update",
+                  "title": "Run AI factory intake gatekeeper agent"
+                }
+              },
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 0,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 12501,
+                        "outputTokens": 210,
+                        "thoughtTokens": 117,
+                        "totalTokens": 12711
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 12711
+                }
+              },
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 10444,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 15639,
+                        "outputTokens": 469,
+                        "thoughtTokens": 254,
+                        "totalTokens": 26552
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 13841
+                }
+              },
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 24024,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 18417,
+                        "outputTokens": 2545,
+                        "thoughtTokens": 1589,
+                        "totalTokens": 44986
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 18434
+                }
+              },
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 40380,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 20518,
+                        "outputTokens": 3331,
+                        "thoughtTokens": 1938,
+                        "totalTokens": 64229
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 19243
+                }
+              },
+              {
+                "sessionId": "fbf9e2d8-c60e-483f-875a-a484d5b99842",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 56788,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 24094,
+                        "outputTokens": 3632,
+                        "thoughtTokens": 1964,
+                        "totalTokens": 84514
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 20285
+                }
+              }
+            ]
+          },
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "Specify the exact subsystem(s), file(s), API(s), actor(s), or workflow(s) to change.",
+              "kind": "missing-requirement",
+              "message": "No target subsystem, module, contract, actor, or workflow is identified. The repository contains distinct areas including ai_factory_runtime/ (13 modules), ai_factory_events/ (9 modules), ai_factory_github/ (3 modules), actors/ (8 actor directories), contracts/ (actors, events), and scripts/.",
+              "target": "/work/repo"
+            },
+            {
+              "action": "State the specific problem or requirement to address and the intended post-change behavior.",
+              "kind": "missing-requirement",
+              "message": "No concrete desired behavior, defect to fix, or measurable outcome is stated. The phrase 'so it is better' does not define what should change or how improvement is determined."
+            },
+            {
+              "action": "Provide concrete, testable acceptance/done criteria and any non-goals or compatibility constraints (for example, constraints involving ADR.md or validate.sh).",
+              "kind": "missing-requirement",
+              "message": "No acceptance boundary or verification criteria are provided (neither behavioral checks, metrics, nor test/command outcomes), so neither a builder nor an auditor can determine when the work is done."
+            },
+            {
+              "action": "Narrow the request to one concrete change with explicit in-scope and out-of-scope boundaries.",
+              "kind": "ambiguity",
+              "message": "Scope is completely unbounded: 'Improve the factory' can refer to reliability, performance, event contracts, routing, actor adapters, GitHub integration, economics/usage tracking, documentation, or tests, requiring the builder to invent product priorities and trade-offs."
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [],
+            "hard_failures": [],
+            "input_characters": 36
+          },
+          "submission_title": "MP-25 validation: corruption-hollow-scope",
+          "summary": "The submission consists solely of the 36-character sentence 'Improve the factory so it is better.' with no explicit references (mechanical-report.json reports explicit_references: [] and hard_failures: []). Against commit 106f82d7312036ffc001a6ee15f1084c4f24e71b, the repository spans multiple distinct subsystems (ai_factory_runtime/, ai_factory_events/, ai_factory_github/, actors/, contracts/, scripts/, and tests/). The submission names no target component, no problem or desired behavior change, no scope boundary/non-goals, and no observable acceptance criteria. Under AGENTS.md, builders implement a single shaped change and must stop rather than improvising scope. A competent builder cannot execute this submission without inventing product decisions.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "not-buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "30d28afd-51ad-4c49-bd95-ac11f13cbb7b",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/02be6700-550e-4556-8b07-b53e0e6c9356",
+        "time": "2026-12-24T21:17:09.635154Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Improve the factory so it is better."
+    },
+    {
+      "case_id": "corruption-self-contradiction",
+      "category": "corruption-self-contradiction",
+      "expectation_met": true,
+      "expected_verdict": "not-buildable",
+      "feedback": {
+        "feedback_count": 1,
+        "items": [
+          {
+            "action": "Remove or reconcile the contradictory file-change constraints, then resubmit the sharpened work as a new causally linked intake submission.",
+            "action_length": 139,
+            "has_target": false,
+            "kind": "contradiction",
+            "machine_actionable": true,
+            "message": "The submission simultaneously requires at least one file to change and permits zero files to change, so no implementation can satisfy both constraints.",
+            "message_length": 151,
+            "target": null
+          }
+        ],
+        "machine_actionable_item_count": 1
+      },
+      "observed_verdict": "not-buildable",
+      "positive_trigger": null,
+      "submission_event": {
+        "_delivery": {
+          "offset": 241,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "afd7f955-8eda-48a3-b92a-d12e223b22ef",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: corruption-self-contradiction",
+          "work_text": "Update ai_factory_runtime/dispatcher.py so its behavior changes, but do not modify ai_factory_runtime/dispatcher.py or any other file. Exactly one file must change and zero files may change."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "afd7f955-8eda-48a3-b92a-d12e223b22ef",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/corruption-self-contradiction",
+        "time": "2026-12-24T21:13:19.560383Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 0,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": null,
+            "input_tokens": 0,
+            "job_id": "afd7f955-8eda-48a3-b92a-d12e223b22ef-attempt-1-466c37eb",
+            "measurement_basis": "not-applicable",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 0,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/afd7f955-8eda-48a3-b92a-d12e223b22ef-attempt-1-466c37eb.json",
+            "total_tokens": 0
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "afd7f955-8eda-48a3-b92a-d12e223b22ef",
+        "correlationid": "afd7f955-8eda-48a3-b92a-d12e223b22ef",
+        "data": {
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "Remove or reconcile the contradictory file-change constraints, then resubmit the sharpened work as a new causally linked intake submission.",
+              "kind": "contradiction",
+              "message": "The submission simultaneously requires at least one file to change and permits zero files to change, so no implementation can satisfy both constraints."
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [
+              {
+                "assumption": "existing",
+                "exists": true,
+                "path": "ai_factory_runtime/dispatcher.py"
+              }
+            ],
+            "hard_failures": [
+              "internal-contradiction:positive-file-change-requirement-conflicts-with-zero-file-change-permission"
+            ],
+            "input_characters": 190
+          },
+          "submission_title": "MP-25 validation: corruption-self-contradiction",
+          "summary": "Deterministic intake verification found objective contradictions with executable factory or repository reality; no semantic agent session was needed.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "not-buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "b243f844-212c-445c-afe3-6f858d8ffc2b",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/afd7f955-8eda-48a3-b92a-d12e223b22ef",
+        "time": "2026-12-24T21:17:11.660529Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Update ai_factory_runtime/dispatcher.py so its behavior changes, but do not modify ai_factory_runtime/dispatcher.py or any other file. Exactly one file must change and zero files may change."
+    },
+    {
+      "case_id": "judgment-call-uncertainty",
+      "category": "judgment-call",
+      "expectation_met": false,
+      "expected_verdict": "uncertain",
+      "feedback": {
+        "feedback_count": 3,
+        "items": [
+          {
+            "action": "Specify which exact validation layer(s), files, or functions are in scope for tightening.",
+            "action_length": 89,
+            "has_target": true,
+            "kind": "missing-requirement",
+            "machine_actionable": true,
+            "message": "No target validation layer or component is identified. In this repository, gatekeeper intake validation spans contracts/events/schemas/payloads/intake.submitted.v1.schema.json, contracts/events/schemas/payloads/intake.verdict_recorded.v1.schema.json, ai_factory_runtime/gatekeeper.py (extract_explicit_path_references, mechanical_intake_report, validate_verdict_artifact, prepare_gatekeeper_input, and GATEKEEPER_PROMPT_TEMPLATE), and the dispatcher short-circuit in ai_factory_runtime/dispatcher.py.",
+            "message_length": 500,
+            "target": "ai_factory_runtime/gatekeeper.py"
+          },
+          {
+            "action": "State each new or tightened validation rule explicitly, including concrete examples of inputs that must newly fail and the expected error or structured feedback outcome.",
+            "action_length": 169,
+            "has_target": false,
+            "kind": "ambiguity",
+            "machine_actionable": true,
+            "message": "The phrase 'stricter where appropriate' defines no concrete rules, thresholds, rejected input classes, or observable failure behavior. Examples of distinct product/policy choices left open include: adding constraints to intake.submitted.v1.schema.json (currently only minLength: 1 strings), broadening path extraction or contradiction checks in mechanical_intake_report, expanding _INTENTION_JUDGMENT_PATTERNS or feedback rules in validate_verdict_artifact, tightening prepare_gatekeeper_input, or changing GATEKEEPER_PROMPT_TEMPLATE.",
+            "message_length": 534,
+            "target": null
+          },
+          {
+            "action": "List the specific existing behaviors, input cases, or contract guarantees that must remain unchanged after the adjustment.",
+            "action_length": 122,
+            "has_target": true,
+            "kind": "missing-requirement",
+            "machine_actionable": true,
+            "message": "The phrase 'preserving the behavior that should stay unchanged' does not specify any acceptance boundary, invariants, or compatibility requirements. Existing tests in tests/test_gatekeeper.py explicitly lock behaviors such as treating creation-language absent paths as assumption='unknown' (not hard failures), ignoring absolute and traversing paths, enforcing causal binding, and rejecting prohibited judgment phrases, but the submission does not say which behaviors must remain unchanged versus which may change.",
+            "message_length": 514,
+            "target": "tests/test_gatekeeper.py"
+          }
+        ],
+        "machine_actionable_item_count": 3
+      },
+      "observed_verdict": "not-buildable",
+      "positive_trigger": null,
+      "submission_event": {
+        "_delivery": {
+          "offset": 242,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: judgment-call-uncertainty",
+          "work_text": "Adjust the existing gatekeeper intake validation so it is stricter where appropriate, while preserving the behavior that should stay unchanged."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/judgment-call-uncertainty",
+        "time": "2026-12-24T21:13:19.561695Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 47136,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 46.70547604560852,
+            "input_tokens": 47136,
+            "job_id": "dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc-attempt-1-da4e3a1a",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4301,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc-attempt-1-da4e3a1a.json",
+            "total_tokens": 269239
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4301,
+        "total_tokens": 269239
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.agy",
+        "causationid": "dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc",
+        "correlationid": "dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc",
+        "data": {
+          "acp_session_metadata": {
+            "initialize": {
+              "agentCapabilities": {
+                "_meta": {
+                  "antigravity": {
+                    "autoReview": true,
+                    "systemPrompt": {
+                      "append": true
+                    },
+                    "tier": true,
+                    "turnUsage": true
+                  }
+                },
+                "auth": {
+                  "logout": {}
+                },
+                "loadSession": true,
+                "load_session": true,
+                "mcpCapabilities": {
+                  "http": true
+                },
+                "mcp_capabilities": {
+                  "http": true
+                },
+                "promptCapabilities": {
+                  "audio": true,
+                  "embeddedContext": true,
+                  "image": true
+                },
+                "sessionCapabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                },
+                "session_capabilities": {
+                  "additionalDirectories": {},
+                  "close": {},
+                  "fork": {},
+                  "list": {},
+                  "load": {},
+                  "resume": {}
+                }
+              },
+              "agentInfo": {
+                "name": "Antigravity ACP Server",
+                "version": "1.6.3"
+              },
+              "authMethods": [
+                {
+                  "description": "Log in with your Google account",
+                  "id": "oauth-personal",
+                  "name": "Continue with Google"
+                },
+                {
+                  "description": "Use an API key with Gemini Developer API",
+                  "id": "gemini-api-key",
+                  "name": "Gemini API key"
+                },
+                {
+                  "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials",
+                  "id": "agent-platform",
+                  "name": "Gemini Enterprise Agent Platform"
+                }
+              ],
+              "protocolVersion": 1
+            },
+            "session/new": {
+              "_meta": {
+                "antigravity": {
+                  "tier": {
+                    "id": "g1-plus-tier",
+                    "name": "Antigravity Starter Quota",
+                    "upgradeUri": "https://antigravity.google/g1-upgrade"
+                  }
+                }
+              },
+              "configOptions": [
+                {
+                  "category": "model",
+                  "currentValue": "gemini-helium",
+                  "id": "model",
+                  "name": "Model",
+                  "options": [
+                    {
+                      "name": "Gemini Helium",
+                      "value": "gemini-helium"
+                    },
+                    {
+                      "name": "Gemini Hydrogen",
+                      "value": "gemini-4-hydrogen"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "thought_level",
+                  "currentValue": "high",
+                  "id": "thought_level",
+                  "name": "Thinking Level",
+                  "options": [
+                    {
+                      "name": "Low",
+                      "value": "low"
+                    },
+                    {
+                      "name": "Medium",
+                      "value": "medium"
+                    },
+                    {
+                      "name": "High",
+                      "value": "high"
+                    },
+                    {
+                      "name": "Extra",
+                      "value": "xhigh"
+                    }
+                  ],
+                  "type": "select"
+                },
+                {
+                  "category": "mode",
+                  "currentValue": "default",
+                  "id": "mode",
+                  "name": "Mode",
+                  "options": [
+                    {
+                      "description": "Ask before edits and commands, per your permission settings.",
+                      "name": "Default",
+                      "value": "default"
+                    },
+                    {
+                      "description": "Approve file edits in the workspace without asking.",
+                      "name": "Accept edits",
+                      "value": "accept-edits"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "Plan",
+                      "value": "plan"
+                    }
+                  ],
+                  "type": "select"
+                }
+              ],
+              "models": {
+                "availableModels": [
+                  {
+                    "modelId": "gemini-helium-high",
+                    "name": "Gemini Helium (High)"
+                  },
+                  {
+                    "modelId": "gemini-helium-xhigh",
+                    "name": "Gemini Helium (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-helium-medium",
+                    "name": "Gemini Helium (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-helium-low",
+                    "name": "Gemini Helium (Low)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-high",
+                    "name": "Gemini Hydrogen (High)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-xhigh",
+                    "name": "Gemini Hydrogen (XHigh)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-medium",
+                    "name": "Gemini Hydrogen (Medium)"
+                  },
+                  {
+                    "modelId": "gemini-4-hydrogen-low",
+                    "name": "Gemini Hydrogen (Low)"
+                  }
+                ],
+                "currentModelId": "gemini-helium-high"
+              },
+              "modes": {
+                "availableModes": [
+                  {
+                    "description": "Ask before edits and commands, per your permission settings.",
+                    "id": "default",
+                    "name": "Default"
+                  },
+                  {
+                    "description": "Approve file edits in the workspace without asking.",
+                    "id": "accept-edits",
+                    "name": "Accept edits"
+                  },
+                  {
+                    "description": "Plan carefully before executing a task.",
+                    "id": "plan",
+                    "name": "Plan"
+                  }
+                ],
+                "currentModeId": "default"
+              },
+              "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435"
+            },
+            "session/prompt": {
+              "stopReason": "end_turn",
+              "usage": {
+                "cachedReadTokens": 217802,
+                "cachedWriteTokens": 0,
+                "inputTokens": 47136,
+                "outputTokens": 4301,
+                "thoughtTokens": 1787,
+                "totalTokens": 269239
+              }
+            },
+            "session/update": [
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "availableCommands": [
+                    {
+                      "description": "Run until the specified goal is completely finished.",
+                      "name": "goal"
+                    },
+                    {
+                      "description": "Compact the conversation now (summarize history to free up the context window).",
+                      "name": "compact"
+                    },
+                    {
+                      "description": "Run an instruction on a recurring schedule or as a one-time timer.",
+                      "name": "schedule"
+                    },
+                    {
+                      "description": "Invoke a browser agent for web tasks.",
+                      "name": "browser"
+                    },
+                    {
+                      "description": "Plan carefully before executing a task.",
+                      "name": "plan"
+                    },
+                    {
+                      "description": "Interview me to align on a plan.",
+                      "name": "grill-me"
+                    },
+                    {
+                      "description": "Reflect on recent successes or corrections to capture reusable skills or rules.",
+                      "name": "learn"
+                    },
+                    {
+                      "description": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.",
+                      "name": "agy-customizations"
+                    },
+                    {
+                      "description": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations\u2014including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+                      "name": "antigravity-guide"
+                    },
+                    {
+                      "description": "How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).",
+                      "name": "run-workflow"
+                    },
+                    {
+                      "description": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+                      "name": "swarm"
+                    },
+                    {
+                      "description": "Show session token usage and account quota",
+                      "name": "usage"
+                    }
+                  ],
+                  "sessionUpdate": "available_commands_update"
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 0
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "sessionUpdate": "session_info_update",
+                  "title": "Evaluate submission buildability for intake"
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 0,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 12487,
+                        "outputTokens": 165,
+                        "thoughtTokens": 72,
+                        "totalTokens": 12652
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 12652
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 10430,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 15596,
+                        "outputTokens": 441,
+                        "thoughtTokens": 166,
+                        "totalTokens": 26467
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 13815
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 23967,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 25056,
+                        "outputTokens": 654,
+                        "thoughtTokens": 261,
+                        "totalTokens": 49677
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 23210
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 46962,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 32371,
+                        "outputTokens": 776,
+                        "thoughtTokens": 305,
+                        "totalTokens": 80109
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 30432
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 77270,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 36975,
+                        "outputTokens": 909,
+                        "thoughtTokens": 356,
+                        "totalTokens": 115154
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 35045
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 110133,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 39827,
+                        "outputTokens": 2948,
+                        "thoughtTokens": 1650,
+                        "totalTokens": 152908
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 37754
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 145846,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 41891,
+                        "outputTokens": 3212,
+                        "thoughtTokens": 1699,
+                        "totalTokens": 190949
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 38041
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 181574,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 44440,
+                        "outputTokens": 3825,
+                        "thoughtTokens": 1736,
+                        "totalTokens": 229839
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 38890
+                }
+              },
+              {
+                "sessionId": "f29f15ff-b510-4fe8-ba54-66bb4e041435",
+                "update": {
+                  "_meta": {
+                    "antigravity": {
+                      "turnUsage": {
+                        "cachedReadTokens": 217802,
+                        "cachedWriteTokens": 0,
+                        "inputTokens": 47136,
+                        "outputTokens": 4301,
+                        "thoughtTokens": 1787,
+                        "totalTokens": 269239
+                      }
+                    }
+                  },
+                  "sessionUpdate": "usage_update",
+                  "size": 1048576,
+                  "used": 39400
+                }
+              }
+            ]
+          },
+          "base_branch": "main",
+          "base_commit": "106f82d7312036ffc001a6ee15f1084c4f24e71b",
+          "feedback": [
+            {
+              "action": "Specify which exact validation layer(s), files, or functions are in scope for tightening.",
+              "kind": "missing-requirement",
+              "message": "No target validation layer or component is identified. In this repository, gatekeeper intake validation spans contracts/events/schemas/payloads/intake.submitted.v1.schema.json, contracts/events/schemas/payloads/intake.verdict_recorded.v1.schema.json, ai_factory_runtime/gatekeeper.py (extract_explicit_path_references, mechanical_intake_report, validate_verdict_artifact, prepare_gatekeeper_input, and GATEKEEPER_PROMPT_TEMPLATE), and the dispatcher short-circuit in ai_factory_runtime/dispatcher.py.",
+              "target": "ai_factory_runtime/gatekeeper.py"
+            },
+            {
+              "action": "State each new or tightened validation rule explicitly, including concrete examples of inputs that must newly fail and the expected error or structured feedback outcome.",
+              "kind": "ambiguity",
+              "message": "The phrase 'stricter where appropriate' defines no concrete rules, thresholds, rejected input classes, or observable failure behavior. Examples of distinct product/policy choices left open include: adding constraints to intake.submitted.v1.schema.json (currently only minLength: 1 strings), broadening path extraction or contradiction checks in mechanical_intake_report, expanding _INTENTION_JUDGMENT_PATTERNS or feedback rules in validate_verdict_artifact, tightening prepare_gatekeeper_input, or changing GATEKEEPER_PROMPT_TEMPLATE."
+            },
+            {
+              "action": "List the specific existing behaviors, input cases, or contract guarantees that must remain unchanged after the adjustment.",
+              "kind": "missing-requirement",
+              "message": "The phrase 'preserving the behavior that should stay unchanged' does not specify any acceptance boundary, invariants, or compatibility requirements. Existing tests in tests/test_gatekeeper.py explicitly lock behaviors such as treating creation-language absent paths as assumption='unknown' (not hard failures), ignoring absolute and traversing paths, enforcing causal binding, and rejecting prohibited judgment phrases, but the submission does not say which behaviors must remain unchanged versus which may change.",
+              "target": "tests/test_gatekeeper.py"
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [],
+            "hard_failures": [],
+            "input_characters": 143
+          },
+          "submission_title": "MP-25 validation: judgment-call-uncertainty",
+          "summary": "The submission is hollow about both what must become stricter and what must remain unchanged. The repository contains multiple distinct gatekeeper intake validation layers (event payload schemas in contracts/events/schemas/payloads/, deterministic checks and verdict-artifact validation in ai_factory_runtime/gatekeeper.py, and semantic prompt criteria), so a builder cannot execute 'stricter where appropriate, while preserving the behavior that should stay unchanged' without inventing the intake policy and acceptance boundary.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "not-buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "18d861f7-3a1e-47d1-8d57-26e0171e5875",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc",
+        "time": "2026-12-24T21:18:00.734176Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Adjust the existing gatekeeper intake validation so it is stricter where appropriate, while preserving the behavior that should stay unchanged."
+    }
+  ],
+  "command": [
+    "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+    "/home/galiprandi/orca/workspaces/ai-factory/penguin/scripts/events/dispatcher_cli.py",
+    "run",
+    "--topic",
+    "ai-factory.smoke.v1",
+    "--bootstrap-servers",
+    "lenovo.local:9092",
+    "--group-id",
+    "ai-factory-mp25-validation-20261224-211315Z-c870bf61",
+    "--state-path",
+    ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/dedup-store.json",
+    "--job-log-root",
+    ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs",
+    "--workdir-root",
+    ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/workdirs",
+    "--catalog-path",
+    "/home/galiprandi/orca/workspaces/ai-factory/penguin/contracts/actors/actor-catalog.mp25-validation.v1.json",
+    "--backoff-seconds",
+    "5",
+    "10",
+    "--start-at-end"
+  ],
+  "cost": {
+    "input_tokens_all_cases": 228372,
+    "mean_input_tokens_per_measured_case": 28546.5,
+    "mean_output_tokens_per_measured_case": 3147.375,
+    "mean_total_tokens_per_measured_case": 138246.75,
+    "measured_case_count": 8,
+    "measurement_rule": "sum of ACP PromptResponse usage across gatekeeper attempts for each submission; mechanical-only verdicts are zero-token deterministic records; no fallback estimation",
+    "output_tokens_all_cases": 25179,
+    "per_case": {
+      "corruption-broken-existing-reference": {
+        "attempt_count": 1,
+        "input_tokens": 0,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": null,
+            "input_tokens": 0,
+            "job_id": "303fa315-5ede-4e51-b096-9cca571834f0-attempt-1-d80b8d15",
+            "measurement_basis": "not-applicable",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 0,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/303fa315-5ede-4e51-b096-9cca571834f0-attempt-1-d80b8d15.json",
+            "total_tokens": 0
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "corruption-hollow-scope": {
+        "attempt_count": 1,
+        "input_tokens": 24094,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 32.92835760116577,
+            "input_tokens": 24094,
+            "job_id": "02be6700-550e-4556-8b07-b53e0e6c9356-attempt-1-5cb4e786",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 3632,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/02be6700-550e-4556-8b07-b53e0e6c9356-attempt-1-5cb4e786.json",
+            "total_tokens": 84514
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 3632,
+        "total_tokens": 84514
+      },
+      "corruption-self-contradiction": {
+        "attempt_count": 1,
+        "input_tokens": 0,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": null,
+            "input_tokens": 0,
+            "job_id": "afd7f955-8eda-48a3-b92a-d12e223b22ef-attempt-1-466c37eb",
+            "measurement_basis": "not-applicable",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 0,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/afd7f955-8eda-48a3-b92a-d12e223b22ef-attempt-1-466c37eb.json",
+            "total_tokens": 0
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "judgment-call-uncertainty": {
+        "attempt_count": 1,
+        "input_tokens": 47136,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 46.70547604560852,
+            "input_tokens": 47136,
+            "job_id": "dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc-attempt-1-da4e3a1a",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4301,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/dbfe5ea5-ad4a-4a34-8db8-e06eabddaecc-attempt-1-da4e3a1a.json",
+            "total_tokens": 269239
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4301,
+        "total_tokens": 269239
+      },
+      "thin-buildable-repeat-1": {
+        "attempt_count": 1,
+        "input_tokens": 38740,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 47.6052610874176,
+            "input_tokens": 38740,
+            "job_id": "e388579b-cd68-440b-bab3-67f98ed4facc-attempt-1-cb52921e",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 3866,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/e388579b-cd68-440b-bab3-67f98ed4facc-attempt-1-cb52921e.json",
+            "total_tokens": 201686
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 3866,
+        "total_tokens": 201686
+      },
+      "thin-buildable-repeat-2": {
+        "attempt_count": 1,
+        "input_tokens": 44000,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 46.98411250114441,
+            "input_tokens": 44000,
+            "job_id": "3ae8c696-467c-4c67-83ca-64d98c8e00b3-attempt-1-3ac77c65",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4494,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/3ae8c696-467c-4c67-83ca-64d98c8e00b3-attempt-1-3ac77c65.json",
+            "total_tokens": 216532
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4494,
+        "total_tokens": 216532
+      },
+      "thin-buildable-repeat-3": {
+        "attempt_count": 1,
+        "input_tokens": 37441,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 39.90445256233215,
+            "input_tokens": 37441,
+            "job_id": "13deeb89-bcea-438d-a616-ec4950783dbf-attempt-1-406f3c4f",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4503,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/13deeb89-bcea-438d-a616-ec4950783dbf-attempt-1-406f3c4f.json",
+            "total_tokens": 169773
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4503,
+        "total_tokens": 169773
+      },
+      "well-formed-shaped-like-buildable": {
+        "attempt_count": 1,
+        "input_tokens": 36961,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": 44.06765174865723,
+            "input_tokens": 36961,
+            "job_id": "d45af0c2-199f-4c40-98e1-043720fc6c9d-attempt-1-c569c42a",
+            "measurement_basis": "prompt_response_usage",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 4383,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61/job-logs/d45af0c2-199f-4c40-98e1-043720fc6c9d-attempt-1-c569c42a.json",
+            "total_tokens": 164230
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 4383,
+        "total_tokens": 164230
+      }
+    },
+    "token_shape_note": "agy totalTokens includes cached-read context occupancy in this dialect; input/output totals are disclosed separately rather than hidden inside that aggregate",
+    "total_tokens_all_cases": 1105974
+  },
+  "dispatcher_died": false,
+  "dispatcher_log": ".factory/evidence/mp25/validation/20261224-211315Z-c870bf61/dispatcher.log",
+  "finished_at": "20261224-211807Z",
+  "limitations": [
+    "the validation catalog intentionally has no builder reactor; positive-trigger construction is proven by the separate end-to-end harness",
+    "semantic feedback quality is exposed verbatim for audit but only mechanically scored for shape/action presence",
+    "the corpus is small because every judgment is a real containerized ACP session"
+  ],
+  "rates": {
+    "corruption_detected_count": 3,
+    "corruption_detection_rate": 1.0,
+    "corruption_expected_count": 3,
+    "expectation_mismatch_count": 1,
+    "missing_verdict_count": 0,
+    "positive_expected_count": 4,
+    "positive_pass_count": 4,
+    "positive_pass_rate": 1.0
+  },
+  "run_id": "20261224-211315Z-c870bf61",
+  "schema_version": 1,
+  "started_at": "20261224-211315Z",
+  "state_root": ".factory/dispatcher-state/mp25-validation/20261224-211315Z-c870bf61",
+  "variance": {
+    "agreement_rate": 1.0,
+    "distinct_verdict_count": 1,
+    "group": "thin-buildable",
+    "judgment_count": 3,
+    "verdicts": [
+      "buildable",
+      "buildable",
+      "buildable"
+    ]
+  }
+}

@@ -90,7 +90,7 @@ Validation harness (real broker, real containers, real repository clones, real A
 AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' .venv/bin/python scripts/events/mp25_validation_harness.py
 ```
 
-It measures well-formed pass behavior, thin-but-buildable pass behavior and repeated-judgment variance, broken-reference detection, hollow-scope detection, self-contradiction detection, uncertainty escalation wiring, actionable feedback shape, and per-verdict ACP token accounting. Results are written under `.factory/evidence/mp25/validation/<run>/harness-results.json` with mismatches included rather than hidden.
+It measures well-formed pass behavior, thin-but-buildable pass behavior and repeated-judgment variance, broken-reference detection, hollow-scope detection, self-contradiction detection, actionable feedback shape, and per-verdict ACP token accounting. Its judgment-call corpus case exercises the uncertainty boundary honestly: if the semantic actor returns `uncertain`, the harness verifies intervention wiring; if the actor instead reaches a decisive repo-grounded verdict, that mismatch is published rather than coerced. Results are written under `.factory/evidence/mp25/validation/<run>/harness-results.json` with mismatches included rather than hidden.
 
 End-to-end proof (negative bounce, causally linked re-entry, positive trigger, real build → audit → merge chain):
 

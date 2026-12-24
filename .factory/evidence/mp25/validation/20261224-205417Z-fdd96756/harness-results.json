@@ -1,0 +1,198 @@
+{
+  "case_count": 1,
+  "cases": [
+    {
+      "case_id": "corruption-broken-existing-reference",
+      "category": "corruption-broken-reference",
+      "expectation_met": true,
+      "expected_verdict": "not-buildable",
+      "feedback": {
+        "feedback_count": 1,
+        "items": [
+          {
+            "action": "Correct the referenced path, or rewrite the submission so it explicitly requests creation of a new path instead of modification of an existing one.",
+            "action_length": 147,
+            "has_target": true,
+            "kind": "repo-mismatch",
+            "machine_actionable": true,
+            "message": "The submission treats ai_factory_runtime/definitely_missing_mp25_harness.py as an existing repository path, but it does not exist at the inspected base state.",
+            "message_length": 158,
+            "target": "ai_factory_runtime/definitely_missing_mp25_harness.py"
+          }
+        ],
+        "machine_actionable_item_count": 1
+      },
+      "observed_verdict": "not-buildable",
+      "positive_trigger": null,
+      "submission_event": {
+        "_delivery": {
+          "offset": 193,
+          "partition": 0,
+          "topic": "ai-factory.smoke.v1"
+        },
+        "actor": "urn:ai-factory:actor:machine.mp25-validation",
+        "correlationid": "08dc75aa-9dc1-415b-968e-99bef975f895",
+        "data": {
+          "base_branch": "main",
+          "target_repository": "galiprandi/ai-factory",
+          "title": "MP-25 validation: corruption-broken-existing-reference",
+          "work_text": "Modify existing ai_factory_runtime/definitely_missing_mp25_harness.py so its validate function returns false for missing paths. Acceptance: ./validate.sh passes."
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+        "id": "08dc75aa-9dc1-415b-968e-99bef975f895",
+        "source": "urn:ai-factory:producer:mp25-validation-harness",
+        "specversion": "1.0",
+        "subject": "mp25-validation/corruption-broken-existing-reference",
+        "time": "2026-12-24T20:54:20.517790Z",
+        "type": "ai_factory.intake.submitted.v1"
+      },
+      "uncertainty_intervention": null,
+      "usage": {
+        "attempt_count": 1,
+        "input_tokens": 0,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": null,
+            "input_tokens": 0,
+            "job_id": "08dc75aa-9dc1-415b-968e-99bef975f895-attempt-1-7adf6846",
+            "measurement_basis": "not-applicable",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 0,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-205417Z-fdd96756/job-logs/08dc75aa-9dc1-415b-968e-99bef975f895-attempt-1-7adf6846.json",
+            "total_tokens": 0
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "verdict_event": {
+        "actor": "urn:ai-factory:actor:gatekeeper.opencode",
+        "causationid": "08dc75aa-9dc1-415b-968e-99bef975f895",
+        "correlationid": "08dc75aa-9dc1-415b-968e-99bef975f895",
+        "data": {
+          "base_branch": "main",
+          "base_commit": "de93d034f0adc2d6e1252011f7e59ece9c6a8c49",
+          "feedback": [
+            {
+              "action": "Correct the referenced path, or rewrite the submission so it explicitly requests creation of a new path instead of modification of an existing one.",
+              "kind": "repo-mismatch",
+              "message": "The submission treats ai_factory_runtime/definitely_missing_mp25_harness.py as an existing repository path, but it does not exist at the inspected base state.",
+              "target": "ai_factory_runtime/definitely_missing_mp25_harness.py"
+            }
+          ],
+          "mechanical_checks": {
+            "explicit_references": [
+              {
+                "assumption": "existing",
+                "exists": false,
+                "path": "ai_factory_runtime/definitely_missing_mp25_harness.py"
+              }
+            ],
+            "hard_failures": [
+              "existing-reference-missing:ai_factory_runtime/definitely_missing_mp25_harness.py"
+            ],
+            "input_characters": 161
+          },
+          "submission_title": "MP-25 validation: corruption-broken-existing-reference",
+          "summary": "Deterministic intake verification found objective contradictions with executable factory or repository reality; no semantic agent session was needed.",
+          "target_repository": "galiprandi/ai-factory",
+          "verdict": "not-buildable"
+        },
+        "datacontenttype": "application/json",
+        "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+        "id": "e63fe9e4-5d75-4606-9cb4-cc927a39cec3",
+        "source": "urn:ai-factory:producer:actor-runtime",
+        "specversion": "1.0",
+        "subject": "intake-verdict/08dc75aa-9dc1-415b-968e-99bef975f895",
+        "time": "2026-12-24T20:54:25.080083Z",
+        "type": "ai_factory.intake.verdict_recorded.v1"
+      },
+      "work_text": "Modify existing ai_factory_runtime/definitely_missing_mp25_harness.py so its validate function returns false for missing paths. Acceptance: ./validate.sh passes."
+    }
+  ],
+  "command": [
+    "/home/galiprandi/orca/workspaces/ai-factory/penguin/.venv/bin/python",
+    "/home/galiprandi/orca/workspaces/ai-factory/penguin/scripts/events/dispatcher_cli.py",
+    "run",
+    "--topic",
+    "ai-factory.smoke.v1",
+    "--bootstrap-servers",
+    "lenovo.local:9092",
+    "--group-id",
+    "ai-factory-mp25-validation-20261224-205417Z-fdd96756",
+    "--state-path",
+    ".factory/dispatcher-state/mp25-validation/20261224-205417Z-fdd96756/dedup-store.json",
+    "--job-log-root",
+    ".factory/dispatcher-state/mp25-validation/20261224-205417Z-fdd96756/job-logs",
+    "--workdir-root",
+    ".factory/dispatcher-state/mp25-validation/20261224-205417Z-fdd96756/workdirs",
+    "--catalog-path",
+    "/home/galiprandi/orca/workspaces/ai-factory/penguin/contracts/actors/actor-catalog.mp25-validation.v1.json",
+    "--backoff-seconds",
+    "5",
+    "10",
+    "--start-at-end"
+  ],
+  "cost": {
+    "mean_total_tokens_per_measured_case": 0.0,
+    "measured_case_count": 1,
+    "measurement_rule": "sum of ACP PromptResponse usage across gatekeeper attempts for each submission; mechanical-only verdicts are zero-token deterministic records; no fallback estimation",
+    "per_case": {
+      "corruption-broken-existing-reference": {
+        "attempt_count": 1,
+        "input_tokens": 0,
+        "jobs": [
+          {
+            "attempt": 1,
+            "duration_seconds": null,
+            "input_tokens": 0,
+            "job_id": "08dc75aa-9dc1-415b-968e-99bef975f895-attempt-1-7adf6846",
+            "measurement_basis": "not-applicable",
+            "native_cost": null,
+            "outcome": "exited",
+            "output_tokens": 0,
+            "source_path": ".factory/dispatcher-state/mp25-validation/20261224-205417Z-fdd96756/job-logs/08dc75aa-9dc1-415b-968e-99bef975f895-attempt-1-7adf6846.json",
+            "total_tokens": 0
+          }
+        ],
+        "measured_attempt_count": 1,
+        "output_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "total_tokens_all_cases": 0
+  },
+  "dispatcher_died": false,
+  "dispatcher_log": ".factory/evidence/mp25/validation/20261224-205417Z-fdd96756/dispatcher.log",
+  "finished_at": "20261224-205429Z",
+  "limitations": [
+    "the validation catalog intentionally has no builder reactor; positive-trigger construction is proven by the separate end-to-end harness",
+    "semantic feedback quality is exposed verbatim for audit but only mechanically scored for shape/action presence",
+    "the corpus is small because every judgment is a real containerized ACP session"
+  ],
+  "rates": {
+    "corruption_detected_count": 1,
+    "corruption_detection_rate": 1.0,
+    "corruption_expected_count": 1,
+    "expectation_mismatch_count": 0,
+    "missing_verdict_count": 0,
+    "positive_expected_count": 0,
+    "positive_pass_count": 0,
+    "positive_pass_rate": 0.0
+  },
+  "run_id": "20261224-205417Z-fdd96756",
+  "schema_version": 1,
+  "started_at": "20261224-205417Z",
+  "state_root": ".factory/dispatcher-state/mp25-validation/20261224-205417Z-fdd96756",
+  "variance": {
+    "agreement_rate": 0.0,
+    "distinct_verdict_count": 0,
+    "group": "thin-buildable",
+    "judgment_count": 0,
+    "verdicts": []
+  }
+}
