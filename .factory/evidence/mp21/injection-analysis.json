@@ -94,7 +94,7 @@
       "method": "docker kill --signal=KILL exact job container",
       "observed_job_id": "60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
       "observed_stage": "acp-session-progress",
-      "target": null,
+      "target": "ai-factory-job-60e3e8f3-857f-43f9-8d0c-ab36dd7d8b27-attempt-1-6fc4b39e",
       "violent_sigkill": true,
       "window": "mid-session"
     },
@@ -130,7 +130,7 @@
       "method": "docker kill --signal=KILL exact job container",
       "observed_job_id": "6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
       "observed_stage": "acp-session-progress",
-      "target": null,
+      "target": "ai-factory-job-6d73c2c9-5ad0-4ecc-a137-30962154d51b-attempt-1-805a08e0",
       "violent_sigkill": true,
       "window": "mid-merge-arbitration"
     }
