@@ -1,0 +1,30 @@
+{
+  "specversion": "1.0",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "time": "2026-01-02T03:05:06Z",
+  "datacontenttype": "application/json",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "causationid": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "id": "7a3e1c52-9d4b-4f1e-a8c6-2b5d7f9e1a3e",
+  "type": "ai_factory.audit.completed.v2",
+  "dataschema": "urn:ai-factory:schema:audit.completed.v2",
+  "subject": "audit/contract-fixture-v2",
+  "data": {
+    "verdict": "pass",
+    "findings": "Fixture v2 audit fact proving additive raw metadata pass-through.",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "acp_session_metadata": {
+      "session/prompt": {
+        "stopReason": "end_turn",
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "provider_native": {
+            "cost_usd": 0.001
+          }
+        }
+      }
+    }
+  }
+}

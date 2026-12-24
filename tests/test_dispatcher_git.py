@@ -6,6 +6,7 @@ import io
 import tempfile
 import unittest
 import unittest.mock
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
@@ -48,6 +49,14 @@ class FakeRuntime:
             started_at=10.0,
             finished_at=11.0,
         )
+
+
+class MetadataRuntime(FakeRuntime):
+    metadata = {"session/prompt": {"stopReason": "end_turn", "usage": {"inputTokens": 10, "harnessRaw": {"x": 1}}}}
+
+    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+        result = super().run_job(actor, triggering_event, attempt=attempt, delivery=delivery, mediator_url=mediator_url, job_id=job_id)
+        return replace(result, acp_session_metadata=self.metadata)
 
 
 class FakePublisher:
@@ -154,7 +163,7 @@ class GitLifecycleTest(unittest.TestCase):
             self.assertIn("host.docker.internal", runtime.calls[0]["mediator_url"])
             record = dispatcher.store.records[trigger["id"]]
             self.assertIn("non-delivery", record["last_failure"])
-            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v1"]
+            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v2"]
             self.assertEqual(completions, [])
 
     def test_verified_delivery_emits_mechanical_completion_caused_by_pitch(self):
@@ -184,7 +193,7 @@ class GitLifecycleTest(unittest.TestCase):
                 )
                 outcome = dispatcher.process_one_due_job()
             self.assertEqual(outcome, "succeeded")
-            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v1"]
+            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v2"]
             self.assertEqual(len(completions), 1)
             completion = completions[0]
             self.assertEqual(completion["causationid"], trigger["id"])
@@ -201,6 +210,39 @@ class GitLifecycleTest(unittest.TestCase):
             receipt_path = Path(tempfile.gettempdir()) / "fake-git-job-1.delivery.json"
             # receipt path derives from the fake runtime log path suffix swap
             self.assertTrue(receipt_path.exists())
+            self.assertNotIn("acp_session_metadata", completion["data"])
+
+    def test_raw_acp_metadata_is_inlined_verbatim_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = MetadataRuntime([("exited", 0)])
+            dispatcher, pub = make_dispatcher(tmp, runtime)
+            trigger = pitch_event()
+            dispatcher.handle_event(trigger)
+            context = fake_context(Path(tmp) / "wd")
+            receipt = {
+                "repository": "owner/repo",
+                "branch": "ai-factory/x",
+                "head_sha": "abc123",
+                "pull_request": {"pr_number": 7, "pr_url": "https://example.test/pr/7", "already_existed": False},
+                "push": {"pushed": True},
+                "diff_report": {"summary": {"commit_count": 1}},
+                "credential_rescan": {"token_occurrences": 0},
+            }
+            with mediator_patch(), unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.prepare_delivery", return_value=context), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_delivery"), \
+                 unittest.mock.patch("ai_factory_runtime.dispatcher.finalize_delivery", return_value=receipt):
+                dispatcher._replay_scanner = lambda: iter(
+                    type("Item", (), {"document": event})() for event in pub.published
+                )
+                outcome = dispatcher.process_one_due_job()
+            self.assertEqual(outcome, "succeeded")
+            completion = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v2"][0]
+            self.assertEqual(completion["data"]["acp_session_metadata"], MetadataRuntime.metadata)
+            self.assertEqual(
+                completion["data"]["acp_session_metadata"]["session/prompt"]["usage"],
+                {"inputTokens": 10, "harnessRaw": {"x": 1}},
+            )
 
 
 if __name__ == "__main__":
@@ -277,7 +319,7 @@ class EscalationTerminalTest(unittest.TestCase):
         # host-side and not part of this harness's publisher).
         with tempfile.TemporaryDirectory() as tmp:
             dispatcher, pub, runtime, trigger, outcome = self._run_escalating_job(tmp)
-            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v1"]
+            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v2"]
             self.assertEqual(completions, [])
             escalations = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
             self.assertEqual(escalations, [])

@@ -31,7 +31,7 @@ class ActorCatalogTest(unittest.TestCase):
         builder = catalog.actors[1]
         self.assertEqual(builder.catalog_identity, "builder.devin.v1")
         self.assertEqual(builder.reacts_to, ("ai_factory.pitch.approved.v1",))
-        self.assertEqual(builder.expected_completion_fact_types, ("ai_factory.implementation.completed.v1",))
+        self.assertEqual(builder.expected_completion_fact_types, ("ai_factory.implementation.completed.v2",))
         self.assertIsNotNone(builder.git)
         assert builder.git is not None
         self.assertEqual(builder.git.actor_name, "ai-factory-builder")
@@ -39,16 +39,16 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertIsNone(builder.audit)
         auditor = catalog.actors[2]
         self.assertEqual(auditor.catalog_identity, "auditor.devin.v1")
-        self.assertEqual(auditor.reacts_to, ("ai_factory.implementation.completed.v1",))
-        self.assertEqual(auditor.expected_completion_fact_types, ("ai_factory.audit.completed.v1",))
+        self.assertEqual(auditor.reacts_to, ("ai_factory.implementation.completed.v1", "ai_factory.implementation.completed.v2"))
+        self.assertEqual(auditor.expected_completion_fact_types, ("ai_factory.audit.completed.v2",))
         self.assertEqual(auditor.runtime.image, "ai-factory-auditor-devin:local")
         self.assertEqual(auditor.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
         self.assertIsNone(auditor.git)
         self.assertIsNotNone(auditor.audit)
         merger = catalog.actors[3]
         self.assertEqual(merger.catalog_identity, "merger.devin.v1")
-        self.assertEqual(merger.reacts_to, ("ai_factory.audit.completed.v1",))
-        self.assertEqual(merger.expected_completion_fact_types, ("ai_factory.merge.completed.v1",))
+        self.assertEqual(merger.reacts_to, ("ai_factory.audit.completed.v1", "ai_factory.audit.completed.v2"))
+        self.assertEqual(merger.expected_completion_fact_types, ("ai_factory.merge.completed.v2",))
         self.assertEqual(merger.runtime.image, "ai-factory-merger-devin:local")
         self.assertEqual(merger.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
         self.assertIsNone(merger.git)

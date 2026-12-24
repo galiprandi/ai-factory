@@ -257,7 +257,7 @@ class MergerLifecycleTest(unittest.TestCase):
             self.assertEqual(runtime.calls, [], "the merger agent must never run for rejects")
             record = dispatcher.store.records[audit["id"]]
             self.assertEqual(record["status"], "closed-noop")
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(merges, [])
 
     def test_green_path_auto_merge_emits_merge_completed(self):
@@ -268,7 +268,7 @@ class MergerLifecycleTest(unittest.TestCase):
             dispatcher.handle_event(audit)
             outcome = self._run_with_patches(dispatcher, self._patches(context))
             self.assertEqual(outcome, "succeeded")
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(len(merges), 1)
             merge = merges[0]
             self.assertEqual(merge["causationid"], audit["id"])
@@ -292,7 +292,7 @@ class MergerLifecycleTest(unittest.TestCase):
             self.assertEqual(len(interventions), 1, "exactly one escalation")
             self.assertIn("data deletion", interventions[0]["data"]["context"])
             self.assertEqual(interventions[0]["causationid"], audit["id"])
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(merges, [])
             record = dispatcher.store.records[audit["id"]]
             self.assertEqual(record["status"], "escalated")
@@ -306,7 +306,7 @@ class MergerLifecycleTest(unittest.TestCase):
             dispatcher.handle_event(audit)
             outcome = self._run_with_patches(dispatcher, self._patches(context))
             self.assertEqual(outcome, "retry-scheduled")
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(merges, [])
             record = dispatcher.store.records[audit["id"]]
             self.assertIn("non-delivery", record["last_failure"])
@@ -489,7 +489,7 @@ class MergerLifecycleTest(unittest.TestCase):
             patches[3] = unittest.mock.patch("ai_factory_runtime.dispatcher.read_check_states", side_effect=reports)
             outcome = self._run_with_patches(dispatcher, patches)
             self.assertEqual(outcome, "recheck-scheduled")
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(merges, [], "no merge when merge-time re-verification is not green")
 
     def test_merge_pr_head_mismatch_surfaces_as_failure(self):
@@ -506,7 +506,7 @@ class MergerLifecycleTest(unittest.TestCase):
             )
             outcome = self._run_with_patches(dispatcher, patches)
             self.assertEqual(outcome, "retry-scheduled")
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(merges, [])
 
     def test_stale_commit_correlation_never_fires(self):

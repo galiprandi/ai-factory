@@ -283,10 +283,20 @@ class Dispatcher:
         return self._publisher
 
     def _caused_output_fact_types(self) -> set[str]:
-        types = {INTERVENTION_REQUESTED}
-        for actor in self.catalog.actors:
-            types.update(actor.expected_completion_fact_types)
-        return types
+        # Catalog entries describe what newly emitted completions use, while
+        # the historical v1 facts already on the bus remain terminal proof.
+        # Both generations are therefore causal output witnesses.
+        return set(CAUSED_OUTPUT_FACT_TYPES)
+
+    def _compatible_completion_types(self, actor: Any) -> set[str]:
+        expected = set(actor.expected_completion_fact_types)
+        if expected & IMPLEMENTATION_COMPLETED_TYPES:
+            expected.update(IMPLEMENTATION_COMPLETED_TYPES)
+        if expected & AUDIT_COMPLETED_TYPES:
+            expected.update(AUDIT_COMPLETED_TYPES)
+        if expected & MERGE_COMPLETED_TYPES:
+            expected.update(MERGE_COMPLETED_TYPES)
+        return expected
 
     def _observe_bus_event(self, event: dict[str, Any]) -> None:
         """Fold one consumed/published caused output into the causal dedup index."""
@@ -417,7 +427,7 @@ class Dispatcher:
                 continue
             triggering_event = record.get("triggering_event", {})
             actor = self.catalog.actor_for_type(str(triggering_event.get("type", "")))
-            expected = set(actor.expected_completion_fact_types) if actor is not None else set()
+            expected = self._compatible_completion_types(actor) if actor is not None else set()
             completions = [event for event in outputs if event.get("type") in expected]
             if completions:
                 completion = completions[0]
@@ -600,7 +610,7 @@ class Dispatcher:
     ) -> dict[str, Any] | None:
         scanned = self._scan_bus_events()
         trigger_id = str(causation_id or triggering_event["id"])
-        expected = set(actor.expected_completion_fact_types)
+        expected = self._compatible_completion_types(actor)
         for item in scanned:
             document = getattr(item, "document", item)
             if not isinstance(document, dict):

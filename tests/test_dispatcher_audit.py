@@ -317,7 +317,7 @@ class AuditLifecycleTest(unittest.TestCase):
                  unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_audit_input"):
                 outcome = dispatcher.process_one_due_job()
             self.assertEqual(outcome, "succeeded")
-            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v1"]
+            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v2"]
             self.assertEqual(len(audits), 1)
             completion = audits[0]
             self.assertEqual(completion["causationid"], impl["id"])
@@ -342,7 +342,7 @@ class AuditLifecycleTest(unittest.TestCase):
                  unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_audit_input"):
                 outcome = dispatcher.process_one_due_job()
             self.assertEqual(outcome, "succeeded")
-            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v1"]
+            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v2"]
             self.assertEqual(len(audits), 1)
             audit_fact = audits[0]
             corrections = [r for r in dispatcher.store.records.values() if "correction" in r]
@@ -397,7 +397,7 @@ class AuditLifecycleTest(unittest.TestCase):
             self.assertIn("still broken", escalation["data"]["context"])
             self.assertIn("3 builder runs", escalation["data"]["context"])
             # escalation caused by the final audit fact
-            latest_audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v1"]
+            latest_audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v2"]
             self.assertEqual(escalation["causationid"], latest_audits[-1]["id"])
 
     def test_absent_verdict_is_non_delivery_without_emission(self):
@@ -414,7 +414,7 @@ class AuditLifecycleTest(unittest.TestCase):
                  unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_audit_input"):
                 outcome = dispatcher.process_one_due_job()
             self.assertEqual(outcome, "retry-scheduled")
-            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v1"]
+            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v2"]
             self.assertEqual(audits, [])
             record = dispatcher.store.records[impl["id"]]
             self.assertIn("non-delivery", record["last_failure"])
@@ -430,7 +430,7 @@ class AuditLifecycleTest(unittest.TestCase):
                  unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_audit_input"):
                 outcome = dispatcher.process_one_due_job()
             self.assertEqual(outcome, "retry-scheduled")
-            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v1"]
+            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v2"]
             self.assertEqual(audits, [])
             record = dispatcher.store.records[impl["id"]]
             self.assertIn("causally bound", record["last_failure"])
@@ -503,7 +503,7 @@ class CorrectionExecutionTest(unittest.TestCase):
             # prepare_delivery received the correction context
             self.assertEqual(prepare_mock.call_count, 1)
             self.assertIsNotNone(prepare_mock.call_args.kwargs.get("correction"))
-            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v1"]
+            completions = [e for e in pub.published if e["type"] == "ai_factory.implementation.completed.v2"]
             self.assertEqual(len(completions), 1)
             # correction completion is caused by the rejecting audit fact
             self.assertEqual(completions[0]["causationid"], a1["id"])

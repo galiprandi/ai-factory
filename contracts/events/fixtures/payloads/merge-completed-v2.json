@@ -1,0 +1,21 @@
+{
+  "repository": "ai-factory/penguin",
+  "summary": "Fixture v2 merge fact proving additive raw metadata pass-through.",
+  "branch": "main",
+  "merge_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "pr_number": 1,
+  "pr_url": "https://example.test/pr/1",
+  "acp_session_metadata": {
+    "session/prompt": {
+      "stopReason": "end_turn",
+      "usage": {
+        "tokens": {
+          "input": 3,
+          "output": 2
+        },
+        "harnessSpecific": "verbatim"
+      }
+    }
+  }
+}

@@ -117,7 +117,7 @@ class AuditPostCaptureRecoveryTest(unittest.TestCase):
             self.assertEqual(outcome, "succeeded")
             self.assertEqual(runtime.calls, [], "the auditor agent must never be re-executed after capture")
             self.assertEqual(prepare.call_count, 0, "input acquisition must not re-run for captured work")
-            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v1"]
+            audits = [e for e in pub.published if e["type"] == "ai_factory.audit.completed.v2"]
             self.assertEqual(len(audits), 1, "exactly one audit completion fact")
             self.assertEqual(audits[0]["data"]["verdict"], "pass")
             self.assertEqual(audits[0]["data"]["commit"], COMMIT)
@@ -253,7 +253,7 @@ class MergerPostCaptureRecoveryTest(unittest.TestCase):
             self.assertEqual(outcome, "succeeded")
             self.assertEqual(runtime.calls, [], "the merger arbiter must never be re-executed after capture")
             self.assertEqual(prepare.call_count, 0)
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(len(merges), 1, "exactly one merge completion fact")
             self.assertEqual(merges[0]["data"]["commit"], COMMIT)
             self.assertEqual(merges[0]["data"]["merge_commit"], "ef" * 20)
@@ -274,7 +274,7 @@ class MergerPostCaptureRecoveryTest(unittest.TestCase):
             interventions = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
             self.assertEqual(len(interventions), 1, "exactly one escalation intervention")
             self.assertIn("touches auth core", interventions[0]["data"]["context"])
-            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v1"]
+            merges = [e for e in pub.published if e["type"] == "ai_factory.merge.completed.v2"]
             self.assertEqual(merges, [])
 
     def test_merger_recovery_rejected_without_stop_reason(self):

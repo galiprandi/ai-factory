@@ -1,0 +1,22 @@
+{
+  "outcome": "completed",
+  "summary": "Fixture v2 implementation fact proving additive raw metadata pass-through.",
+  "repository": "ai-factory/penguin",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "branch": "main",
+  "acp_session_metadata": {
+    "session/prompt": {
+      "stopReason": "end_turn",
+      "usage": {
+        "inputTokens": 3,
+        "outputTokens": 2
+      }
+    },
+    "initialize": {
+      "protocolVersion": 1,
+      "futureDialectField": {
+        "verbatim": true
+      }
+    }
+  }
+}

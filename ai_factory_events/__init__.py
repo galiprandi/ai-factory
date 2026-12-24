@@ -56,6 +56,19 @@ from ai_factory_events.publishing import (
 )
 from ai_factory_events.serialization import serialize_event
 from ai_factory_events.validation import ValidationIssue, validate_event
+from ai_factory_events.operational import (
+    ChainView,
+    ProjectionDivergenceError,
+    ProjectionStatus,
+    connect as connect_operational_projection,
+    get_chain,
+    in_flight,
+    query_range,
+    rebuild_projection,
+    status as operational_projection_status,
+    topology,
+    update_projection,
+)
 from ai_factory_events.work_projection import (
     WORK_ITEM_STATES,
     WorkItemState,
@@ -89,15 +102,26 @@ __all__ = [
     "WORK_ITEM_STATES",
     "WorkItemState",
     "WorkProjection",
+    "ChainView",
+    "ProjectionDivergenceError",
+    "ProjectionStatus",
     "canonical_utc_now",
     "construct_event",
     "format_canonical_utc",
     "annotate_message",
+    "connect_operational_projection",
     "derive_work_projection",
+    "get_chain",
+    "in_flight",
     "materialize_work_projection",
+    "operational_projection_status",
     "projection_content_snapshot",
+    "query_range",
+    "rebuild_projection",
     "rebuild_work_projection",
     "replay_events",
     "serialize_event",
+    "topology",
+    "update_projection",
     "validate_event",
 ]

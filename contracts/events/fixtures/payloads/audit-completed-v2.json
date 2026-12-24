@@ -1,0 +1,17 @@
+{
+  "verdict": "pass",
+  "findings": "Fixture v2 audit fact proving additive raw metadata pass-through.",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "acp_session_metadata": {
+    "session/prompt": {
+      "stopReason": "end_turn",
+      "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "provider_native": {
+          "cost_usd": 0.001
+        }
+      }
+    }
+  }
+}
