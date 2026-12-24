@@ -352,10 +352,17 @@ def main() -> int:
             else:
                 verdict_event = outcome["verdict_event"]
                 observed = outcome.get("verdict")
+                positive_trigger_observed = outcome.get("pitch_trigger_event") is not None
+                uncertainty_intervention_observed = outcome.get("intervention_event") is not None
+                expectation_met = observed == case["expected_verdict"]
+                if case["expected_verdict"] == "buildable":
+                    expectation_met = expectation_met and positive_trigger_observed
+                if case["expected_verdict"] == "uncertain":
+                    expectation_met = expectation_met and uncertainty_intervention_observed
                 report.update(
                     {
                         "observed_verdict": observed,
-                        "expectation_met": observed == case["expected_verdict"],
+                        "expectation_met": expectation_met,
                         "verdict_event": verdict_event,
                         "feedback": actionability_report(verdict_event),
                         "positive_trigger": outcome.get("pitch_trigger_event"),
@@ -363,14 +370,14 @@ def main() -> int:
                     }
                 )
                 if observed == "buildable":
-                    report["positive_trigger_observed"] = outcome.get("pitch_trigger_event") is not None
+                    report["positive_trigger_observed"] = positive_trigger_observed
                 if observed == "uncertain":
-                    report["uncertainty_intervention_observed"] = outcome.get("intervention_event") is not None
+                    report["uncertainty_intervention_observed"] = uncertainty_intervention_observed
             case_reports.append(report)
 
         expected_positive = [r for r in case_reports if r["expected_verdict"] == "buildable"]
         expected_negative = [r for r in case_reports if r["expected_verdict"] == "not-buildable"]
-        positive_pass_rate = sum(1 for r in expected_positive if r.get("observed_verdict") == "buildable") / max(1, len(expected_positive))
+        positive_pass_rate = sum(1 for r in expected_positive if r.get("observed_verdict") == "buildable" and r.get("positive_trigger_observed")) / max(1, len(expected_positive))
         corruption_detection_rate = sum(1 for r in expected_negative if r.get("observed_verdict") == "not-buildable") / max(1, len(expected_negative))
         repeat_reports = [r for r in case_reports if r.get("category") == "thin-buildable-variance"]
         repeat_verdicts = [r.get("observed_verdict") for r in repeat_reports]
@@ -393,7 +400,7 @@ def main() -> int:
                 "cases": case_reports,
                 "rates": {
                     "positive_pass_rate": positive_pass_rate,
-                    "positive_pass_count": sum(1 for r in expected_positive if r.get("observed_verdict") == "buildable"),
+                    "positive_pass_count": sum(1 for r in expected_positive if r.get("observed_verdict") == "buildable" and r.get("positive_trigger_observed")),
                     "positive_expected_count": len(expected_positive),
                     "corruption_detection_rate": corruption_detection_rate,
                     "corruption_detected_count": sum(1 for r in expected_negative if r.get("observed_verdict") == "not-buildable"),

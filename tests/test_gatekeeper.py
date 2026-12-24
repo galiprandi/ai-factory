@@ -74,6 +74,20 @@ class GatekeeperMechanicsTest(unittest.TestCase):
             self.assertIn("Correct the referenced path", feedback[0]["action"])
             self.assertEqual(feedback[0]["target"], "ai_factory_runtime/missing.py")
 
+    def test_explicit_file_change_cardinality_contradiction_is_mechanical(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = mechanical_intake_report(
+                work_text="Exactly one file must change and zero files may change.",
+                repo_root=Path(tmp),
+            )
+            self.assertIn(
+                "internal-contradiction:positive-file-change-requirement-conflicts-with-zero-file-change-permission",
+                report["hard_failures"],
+            )
+            feedback = feedback_for_hard_failures(report)
+            self.assertEqual(feedback[0]["kind"], "contradiction")
+            self.assertIn("reconcile", feedback[0]["action"].lower())
+
     def test_creation_language_does_not_make_absent_new_path_a_hard_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = mechanical_intake_report(

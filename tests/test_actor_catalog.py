@@ -65,6 +65,17 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertIsNone(gatekeeper.merger)
         self.assertIsNotNone(gatekeeper.gatekeeper)
 
+    def test_mp25_validation_and_e2e_catalogs_load_with_unique_trigger_ownership(self):
+        validation = load_actor_catalog("contracts/actors/actor-catalog.mp25-validation.v1.json")
+        self.assertEqual(len(validation.actors), 1)
+        self.assertEqual(validation.actors[0].reacts_to, ("ai_factory.intake.submitted.v1",))
+        self.assertIsNotNone(validation.actors[0].gatekeeper)
+        e2e = load_actor_catalog("contracts/actors/actor-catalog.mp25-e2e-agy.v1.json")
+        self.assertEqual(len(e2e.actors), 5)
+        self.assertEqual(e2e.actor_for_type("ai_factory.intake.submitted.v1").catalog_identity, "gatekeeper.agy.v1")
+        self.assertEqual(e2e.actor_for_type("ai_factory.pitch.approved.v1").catalog_identity, "builder.agy.v1")
+        self.assertEqual(e2e.actor_for_type("ai_factory.implementation.completed.v2").catalog_identity, "auditor.devin.v1")
+
     def test_generic_runtime_auth_injection_schema_is_loaded(self):
         catalog = load_actor_catalog(CATALOG_PATH)
         builder = catalog.actors[1]

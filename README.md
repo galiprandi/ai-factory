@@ -26,7 +26,79 @@ MP-15 closes the quality loop: the Auditor. When the Builder emits `implementati
 
 MP-19 makes this factory repository public as `galiprandi/ai-factory` and exercises self-modification in regime. Repository-owned validation (`validate.sh` plus the GitHub Actions workflow) was introduced as disclosed one-time bootstrap; after that, two small factory-improvement pitches flowed through the same builder → auditor → CI → merger lifecycle on this repository. The first self-modification was arbitrated as an automatic merge; the second was escalated by the merger as infrastructure-significant and integrated only after explicit human review, manual merge, and bus-recorded resolution. During self-modification the running local machinery is never silently mutated in place: remote-main advancement is pulled only at explicit operator sync points with no job container active, actor images are rebuilt only at those points, and dispatcher-resident configuration remains the catalog loaded at process start until a deliberate restart. The round evidence and limitations live in [`.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md`](.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md).
 
+MP-25 adds the intake gatekeeper: source-agnostic work submissions arrive as `ai_factory.intake.submitted.v1` facts carrying arbitrary work text plus target routing metadata. The gatekeeper contrasts the text with the real target repository state, emits machine-actionable buildable / not-buildable / uncertain verdict facts with structured actionable feedback, mechanically triggers the pre-existing builder through exactly one transposed `pitch.approved` fact on positive verdicts, leaves negative verdicts as terminal bus facts for sharper causally linked re-entry, and routes uncertainty through human intervention rather than auto-deciding it. The gatekeeper judges only buildability — never intention, value, priority, or product merit.
+
 MP-24 makes the factory observable in flight: every actor completion fact born after the change carries the ACP session's protocol metadata verbatim inline (raw pass-through per ADR-001 — unvalidated, unnormalized; content streams never), a persistent SQLite projection consumes the bus and accumulates queryable operational state independent of broker retention, and a Python SDK plus a two-mode CLI (`live` / `range`) expose what is in process and what happened in any window — with emergent actor topology inferred purely from bus evidence, no hardcoded pipeline diagram anywhere.
+
+## MP-25 intake gatekeeper
+
+MP-25 adds semantic validation at the factory door. The gatekeeper is the auditor's mirror before construction: it asks whether a competent builder with repository access can execute the submitted work using only engineering judgment, without inventing product decisions. It does **not** ask whether the work is worth doing, valuable, desirable, high priority, or product-wise correct; wrong-headed but executable work is still buildable. It never rewrites or improves input.
+
+### Intake contract and submission surface
+
+`ai_factory.intake.submitted.v1` is source-agnostic. Its strict payload is only:
+
+- `title`: short human-readable title;
+- `work_text`: arbitrary work-description text — shaped pitch, thin story, or prose; no pitch structure is assumed;
+- `target_repository`: `owner/name` target repository;
+- `base_branch`: base branch the builder must start from.
+
+Publish it through the generic event CLI (no separate intake HTTP endpoint is required in v1):
+
+```sh
+cat > /tmp/intake-payload.json <<'JSON'
+{
+  "title": "Document intake submissions",
+  "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1.",
+  "target_repository": "galiprandi/ai-factory",
+  "base_branch": "main"
+}
+JSON
+
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' .venv/bin/python scripts/events/event_cli.py publish   --type ai_factory.intake.submitted.v1   --actor human.example-submitter   --data-file /tmp/intake-payload.json   --subject intake/example
+```
+
+The verdict fact is `ai_factory.intake.verdict_recorded.v1`, caused directly by the submission. Negative and uncertain verdicts carry structured feedback items with `kind`, `message`, `action`, and optional `target`; a rejection without specific actionable feedback is a defect. Re-entry is a **new** intake submission whose CloudEvents causality points at the rejection verdict:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' .venv/bin/python scripts/events/event_cli.py publish   --type ai_factory.intake.submitted.v1   --actor human.example-submitter   --data-file /tmp/sharpened-intake-payload.json   --correlation-id '<original-chain-root-uuid>'   --causation-id '<rejecting-verdict-event-uuid>'   --subject intake/example-reentry
+```
+
+### Lifecycle and build-chain wiring
+
+The lifecycle is deliberately layered for token economy:
+
+1. deterministic acquisition of the target repository at the declared base branch through the credentialed adapter;
+2. cheap mechanical checks for executable routing and explicit existing-file references;
+3. an immediate zero-LLM-token negative verdict when those objective checks already decide;
+4. otherwise, the standard ephemeral ACP actor container inspects the verbatim submission, mechanical report, and real repository state, then writes a strictly shaped verdict artifact;
+5. mechanical artifact validation enforces causal binding, machine-actionable feedback shape, and the prohibition on intention/value/priority language before any fact is emitted.
+
+A `buildable` verdict produces exactly one `pitch.approved` fact caused by the verdict. Its `pitch_text` is mechanical packaging only: the routing frontmatter required by the pre-existing builder contract followed by the submitted `work_text` byte-for-byte. The builder remains the sole catalog reactor to `pitch.approved`; the original governance-level ingestion path is unchanged. A `not-buildable` verdict is terminal feedback. An `uncertain` verdict publishes the existing human-intervention request type and is never coin-flipped.
+
+### Validation catalogs and harnesses
+
+The operational default catalog registers `gatekeeper.devin.v1`. MP-22 harness agnosticism remains deployment-time catalog data: `contracts/actors/actor-catalog.mp25-validation.v1.json` selects agy for inexpensive corpus measurement and intentionally contains no builder reactor, so positive trigger facts can be verified without spending construction tokens; `contracts/actors/actor-catalog.mp25-e2e-agy.v1.json` selects agy for gatekeeper/builder while keeping devin auditor/merger for the real end-to-end proof. Core runtime code contains no harness-named branching. agy's transient auth file is operator materialization only:
+
+```sh
+python3 scripts/actors/materialize_agy_auth.py
+```
+
+Validation harness (real broker, real containers, real repository clones, real ACP judgments):
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' .venv/bin/python scripts/events/mp25_validation_harness.py
+```
+
+It measures well-formed pass behavior, thin-but-buildable pass behavior and repeated-judgment variance, broken-reference detection, hollow-scope detection, self-contradiction detection, uncertainty escalation wiring, actionable feedback shape, and per-verdict ACP token accounting. Results are written under `.factory/evidence/mp25/validation/<run>/harness-results.json` with mismatches included rather than hidden.
+
+End-to-end proof (negative bounce, causally linked re-entry, positive trigger, real build → audit → merge chain):
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS='lenovo.local:9092' .venv/bin/python scripts/events/mp25_e2e_proof.py
+```
+
+That harness writes `.factory/evidence/mp25/e2e/<run>/e2e-proof.json`. It targets the experimental `galiprandi/sudoku` repository and creates only a small uniquely named proof file. The proof is honest about terminal state: automatic merge is success; escalation or a wrong verdict is recorded as evidence, not reinterpreted.
 
 ## MP-19 self-modification — broken-machinery recovery path
 

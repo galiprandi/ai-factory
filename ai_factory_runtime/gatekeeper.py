@@ -57,6 +57,11 @@ _PATH_REFERENCE_RE = re.compile(
 )
 _EXISTING_HINT_RE = re.compile(r"\b(existing|modify|update|edit|change|refactor|inspect|in|inside|from)\b", re.IGNORECASE)
 _CREATION_HINT_RE = re.compile(r"\b(create|add|introduce|new|write|generate)\b", re.IGNORECASE)
+_POSITIVE_FILE_CHANGE_REQUIREMENT_RE = re.compile(
+    r"\b(?:exactly|at least)\s+(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+files?\s+must\s+change\b",
+    re.IGNORECASE,
+)
+_ZERO_FILE_CHANGE_PERMISSION_RE = re.compile(r"\b(?:zero files may change|no files? may change)\b", re.IGNORECASE)
 
 # These phrases are intention/value/priority judgments, not buildability
 # judgments. The deterministic validator rejects verdict artifacts containing
@@ -112,6 +117,11 @@ def mechanical_intake_report(*, work_text: str, repo_root: Path, routing_error: 
         reference["exists"] = bool(exists)
         if reference["assumption"] == "existing" and not exists:
             hard_failures.append(f"existing-reference-missing:{reference['path']}")
+    # High-precision internal contradiction checks only. Natural-language
+    # contradiction generally needs semantic judgment; deterministic rejection
+    # is reserved for mutually impossible explicit cardinality constraints.
+    if _POSITIVE_FILE_CHANGE_REQUIREMENT_RE.search(work_text) and _ZERO_FILE_CHANGE_PERMISSION_RE.search(work_text):
+        hard_failures.append("internal-contradiction:positive-file-change-requirement-conflicts-with-zero-file-change-permission")
     if routing_error is not None:
         hard_failures.append(f"routing-invalid:{routing_error}")
     return {
@@ -422,6 +432,14 @@ def feedback_for_hard_failures(report: dict[str, Any]) -> list[dict[str, str]]:
                     "message": f"The submission treats {path} as an existing repository path, but it does not exist at the inspected base state.",
                     "action": "Correct the referenced path, or rewrite the submission so it explicitly requests creation of a new path instead of modification of an existing one.",
                     "target": path,
+                }
+            )
+        elif failure.startswith("internal-contradiction:"):
+            feedback.append(
+                {
+                    "kind": "contradiction",
+                    "message": "The submission simultaneously requires at least one file to change and permits zero files to change, so no implementation can satisfy both constraints.",
+                    "action": "Remove or reconcile the contradictory file-change constraints, then resubmit the sharpened work as a new causally linked intake submission.",
                 }
             )
         elif failure.startswith("routing-invalid:"):
