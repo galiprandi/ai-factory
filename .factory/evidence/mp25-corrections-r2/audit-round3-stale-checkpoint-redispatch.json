@@ -1,0 +1,31 @@
+{
+  "audit": "mp25-corrections-round3",
+  "decisive_fact": "runtime_calls remained 1 after resolution-applied redispatch; the redispatch escalated by reusing the superseded uncertain artifact rather than executing a fresh gatekeeper judgment",
+  "observed": {
+    "defect_stale_checkpoint_reused": true,
+    "pitch_count": 0,
+    "record_status": "escalated",
+    "redispatch_result": "escalated",
+    "resolution_outcome": "resolution-applied",
+    "runtime_calls": 1,
+    "startup_status": "escalated",
+    "state_after_exact_crash": {
+      "lifecycle_checkpoint_exists": true,
+      "record_status": "running",
+      "runtime_checkpoint_exists": true,
+      "verdict_count": 1,
+      "workdir_verdict_exists": true
+    },
+    "verdict_sequence": [
+      "uncertain",
+      "uncertain"
+    ]
+  },
+  "procedure": [
+    "run the real Dispatcher handle_event/process_one_due_job path with external repository/container/network boundaries doubled",
+    "runtime double writes a real gatekeeper verdict artifact and the same captured-session checkpoint shape used by AcpDockerRuntime",
+    "inject process death immediately after the first uncertain verdict publication and before cleanup/outcome application",
+    "restart through reconcile_interrupted_records, apply the human resolution, then execute the redispatch with job-specific workdirs"
+  ],
+  "schema_version": 1
+}
