@@ -1,0 +1,22 @@
+{
+  "stop_reason": "end_turn",
+  "usage": {
+    "totalTokens": 5803,
+    "inputTokens": 160,
+    "outputTokens": 8,
+    "thoughtTokens": 15,
+    "cachedReadTokens": 5620
+  },
+  "update_count": 5,
+  "usage_updates": [
+    {
+      "used": 5803,
+      "size": 1048576,
+      "cost": {
+        "amount": 0.0,
+        "currency": "USD"
+      },
+      "sessionUpdate": "usage_update"
+    }
+  ]
+}

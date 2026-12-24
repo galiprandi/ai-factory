@@ -1,0 +1,32 @@
+{
+  "stop_reason": "end_turn",
+  "usage": {
+    "totalTokens": 11190,
+    "inputTokens": 11163,
+    "outputTokens": 27
+  },
+  "update_count": 11,
+  "usage_updates": [
+    {
+      "used": 11190,
+      "size": 262144,
+      "_meta": {
+        "cognition.ai/inputTokens": 11163,
+        "cognition.ai/outputTokens": 27
+      },
+      "sessionUpdate": "usage_update"
+    },
+    {
+      "used": 11190,
+      "size": 262144,
+      "_meta": {
+        "cognition.ai/inputTokens": 11163,
+        "cognition.ai/outputTokens": 27,
+        "cognition.ai/subagent_context": {
+          "parentAgentId": "root"
+        }
+      },
+      "sessionUpdate": "usage_update"
+    }
+  ]
+}

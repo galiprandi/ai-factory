@@ -1,0 +1,22 @@
+{
+  "stop_reason": "end_turn",
+  "usage": null,
+  "update_count": 13,
+  "usage_updates": [
+    {
+      "used": 0,
+      "size": 1048576,
+      "sessionUpdate": "usage_update"
+    },
+    {
+      "used": 1311,
+      "size": 1048576,
+      "sessionUpdate": "usage_update"
+    },
+    {
+      "used": 1558,
+      "size": 1048576,
+      "sessionUpdate": "usage_update"
+    }
+  ]
+}

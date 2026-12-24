@@ -1,0 +1,91 @@
+{
+  "stop_reason": "end_turn",
+  "usage": null,
+  "updates": [
+    {
+      "content": {
+        "text": "pi v1.6.1\n---\n",
+        "type": "text"
+      },
+      "sessionUpdate": "agent_message_chunk"
+    },
+    {
+      "used": 0,
+      "size": 1048576,
+      "sessionUpdate": "usage_update"
+    },
+    {
+      "availableCommands": [
+        {
+          "name": "compact",
+          "description": "Manually compact the session context",
+          "input": {
+            "hint": "optional custom instructions"
+          }
+        },
+        {
+          "name": "autocompact",
+          "description": "Toggle automatic context compaction",
+          "input": {
+            "hint": "on|off|toggle"
+          }
+        },
+        {
+          "name": "export",
+          "description": "Export session to an HTML file in the session cwd"
+        },
+        {
+          "name": "session",
+          "description": "Show session stats (messages, tokens, cost, session file)"
+        },
+        {
+          "name": "name",
+          "description": "Set session display name",
+          "input": {
+            "hint": "<name>"
+          }
+        },
+        {
+          "name": "steering",
+          "description": "Get/set pi steering message delivery mode (how queued steering messages are delivered)",
+          "input": {
+            "hint": "(no args to show) all | one-at-a-time"
+          }
+        },
+        {
+          "name": "follow-up",
+          "description": "Get/set pi follow-up message delivery mode (how queued follow-up messages are delivered)",
+          "input": {
+            "hint": "(no args to show) all | one-at-a-time"
+          }
+        },
+        {
+          "name": "changelog",
+          "description": "Show pi changelog"
+        },
+        {
+          "name": "llama",
+          "description": "Manage llama.cpp router models",
+          "input": {
+            "hint": "optional arguments"
+          }
+        },
+        {
+          "name": "mcp",
+          "description": "Manage MCP servers: sign in, reconnect, enable or disable, and change exposure",
+          "input": {
+            "hint": "optional arguments"
+          }
+        }
+      ],
+      "sessionUpdate": "available_commands_update"
+    },
+    {
+      "content": {
+        "text": "Session: 01a2a5fb-c668-724a-bcad-63f801873a09\nSession file: /home/builder/.pi/agent/sessions/--work--/2026-12-24T02-57-50-697Z_01a2a5fb-c668-724a-bcad-63f801873a09.jsonl\nMessages: 0\nCost: 0\nTokens: in 0, out 0, cache read 0, cache write 0, total 0",
+        "type": "text"
+      },
+      "sessionUpdate": "agent_message_chunk"
+    }
+  ]
+}

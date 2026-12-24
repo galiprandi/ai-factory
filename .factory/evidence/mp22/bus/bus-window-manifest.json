@@ -1,0 +1,23 @@
+{
+  "bootstrap_servers": "lenovo.local:9092",
+  "export_command": [
+    "scripts/events/event_cli.py",
+    "tail",
+    "ai-factory.events.v1",
+    "-n",
+    "20",
+    "--timeout-seconds",
+    "20.0"
+  ],
+  "exported_at": "2026-12-24T03:01:42.247621Z",
+  "first_offset": 95,
+  "last_offset": 114,
+  "output_file": "bus-window.jsonl",
+  "read_semantics": "finite manually assigned tail; no subscription and no offset commits",
+  "requested_count": 20,
+  "row_count": 20,
+  "schema_version": 1,
+  "sha256": "47a3736dd7c8c1d145eea25004164eabcbaa1c0741e971dbb869c9392af731e5",
+  "stderr_file": "bus-export.stderr.txt",
+  "topic": "ai-factory.events.v1"
+}

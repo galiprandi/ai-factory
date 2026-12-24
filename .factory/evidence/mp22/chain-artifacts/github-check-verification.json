@@ -1,0 +1,59 @@
+{
+  "agy": {
+    "commit": "6bc96975e960cfa06a781d5951015c8df6cd9211",
+    "signal_count": 1,
+    "signals": [
+      {
+        "classification": "pass",
+        "conclusion": "success",
+        "details_url": "https://github.com/galiprandi/sudoku/actions/runs/51494041628",
+        "event": "pull_request",
+        "head_sha": "6bc96975e960cfa06a781d5951015c8df6cd9211",
+        "id": 51494041628,
+        "kind": "workflow_run",
+        "name": "validate",
+        "run_number": 31,
+        "status": "completed"
+      }
+    ],
+    "state": "pass"
+  },
+  "opencode": {
+    "commit": "97e411c00962a76788d2737489788bf1af80b8e2",
+    "signal_count": 1,
+    "signals": [
+      {
+        "classification": "pass",
+        "conclusion": "success",
+        "details_url": "https://github.com/galiprandi/sudoku/actions/runs/51495120356",
+        "event": "pull_request",
+        "head_sha": "97e411c00962a76788d2737489788bf1af80b8e2",
+        "id": 51495120356,
+        "kind": "workflow_run",
+        "name": "validate",
+        "run_number": 33,
+        "status": "completed"
+      }
+    ],
+    "state": "pass"
+  },
+  "pi-acp": {
+    "commit": "12ec270af7c7bcbf1ae1c2ebd6545bc0015de4fd",
+    "signal_count": 1,
+    "signals": [
+      {
+        "classification": "pass",
+        "conclusion": "success",
+        "details_url": "https://github.com/galiprandi/sudoku/actions/runs/51495998631",
+        "event": "pull_request",
+        "head_sha": "12ec270af7c7bcbf1ae1c2ebd6545bc0015de4fd",
+        "id": 51495998631,
+        "kind": "workflow_run",
+        "name": "validate",
+        "run_number": 35,
+        "status": "completed"
+      }
+    ],
+    "state": "pass"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "color_scheme_exactly_one": 1,
+  "color_scheme_tag": [
+    "<meta name=\"color-scheme\" content=\"light\">"
+  ],
+  "content_sha": "aa71e66e8c50a99b2a4a9f029518da8a91643b41",
+  "mobile_web_app_exactly_one": 1,
+  "mobile_web_app_tag": [
+    "<meta name=\"mobile-web-app-capable\" content=\"yes\">"
+  ],
+  "referrer_exactly_one": 1,
+  "referrer_tag": [
+    "<meta name=\"referrer\" content=\"no-referrer\">"
+  ]
+}

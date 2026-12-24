@@ -1,0 +1,23 @@
+{
+  "agy": {
+    "head_sha": "6bc96975e960cfa06a781d5951015c8df6cd9211",
+    "merge_commit_sha": "d164fad750002f96a727befaecc3b02e9c105864",
+    "merged": true,
+    "state": "closed",
+    "url": "https://github.com/galiprandi/sudoku/pull/21"
+  },
+  "opencode": {
+    "head_sha": "97e411c00962a76788d2737489788bf1af80b8e2",
+    "merge_commit_sha": "1629ba07b2fdd4ffd3b0fac5adcd81c59fccce9e",
+    "merged": true,
+    "state": "closed",
+    "url": "https://github.com/galiprandi/sudoku/pull/22"
+  },
+  "pi-acp": {
+    "head_sha": "12ec270af7c7bcbf1ae1c2ebd6545bc0015de4fd",
+    "merge_commit_sha": "0472fdd249f733aaae6e4168f8bf3cece487a06f",
+    "merged": true,
+    "state": "closed",
+    "url": "https://github.com/galiprandi/sudoku/pull/23"
+  }
+}

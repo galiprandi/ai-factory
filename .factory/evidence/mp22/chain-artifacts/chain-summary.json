@@ -1,0 +1,421 @@
+{
+  "agy": {
+    "audit": {
+      "check_relevant": "semantic audit artifact; findings stream retained only in operator-local job log",
+      "commit": "6bc96975e960cfa06a781d5951015c8df6cd9211",
+      "verdict": "pass"
+    },
+    "chain": {
+      "audit_event_id": "b0280bc4-75ef-41a9-a9ec-44ef3e32c586",
+      "durations_seconds": {
+        "builder_job": 59.076,
+        "pitch_to_delivery": 58.781,
+        "pitch_to_merge": 135.689
+      },
+      "implementation_event_id": "70a90ccd-a8e5-4a0f-840e-6d0dbdaa9104",
+      "merge_commit": "d164fad750002f96a727befaecc3b02e9c105864",
+      "merge_event_id": "c1348d4b-f2d3-4ea7-b669-614b7548efb3",
+      "outcome": "merged",
+      "pitch_event_id": "daa62e07-7dbd-4905-b13f-54eef14c7b42",
+      "pull_request": {
+        "already_existed": false,
+        "base": "main",
+        "branch": "ai-factory/daa62e07-7dbd-4905-b13f-54eef14c7b42",
+        "created": true,
+        "pr_number": 21,
+        "pr_url": "https://github.com/galiprandi/sudoku/pull/21"
+      },
+      "timestamps_unix": {
+        "audit_completed": 1798080277.3852987,
+        "builder_launch": 1798080170.2547963,
+        "delivery_completed": 1798080229.033877,
+        "merge_completed": 1798080305.9413953,
+        "pitch_accepted": 1798080170.2526987
+      },
+      "validated_commit": "6bc96975e960cfa06a781d5951015c8df6cd9211"
+    },
+    "delivery_diff": {
+      "base_sha": "d4d97772087e61480d38f96950538a1a48beb9ed",
+      "commit_subjects": [
+        "Validate referrer policy metadata in validate.sh",
+        "Add referrer policy metadata to index.html"
+      ],
+      "files": [
+        {
+          "additions": 1,
+          "binary": false,
+          "deletions": 0,
+          "path": "index.html"
+        },
+        {
+          "additions": 46,
+          "binary": false,
+          "deletions": 0,
+          "path": "validate.sh"
+        }
+      ],
+      "head_sha": "6bc96975e960cfa06a781d5951015c8df6cd9211",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 2,
+        "file_count": 2,
+        "total_additions": 47,
+        "total_deletions": 0
+      }
+    },
+    "jobs": {
+      "auditor": {
+        "actor": "auditor.devin",
+        "job_id": "70a90ccd-a8e5-4a0f-840e-6d0dbdaa9104-attempt-1-13460437",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:auditor.devin",
+          "cached_read_tokens": 19712,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "final_native_cost_report": null,
+          "input_tokens": 19955,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 0,
+          "output_tokens": 49,
+          "source_sha256": "93338784e616751a5b25e3d7da07021b5b22861fce2e3303b445784a0d991aab",
+          "thought_tokens": null,
+          "total_tokens": 20004,
+          "usage_update_count": 18
+        }
+      },
+      "builder": {
+        "actor": "builder.agy",
+        "job_id": "daa62e07-7dbd-4905-b13f-54eef14c7b42-attempt-1-4bf9bb61",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:builder.agy",
+          "cached_read_tokens": 105121,
+          "cached_write_tokens": 0,
+          "coverage_limitation": null,
+          "final_native_cost_report": null,
+          "input_tokens": 31748,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 0,
+          "output_tokens": 4059,
+          "source_sha256": "80322df044482c96899b1491518fa6620a5488e263a7a5c3a918a7bfd8f9711a",
+          "thought_tokens": 2316,
+          "total_tokens": 140928,
+          "usage_update_count": 8
+        }
+      },
+      "merger": {
+        "actor": "merger.devin",
+        "job_id": "b0280bc4-75ef-41a9-a9ec-44ef3e32c586-attempt-1-ea3fcbc6",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:merger.devin",
+          "cached_read_tokens": 13184,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "final_native_cost_report": null,
+          "input_tokens": 13744,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 0,
+          "output_tokens": 34,
+          "source_sha256": "2fcc0fb6049d348c2643d568d138d1b0925fc9a2deb73aa400f96240b7e356cd",
+          "thought_tokens": null,
+          "total_tokens": 13778,
+          "usage_update_count": 6
+        }
+      }
+    },
+    "merger": {
+      "check_state_at_merge_time": "pass",
+      "merge_commit": "d164fad750002f96a727befaecc3b02e9c105864",
+      "merge_method": "squash",
+      "pr_number": 21,
+      "verdict": "auto-merge"
+    }
+  },
+  "opencode": {
+    "audit": {
+      "check_relevant": "semantic audit artifact; findings stream retained only in operator-local job log",
+      "commit": "97e411c00962a76788d2737489788bf1af80b8e2",
+      "verdict": "pass"
+    },
+    "chain": {
+      "audit_event_id": "fe62c264-16fb-4711-a1ea-a7ab278e21d5",
+      "durations_seconds": {
+        "builder_job": 61.707,
+        "pitch_to_delivery": 61.366,
+        "pitch_to_merge": 220.379
+      },
+      "implementation_event_id": "9542fd89-51de-4812-987e-ac95b376238f",
+      "merge_commit": "1629ba07b2fdd4ffd3b0fac5adcd81c59fccce9e",
+      "merge_event_id": "5f5db081-2c4a-46b7-a5d1-3f55a2dd348d",
+      "outcome": "merged",
+      "pitch_event_id": "b7c0aab5-da78-48c4-8224-a949b4a436fe",
+      "pull_request": {
+        "already_existed": false,
+        "base": "main",
+        "branch": "ai-factory/b7c0aab5-da78-48c4-8224-a949b4a436fe",
+        "created": true,
+        "pr_number": 22,
+        "pr_url": "https://github.com/galiprandi/sudoku/pull/22"
+      },
+      "timestamps_unix": {
+        "audit_completed": 1798080769.1390991,
+        "builder_launch": 1798080607.587871,
+        "delivery_completed": 1798080668.9509225,
+        "merge_completed": 1798080827.9639819,
+        "pitch_accepted": 1798080607.5854223
+      },
+      "validated_commit": "97e411c00962a76788d2737489788bf1af80b8e2"
+    },
+    "delivery_diff": {
+      "base_sha": "d164fad750002f96a727befaecc3b02e9c105864",
+      "commit_subjects": [
+        "Validate color-scheme metadata in validate.sh",
+        "Add color-scheme metadata to index.html"
+      ],
+      "files": [
+        {
+          "additions": 1,
+          "binary": false,
+          "deletions": 0,
+          "path": "index.html"
+        },
+        {
+          "additions": 42,
+          "binary": false,
+          "deletions": 0,
+          "path": "validate.sh"
+        }
+      ],
+      "head_sha": "97e411c00962a76788d2737489788bf1af80b8e2",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 2,
+        "file_count": 2,
+        "total_additions": 43,
+        "total_deletions": 0
+      }
+    },
+    "jobs": {
+      "auditor": {
+        "actor": "auditor.devin",
+        "job_id": "9542fd89-51de-4812-987e-ac95b376238f-attempt-1-fb32a963",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:auditor.devin",
+          "cached_read_tokens": 21504,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "final_native_cost_report": null,
+          "input_tokens": 21843,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 0,
+          "output_tokens": 30,
+          "source_sha256": "3e954c069b1dbbaf9a32a4cb22aec7a0dcb0e45167b52b324ff5da3617d3964d",
+          "thought_tokens": null,
+          "total_tokens": 21873,
+          "usage_update_count": 18
+        }
+      },
+      "builder": {
+        "actor": "builder.opencode",
+        "job_id": "b7c0aab5-da78-48c4-8224-a949b4a436fe-attempt-1-55e9ada2",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:builder.opencode",
+          "cached_read_tokens": 225356,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "final_native_cost_report": {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 0,
+            "session_id": "ses_d5a0b3993ffe22B6ltq7jQB5QB"
+          },
+          "input_tokens": 17140,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 1,
+          "output_tokens": 2621,
+          "source_sha256": "bc37a0bdc1e6600f2ebaa158cf0b9d0f23a01bca6324f6b00ada524f2bf8d822",
+          "thought_tokens": 2969,
+          "total_tokens": 248086,
+          "usage_update_count": 1
+        }
+      },
+      "merger": {
+        "actor": "merger.devin",
+        "job_id": "fe62c264-16fb-4711-a1ea-a7ab278e21d5-attempt-1-bc50820d",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:merger.devin",
+          "cached_read_tokens": 18080,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "final_native_cost_report": null,
+          "input_tokens": 18347,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 0,
+          "output_tokens": 52,
+          "source_sha256": "20954633d8cdc233da8d0ed921b6802b8cf3ea5a24dd15ce66944000d558e492",
+          "thought_tokens": null,
+          "total_tokens": 18399,
+          "usage_update_count": 16
+        }
+      }
+    },
+    "merger": {
+      "check_state_at_merge_time": "pass",
+      "merge_commit": "1629ba07b2fdd4ffd3b0fac5adcd81c59fccce9e",
+      "merge_method": "squash",
+      "pr_number": 22,
+      "verdict": "auto-merge"
+    }
+  },
+  "pi-acp": {
+    "audit": {
+      "check_relevant": "semantic audit artifact; findings stream retained only in operator-local job log",
+      "commit": "12ec270af7c7bcbf1ae1c2ebd6545bc0015de4fd",
+      "verdict": "pass"
+    },
+    "chain": {
+      "audit_event_id": "93cb7eb6-25a0-4409-be5e-aac1e6c989d0",
+      "durations_seconds": {
+        "builder_job": 70.075,
+        "pitch_to_delivery": 69.821,
+        "pitch_to_merge": 150.267
+      },
+      "implementation_event_id": "09073cc4-1a5a-4e51-9701-a666ffebb80b",
+      "merge_commit": "0472fdd249f733aaae6e4168f8bf3cece487a06f",
+      "merge_event_id": "4af56910-06d5-404f-b913-7ce95fcb4e47",
+      "outcome": "merged",
+      "pitch_event_id": "27870776-1c76-47ad-ad74-e998eeae6615",
+      "pull_request": {
+        "already_existed": false,
+        "base": "main",
+        "branch": "ai-factory/27870776-1c76-47ad-ad74-e998eeae6615",
+        "created": true,
+        "pr_number": 23,
+        "pr_url": "https://github.com/galiprandi/sudoku/pull/23"
+      },
+      "timestamps_unix": {
+        "audit_completed": 1798081063.1724796,
+        "builder_launch": 1798080961.6701443,
+        "delivery_completed": 1798081031.4888241,
+        "merge_completed": 1798081111.9344525,
+        "pitch_accepted": 1798080961.6677322
+      },
+      "validated_commit": "12ec270af7c7bcbf1ae1c2ebd6545bc0015de4fd"
+    },
+    "delivery_diff": {
+      "base_sha": "1629ba07b2fdd4ffd3b0fac5adcd81c59fccce9e",
+      "commit_subjects": [
+        "AI factory build: Sudoku MP-22 mobile web app capability metadata"
+      ],
+      "files": [
+        {
+          "additions": 1,
+          "binary": false,
+          "deletions": 0,
+          "path": "index.html"
+        },
+        {
+          "additions": 40,
+          "binary": false,
+          "deletions": 0,
+          "path": "validate.sh"
+        }
+      ],
+      "head_sha": "12ec270af7c7bcbf1ae1c2ebd6545bc0015de4fd",
+      "policy": {
+        "denylist": [
+          ".github/workflows/"
+        ],
+        "passed": true,
+        "violations": []
+      },
+      "summary": {
+        "commit_count": 1,
+        "file_count": 2,
+        "total_additions": 41,
+        "total_deletions": 0
+      }
+    },
+    "jobs": {
+      "auditor": {
+        "actor": "auditor.devin",
+        "job_id": "09073cc4-1a5a-4e51-9701-a666ffebb80b-attempt-1-ae5749ba",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:auditor.devin",
+          "cached_read_tokens": 15552,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "final_native_cost_report": null,
+          "input_tokens": 16251,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 0,
+          "output_tokens": 31,
+          "source_sha256": "6e2f145b9a508098072b8d1497c616456b926c7bca264a360f273c4873b55b2e",
+          "thought_tokens": null,
+          "total_tokens": 16282,
+          "usage_update_count": 8
+        }
+      },
+      "builder": {
+        "actor": "builder.pi_acp",
+        "job_id": "27870776-1c76-47ad-ad74-e998eeae6615-attempt-1-97e13c04",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:builder.pi_acp",
+          "cached_read_tokens": null,
+          "cached_write_tokens": null,
+          "coverage_limitation": "the harness did not populate PromptResponse.usage",
+          "final_native_cost_report": null,
+          "input_tokens": null,
+          "measurement_basis": "unavailable",
+          "native_cost_report_count": 0,
+          "output_tokens": null,
+          "source_sha256": "d1fee17efaad5bfbd570851a35e99af0a1b6bd3f0081b76c480b9f5f125412f2",
+          "thought_tokens": null,
+          "total_tokens": null,
+          "usage_update_count": 17
+        }
+      },
+      "merger": {
+        "actor": "merger.devin",
+        "job_id": "93cb7eb6-25a0-4409-be5e-aac1e6c989d0-attempt-1-1e8a2385",
+        "usage": {
+          "actor_identity": "urn:ai-factory:actor:merger.devin",
+          "cached_read_tokens": 13824,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "final_native_cost_report": null,
+          "input_tokens": 14590,
+          "measurement_basis": "prompt_response_usage",
+          "native_cost_report_count": 0,
+          "output_tokens": 36,
+          "source_sha256": "5f6889b206648c80d50b1d6537cc44c0b6a4a939aac7b5d1fe50f3b85d75fb26",
+          "thought_tokens": null,
+          "total_tokens": 14626,
+          "usage_update_count": 8
+        }
+      }
+    },
+    "merger": {
+      "check_state_at_merge_time": "pass",
+      "merge_commit": "0472fdd249f733aaae6e4168f8bf3cece487a06f",
+      "merge_method": "squash",
+      "pr_number": 23,
+      "verdict": "auto-merge"
+    }
+  }
+}

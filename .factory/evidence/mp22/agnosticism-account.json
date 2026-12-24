@@ -1,0 +1,129 @@
+{
+  "adaptations_needed": [
+    "pre-existing runtime implementation dent repaired: devin credential path/env had been hardcoded; MP-22 replaced it with generic catalog auth_mounts/environment plus credential redaction",
+    "generic host-user execution and writable home-scoped parent tmpfs creation were required because harnesses expect runtime state beside home-scoped auth files",
+    "agy required a host-side Secret Service-to-file materialization helper because the runtime correctly mounts files rather than knowing desktop keyrings",
+    "opencode and agy images copy host-installed binaries at build time because those binaries are not public pinned packages; pi/pi-acp are pinned public npm packages",
+    "separate catalogs are required by the pre-existing one-actor-per-event uniqueness invariant"
+  ],
+  "claim_status": "builder implementation claim input; not acceptance evidence",
+  "evidence_for_thesis": [
+    "one generic ACP runtime drove all three alternative builders plus unchanged devin auditor/merger jobs",
+    "git delivery wrapper, diff policy, PR creation, audit triggering, check arbitration, and squash merge required no harness-named runtime branch",
+    "the same mediated MCP server configuration was accepted in all builder sessions; no chain needed human help, so actual invocation was not exercised",
+    "harness selection is deploy-time catalog data; operational devin default catalog remains present",
+    "pi-acp chain ran after the unnecessary custom-provider mounts were reverted, using only the harness-native auth file declared in the committed catalog"
+  ],
+  "evidence_index": {
+    "bus_window": ".factory/evidence/mp22/bus/bus-window.jsonl",
+    "chain_summary": ".factory/evidence/mp22/chain-artifacts/chain-summary.json",
+    "credential_scan": ".factory/evidence/mp22/evidence-credential-scan.json",
+    "probe_dir": ".factory/evidence/mp22/probes",
+    "regression_dir": ".factory/evidence/mp22/regression",
+    "usage_summary": ".factory/evidence/mp22/usage/acp-usage-job-summary.json"
+  },
+  "failures_or_limitations": [
+    "pi-acp token accounting is unavailable at PromptResponse granularity; only context occupancy usage_update values were emitted",
+    "opencode cost is present but zero-valued; no harness supplied a nonzero provider-invoice-like cost in this experiment",
+    "agy cost is absent",
+    "mediated request_human_help invocation compatibility was not semantically exercised because all chains completed without escalation",
+    "no full post-MP22 devin-builder chain was run; devin regression evidence consists of the devin builder container ACP probe, six devin auditor/merger jobs in the validation chains, and the green regression suites"
+  ],
+  "generated_at": "2026-12-24T03:12:13Z",
+  "harness_specific_core_hacks": 0,
+  "regression": {
+    "devin_container_probe": "end_turn with PromptResponse.usage populated",
+    "mp20_economics": "usage raw/summary and economics tables byte-identical; analysis identical except generated_at",
+    "no_network": "PASS",
+    "unittest": "474 tests OK",
+    "validate_sh": "474 tests OK plus no-network PASS"
+  },
+  "schema_version": 1,
+  "validation_matrix": {
+    "agy": {
+      "auth_injection": "host Secret Service OAuth payload materialized by operator helper to transient mode-0600 file, then catalog-declared read-only bind mount; transient file removed after validation",
+      "catalog": "contracts/actors/actor-catalog.agy.v1.json",
+      "chain": {
+        "audit_verdict": "pass",
+        "merge_commit": "d164fad750002f96a727befaecc3b02e9c105864",
+        "merger_verdict": "auto-merge",
+        "outcome": "merged",
+        "pitch_event_id": "daa62e07-7dbd-4905-b13f-54eef14c7b42",
+        "pitch_to_merge_seconds": 135.689,
+        "pr_number": 21,
+        "validated_commit": "6bc96975e960cfa06a781d5951015c8df6cd9211"
+      },
+      "harness_version": "agy 1.6.3",
+      "image": "ai-factory-builder-agy:local",
+      "image_id": "fbde8729612f",
+      "usage": {
+        "cached_read_tokens": 105121,
+        "cached_write_tokens": 0,
+        "cost_honesty": "no native cost field; provider-side marginal cost unavailable in protocol evidence",
+        "input_tokens": 31748,
+        "measurement_basis": "prompt_response_usage",
+        "native_cost_report": null,
+        "output_tokens": 4059,
+        "thought_tokens": 2316,
+        "total_tokens": 140928
+      }
+    },
+    "opencode": {
+      "auth_injection": "catalog-declared read-only bind mount of the harness-native opencode auth.json; no credential value in catalog/image",
+      "catalog": "contracts/actors/actor-catalog.opencode.v1.json",
+      "chain": {
+        "audit_verdict": "pass",
+        "merge_commit": "1629ba07b2fdd4ffd3b0fac5adcd81c59fccce9e",
+        "merger_verdict": "auto-merge",
+        "outcome": "merged",
+        "pitch_event_id": "b7c0aab5-da78-48c4-8224-a949b4a436fe",
+        "pitch_to_merge_seconds": 220.379,
+        "pr_number": 22,
+        "validated_commit": "97e411c00962a76788d2737489788bf1af80b8e2"
+      },
+      "harness_version": "opencode v2.5.1",
+      "image": "ai-factory-builder-opencode:local",
+      "image_id": "3b8e3da6fac4",
+      "usage": {
+        "cached_read_tokens": 225356,
+        "cost_honesty": "native ACP cost report present and explicitly zero; this is protocol-reported cost, not an independently reconciled provider invoice",
+        "input_tokens": 17140,
+        "measurement_basis": "prompt_response_usage",
+        "native_cost_report": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "output_tokens": 2621,
+        "thought_tokens": 2969,
+        "total_tokens": 248086
+      }
+    },
+    "pi-acp": {
+      "auth_injection": "catalog-declared read-only bind mount of the harness-native pi auth.json only",
+      "catalog": "contracts/actors/actor-catalog.pi-acp.v1.json",
+      "chain": {
+        "audit_verdict": "pass",
+        "merge_commit": "0472fdd249f733aaae6e4168f8bf3cece487a06f",
+        "merger_verdict": "auto-merge",
+        "outcome": "merged",
+        "pitch_event_id": "27870776-1c76-47ad-ad74-e998eeae6615",
+        "pitch_to_merge_seconds": 150.267,
+        "pr_number": 23,
+        "validated_commit": "12ec270af7c7bcbf1ae1c2ebd6545bc0015de4fd"
+      },
+      "harness_version": "pi 1.6.1 behind pi-acp 0.0.36",
+      "image": "ai-factory-builder-pi-acp:local",
+      "image_id": "7e96e4caa6ec",
+      "model_selection_evidence": "the final committed catalog intentionally did not mount models.json or the deprecated local LiteLLM key file; dispatcher startup occurred after that revert. The 1,048,576-token context size and pi 1.6.1 default-resolution order strongly indicate the built-in nvidia default model, but the ACP stream does not name the model, so this is inference rather than protocol fact",
+      "usage": {
+        "cost_honesty": "no PromptResponse.usage and no native cost field; provider-side spend unavailable in protocol evidence",
+        "coverage_limitation": "pi-acp did not populate PromptResponse.usage",
+        "measurement_basis": "unavailable",
+        "native_cost_report": null,
+        "usage_update_context_size": 1048576,
+        "usage_update_count": 17,
+        "usage_update_max_used_tokens": 10119
+      }
+    }
+  }
+}

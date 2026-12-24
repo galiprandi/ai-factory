@@ -1,0 +1,14 @@
+{
+  "economics_analysis_comparison": "identical except generated_at timestamp",
+  "economics_tables_comparison": "byte-identical",
+  "economics_tables_sha256_committed": "b4ebefd062bbb782adee0b3d58218df70536af8ea62e0fb830030790abcd5f4a",
+  "economics_tables_sha256_reproduced": "b4ebefd062bbb782adee0b3d58218df70536af8ea62e0fb830030790abcd5f4a",
+  "reproduction_directory_ephemeral": "/tmp/mp22-economics-repro",
+  "schema_version": 1,
+  "usage_extract_comparison": "byte-identical",
+  "usage_raw_sha256_committed": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
+  "usage_raw_sha256_reproduced": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
+  "usage_summary_sha256_committed": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6",
+  "usage_summary_sha256_reproduced": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6",
+  "validated_at": "2026-12-24T03:03:00Z"
+}
