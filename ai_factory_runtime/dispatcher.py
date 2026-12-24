@@ -153,6 +153,93 @@ def job_execution_succeeded(result: JobResult) -> bool:
     return result.outcome == "exited" and (result.exit_code == 0 or result.session_completed)
 
 
+def select_effective_gatekeeper_verdict(
+    documents: list[dict[str, Any]],
+    submission_id: str,
+    expected_types: set[str],
+) -> dict[str, Any] | None:
+    """Select the verdict fact that is the effective terminal judgment for one intake submission.
+
+    Verdict types differ in terminality:
+
+    - ``buildable``/``not-buildable`` verdicts are terminal outcomes of the
+      gatekeeper judgment. Once any of them is bus reality, re-execution is
+      never legitimate recovery: reconciliation folds the first such verdict
+      in bus order into outcome application.
+    - ``uncertain`` verdicts are terminal only while no human has ordered
+      redispatch. The uncertainty intervention offers exactly the resolution
+      "provide guidance and approve re-dispatch of the original submission".
+      The resolution machinery treats an applied resolution as redispatch of
+      the original trigger, so a resolution fact caused by the submission's
+      uncertainty intervention and appearing AFTER the uncertain verdict in
+      bus order supersedes that verdict: the human explicitly ordered a fresh
+      judgment and reconciliation must not short-circuit it. An uncertain
+      verdict without any later resolution (for example an ambiguously
+      published write retried before outcome application) remains effective
+      and reconciles without re-execution.
+
+    Bus order is the causal witness: intervention facts for one submission are
+    subject-idempotent (``gatekeeper-uncertainty/<submission-id>``), so repeat
+    uncertainty generations can share one intervention fact and only ordering
+    distinguishes which resolution supersedes which verdict generation. The
+    first non-superseded verdict in bus order is returned, matching plain
+    first-match scan semantics whenever no supersession exists.
+    """
+
+    verdict_positions: list[tuple[int, dict[str, Any]]] = []
+    intervention_ids: set[str] = set()
+    uncertainty_subject = f"gatekeeper-uncertainty/{submission_id}"
+    normalized_documents: list[dict[str, Any]] = list(documents)
+    for index, document in enumerate(normalized_documents):
+        if not isinstance(document, dict):
+            continue
+        if document.get("type") == INTERVENTION_REQUESTED and document.get("subject") == uncertainty_subject:
+            intervention_id = document.get("id")
+            if isinstance(intervention_id, str):
+                try:
+                    intervention_ids.add(normalize_event_id(intervention_id))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+    for index, document in enumerate(normalized_documents):
+        if not isinstance(document, dict):
+            continue
+        if document.get("type") not in expected_types:
+            continue
+        causation = document.get("causationid")
+        if isinstance(causation, str) and same_uuid(causation, submission_id):
+            verdict_positions.append((index, document))
+    if not verdict_positions:
+        return None
+
+    def resolution_position(index: int, document: dict[str, Any]) -> int | None:
+        if document.get("type") != INTERVENTION_RESOLVED:
+            return None
+        causation = document.get("causationid")
+        if not isinstance(causation, str):
+            return None
+        try:
+            normalized = normalize_event_id(causation)
+        except (ValueError, TypeError, AttributeError):
+            return None
+        if normalized in intervention_ids:
+            return index
+        return None
+
+    resolution_positions = [
+        position
+        for position in (resolution_position(index, document) for index, document in enumerate(normalized_documents) if isinstance(document, dict))
+        if position is not None
+    ]
+    for index, verdict_document in verdict_positions:
+        verdict = verdict_document.get("data", {}).get("verdict")
+        if verdict == "uncertain" and any(position > index for position in resolution_positions):
+            # A human approved re-dispatch after this judgment landed: the
+            # verdict is superseded and must not short-circuit re-execution.
+            continue
+        return verdict_document
+    return None
+
+
 @dataclass(frozen=True)
 class DispatcherConfig:
     topic: str = FACTORY_EVENTS_TOPIC
@@ -446,7 +533,23 @@ class Dispatcher:
             triggering_event = record.get("triggering_event", {})
             actor = self.catalog.actor_for_type(str(triggering_event.get("type", "")))
             expected = self._compatible_completion_types(actor) if actor is not None else set()
-            completions = [event for event in outputs if event.get("type") in expected]
+            if actor is not None and actor.gatekeeper is not None:
+                # Gatekeeper interruption reconciliation shares the lifecycle's
+                # terminality distinction: a superseded uncertain verdict (its
+                # intervention already resolved with re-dispatch approval) is
+                # not terminal proof. Folding it back into escalation would
+                # undo the human's redispatch order exactly when the fresh run
+                # was interrupted; absence of an effective verdict correctly
+                # resumes the incomplete work instead.
+                scanned_documents = [getattr(item, "document", item) for item in self._scan_bus_events()]
+                effective = select_effective_gatekeeper_verdict(
+                    [document for document in scanned_documents if isinstance(document, dict)],
+                    event_id,
+                    expected,
+                )
+                completions = [effective] if effective is not None else []
+            else:
+                completions = [event for event in outputs if event.get("type") in expected]
             if completions:
                 completion = completions[0]
                 gatekeeper_outcome: dict[str, Any] | None = None
@@ -665,6 +768,22 @@ class Dispatcher:
             if isinstance(causation, str) and same_uuid(causation, trigger_id):
                 return document
         return None
+
+    def scan_effective_gatekeeper_verdict(self, actor: ActorEntry, *, causation_id: str) -> dict[str, Any] | None:
+        """Bus scan that selects the effective terminal verdict for one intake submission.
+
+        Unlike plain first-match completion scanning, this distinguishes
+        verdict terminality: a prior ``uncertain`` verdict whose uncertainty
+        intervention was subsequently resolved (human-approved re-dispatch) is
+        superseded and must not short-circuit the fresh execution the human
+        ordered, while positive/negative verdicts and unresolved uncertain
+        verdicts remain effective reconciliation targets.
+        """
+
+        scanned = self._scan_bus_events()
+        documents = [getattr(item, "document", item) for item in scanned]
+        documents = [document for document in documents if isinstance(document, dict)]
+        return select_effective_gatekeeper_verdict(documents, str(causation_id), self._compatible_completion_types(actor))
 
     def _failure_outcome(self, result: JobResult) -> str:
         if job_execution_succeeded(result):
@@ -2066,9 +2185,15 @@ class Dispatcher:
         # Reconcile that reality before any repeated preparation/agent work.
         # This check runs on every gatekeeper execution, not only dispatcher
         # startup, because completion-emission-failed retries otherwise re-enter
-        # here directly from persisted scheduling state.
+        # here directly from persisted scheduling state. Reconciliation must
+        # select the EFFECTIVE verdict, not merely the first one: positive and
+        # negative verdicts are terminal judgments, but an uncertain verdict
+        # whose intervention a human resolved with re-dispatch approval is
+        # superseded — the resolution explicitly ordered a fresh execution and
+        # folding the old judgment back in would make that resolution
+        # impossible to execute.
         try:
-            existing_completion = self.scan_completion(triggering_event, actor, causation_id=event_key)
+            existing_completion = self.scan_effective_gatekeeper_verdict(actor, causation_id=event_key)
         except Exception as error:
             return pre_failure(
                 "completion-reconciliation-failed",
@@ -2901,7 +3026,16 @@ class Dispatcher:
                 # record's own key: for root triggers it is the triggering
                 # event id; for MP-15 correction dispatches it is the
                 # rejecting audit event id the correction is caused by.
-                completion = self.scan_completion(triggering_event, actor, causation_id=str(record["event_id"]))
+                # Gatekeeper verification must select the same EFFECTIVE
+                # verdict the lifecycle reconciliation uses: a superseded
+                # uncertain verdict (human-approved re-dispatch) sits earlier
+                # in bus order than the fresh verdict the re-execution just
+                # published, so plain first-match scanning would re-apply the
+                # old escalation the human explicitly ordered beyond.
+                if actor.gatekeeper is not None:
+                    completion = self.scan_effective_gatekeeper_verdict(actor, causation_id=str(record["event_id"]))
+                else:
+                    completion = self.scan_completion(triggering_event, actor, causation_id=str(record["event_id"]))
             except Exception as error:
                 verification_error = f"completion verification failed closed: {type(error).__name__}: {error}"
         if job_execution_succeeded(result) and completion is not None:
