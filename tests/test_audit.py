@@ -91,6 +91,17 @@ class ChainWalkTest(unittest.TestCase):
         chain = resolve_implementation_chain(i3, [p, i1, a1, i2, a2, i3])
         self.assertEqual(chain["implementation_count"], 3)
 
+    def test_gatekeeper_caused_pitch_is_the_audit_boundary(self):
+        submission = make_event("ai_factory.intake.submitted.v1", 90, data={"title": "x", "work_text": "w"})
+        rejection = make_event("ai_factory.intake.verdict_recorded.v1", 91, caused_by=submission, data={"verdict": "not-buildable"})
+        reentry = make_event("ai_factory.intake.submitted.v1", 92, caused_by=rejection, data={"title": "x", "work_text": "w2"})
+        verdict = make_event("ai_factory.intake.verdict_recorded.v1", 93, caused_by=reentry, data={"verdict": "buildable"})
+        p = make_event("ai_factory.pitch.approved.v1", 1, caused_by=verdict, data={"title": "p", "pitch_text": "pitch body"})
+        i1 = implementation(2, p)
+        chain = resolve_implementation_chain(i1, [submission, rejection, reentry, verdict, p, i1])
+        self.assertEqual(chain["pitch_event"]["id"], p["id"])
+        self.assertEqual(chain["implementation_count"], 1)
+
     def test_broken_chain_missing_causation_fails_closed(self):
         p = pitch(1)
         i1 = implementation(2, p)

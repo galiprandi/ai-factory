@@ -389,6 +389,8 @@ def main() -> int:
             "agreement_rate": max((repeat_verdicts.count(value) for value in set(repeat_verdicts)), default=0) / max(1, len(repeat_verdicts)),
         }
         total_tokens = sum((r.get("usage") or {}).get("total_tokens", 0) for r in case_reports)
+        input_tokens = sum((r.get("usage") or {}).get("input_tokens", 0) for r in case_reports)
+        output_tokens = sum((r.get("usage") or {}).get("output_tokens", 0) for r in case_reports)
         measured_semantic = [r for r in case_reports if (r.get("usage") or {}).get("measured_attempt_count")]
         summary.update(
             {
@@ -412,8 +414,13 @@ def main() -> int:
                 "cost": {
                     "measurement_rule": "sum of ACP PromptResponse usage across gatekeeper attempts for each submission; mechanical-only verdicts are zero-token deterministic records; no fallback estimation",
                     "total_tokens_all_cases": total_tokens,
+                    "input_tokens_all_cases": input_tokens,
+                    "output_tokens_all_cases": output_tokens,
                     "measured_case_count": len(measured_semantic),
                     "mean_total_tokens_per_measured_case": total_tokens / max(1, len(measured_semantic)),
+                    "mean_input_tokens_per_measured_case": input_tokens / max(1, len(measured_semantic)),
+                    "mean_output_tokens_per_measured_case": output_tokens / max(1, len(measured_semantic)),
+                    "token_shape_note": "agy totalTokens includes cached-read context occupancy in this dialect; input/output totals are disclosed separately rather than hidden inside that aggregate",
                     "per_case": {r["case_id"]: r.get("usage") for r in case_reports},
                 },
                 "limitations": [

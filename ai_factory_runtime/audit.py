@@ -94,14 +94,18 @@ def resolve_implementation_chain(
         chain.append(str(current.get("id")))
         if current.get("type") in IMPLEMENTATION_COMPLETED_TYPES:
             implementation_count += 1
+        # The pitch is the audit boundary regardless of whether it was a
+        # governance-rooted event or itself caused by intake-gatekeeper
+        # verdict machinery. Upstream intake history is valuable lineage, but
+        # it is not part of the builder/auditor correction chain.
+        if current.get("type") == PITCH_APPROVED:
+            return {
+                "pitch_event": current,
+                "implementation_count": implementation_count,
+                "chain": chain,
+            }
         causation = current.get("causationid")
         if not isinstance(causation, str):
-            if current.get("type") == PITCH_APPROVED:
-                return {
-                    "pitch_event": current,
-                    "implementation_count": implementation_count,
-                    "chain": chain,
-                }
             raise AuditError(
                 f"causal chain broken at event {current.get('id')} of type {current.get('type')}: "
                 "no causation and not a pitch; refusing to audit against a guessed pitch"
