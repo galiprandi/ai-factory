@@ -150,6 +150,39 @@ class OperationalProjectionTest(unittest.TestCase):
             with self.assertRaises(ProjectionDivergenceError):
                 update_projection(db, replay=replay_bad)
 
+    def test_beyond_retention_facts_are_honestly_marked(self):
+        docs = sample_events()
+        all_messages = [annotated(doc, i) for i, doc in enumerate(docs)]
+
+        def replay_all(topic, **kwargs):
+            yield from all_messages
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "operational.sqlite"
+            update_projection(db, replay=replay_all)
+
+            # Broker retention aged out the first two offsets: replay now only
+            # retains the newest fact. Accumulated history must survive but be
+            # honestly marked as beyond retention, never silently re-verified.
+            def replay_window(topic, **kwargs):
+                yield all_messages[2]
+
+            update_projection(db, replay=replay_window)
+            result = query_range(db)
+            self.assertEqual(result["event_count"], 3)
+            markings = {}
+            for chain in result["chains"].values():
+                for e in chain["events"]:
+                    markings[e["id"]] = e["projection"]["retained_in_broker"]
+            self.assertFalse(markings[docs[0]["id"]])
+            self.assertFalse(markings[docs[1]["id"]])
+            self.assertTrue(markings[docs[2]["id"]])
+            aged = get_chain(db, docs[0]["correlationid"])["events"][0]
+            self.assertIn("beyond current broker retention", aged["projection"]["history_note"])
+            fresh = get_chain(db, docs[2]["correlationid"])["events"][0]
+            self.assertIsNone(fresh["projection"]["history_note"])
+
+
 
 if __name__ == "__main__":
     unittest.main()

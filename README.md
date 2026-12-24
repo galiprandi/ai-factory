@@ -26,6 +26,8 @@ MP-15 closes the quality loop: the Auditor. When the Builder emits `implementati
 
 MP-19 makes this factory repository public as `galiprandi/ai-factory` and exercises self-modification in regime. Repository-owned validation (`validate.sh` plus the GitHub Actions workflow) was introduced as disclosed one-time bootstrap; after that, two small factory-improvement pitches flowed through the same builder → auditor → CI → merger lifecycle on this repository. The first self-modification was arbitrated as an automatic merge; the second was escalated by the merger as infrastructure-significant and integrated only after explicit human review, manual merge, and bus-recorded resolution. During self-modification the running local machinery is never silently mutated in place: remote-main advancement is pulled only at explicit operator sync points with no job container active, actor images are rebuilt only at those points, and dispatcher-resident configuration remains the catalog loaded at process start until a deliberate restart. The round evidence and limitations live in [`.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md`](.factory/evidence/mp19/EXPERIMENT-ACCOUNT.md).
 
+MP-24 makes the factory observable in flight: every actor completion fact born after the change carries the ACP session's protocol metadata verbatim inline (raw pass-through per ADR-001 — unvalidated, unnormalized; content streams never), a persistent SQLite projection consumes the bus and accumulates queryable operational state independent of broker retention, and a Python SDK plus a two-mode CLI (`live` / `range`) expose what is in process and what happened in any window — with emergent actor topology inferred purely from bus evidence, no hardcoded pipeline diagram anywhere.
+
 ## MP-19 self-modification — broken-machinery recovery path
 
 The factory never self-heals. If a self-merge breaks the machinery, the operator is always the recovery agent; no automated rollback exists or is planned.
@@ -359,6 +361,48 @@ The one-shot end-to-end evidence lives under `.factory/evidence/mp15/` (gitignor
 ```
 
 Phases: `positive` audits the existing real PR #2 `implementation.completed` on galiprandi/sudoku through the automated chain (historical bus facts are pre-seeded into the evidence dedup store as already-processed consumer onboarding — they were genuinely processed in MP-14 evidence or earlier; only the audit trigger is new work). `correction` ingests the shaper-authored `.factory/pitches/sudoku-inc-02-hint-system.pitch.md` live and captures the full chain: build, audit, correction cycles, convergence or budget-exhaustion escalation — whichever occurs, honestly. Real agent work takes real wall-clock time; the harness timeouts span hours, not seconds.
+
+## MP-24 operational observability surface
+
+MP-24 makes the running factory consultable without touching the machinery: a persistent projection consumes the event bus, a Python SDK is the query layer, and a thin CLI renders it. The surface is pure observability substrate — no alerting, no anomaly detection, no supervision intelligence, no UI.
+
+### Raw pass-through metadata (ADR-001)
+
+Every actor completion fact emitted after this change (`implementation.completed` v2, `audit.completed` v2, `merge.completed` v2) carries `acp_session_metadata` in its data payload: exactly what the ACP protocol returned on the wire, deep-copied verbatim — the `initialize`, `session/new`, and `session/prompt` result objects plus every metadata-class `session/update` notification params object, unvalidated, unnormalized, unfiltered. The factory transports; interpretation is the consumer's responsibility. If the protocol evolves, the factory requires no change: unknown future update types are metadata by default and flow forward.
+
+**The metadata/content boundary decision** (implemented in `ai_factory_runtime/acp_metadata.py`): the boundary is whole-object by wire-level update type, never field selection inside an object. Content-stream update types — message/thought chunks, tool calls and their updates, plans, compaction summaries, prompt suggestions, session messages, notices — are excluded whole because they carry transcript/reasoning/tool-payload content, which the public-repository hygiene rule keeps out of events. Every other object passes with every key intact; no key inside an included object is ever removed, renamed, or rewritten. Absent metadata stays absent — there is no fabrication and no fallback. The evidence artifact `.factory/evidence/mp24/metadata-boundary-evidence.json` proves the boundary over 12 real captured ACP sessions across four harness dialects (devin, agy, opencode, pi-acp): every captured response object and every captured metadata-update params object is byte-exact-equal to the wire object, and zero content-stream objects appear in captured metadata. The artifact contains only hashes, counts, and equality verdicts — never content.
+
+### Persistent projection
+
+`ai_factory_events/operational.py` implements the projection over SQLite (default path `.factory/projections/operational.sqlite`, gitignored). Every update performs finite replay of the retained bus and verifies overlap byte-for-byte against stored facts: a mismatch is divergence and fails closed with `ProjectionDivergenceError` — the projection can never silently disagree with bus truth. Deleting the database and rebuilding reproduces equivalent state for the retained window; accumulated history beyond broker retention is the one disclosed exception and facts aged out of the broker are honestly marked as beyond-retention history in their projection metadata. Chain execution never depends on the projection: it is a passive consumer.
+
+### Emergent topology
+
+Actor and role topology is inferred purely from bus evidence within the query window. There is no hardcoded pipeline diagram in projection, SDK, or CLI: an actor that never emitted in the window does not appear, and a novel actor role appears in queries with zero configuration change (covered by offline tests in `tests/test_operational.py`).
+
+### CLI — exactly two modes
+
+```sh
+# catch-up replay happens inside every invocation; both modes are thin
+# renderers over the SDK — no query logic lives in the CLI.
+
+# what is in process right now, according to bus facts
+.venv/bin/python scripts/events/operational_cli.py live
+
+# drill down into one chain (full event payloads incl. verbatim metadata)
+.venv/bin/python scripts/events/operational_cli.py live --chain <correlation-id>
+
+# operational history in a UTC window
+.venv/bin/python scripts/events/operational_cli.py range \
+  --start 2026-12-20T00:00:00Z --end 2026-12-24T23:59:59Z
+.venv/bin/python scripts/events/operational_cli.py range --chain <correlation-id>
+```
+
+The SDK (`ai_factory_events.operational`) exposes `update_projection`, `rebuild_projection`, `in_flight`, `query_range`, `get_chain`, and `topology` as the library surface a future UI would consume.
+
+### The in-flight visibility bound — documented finding, not hidden
+
+Mid-job visibility is honestly bounded by what the bus knows. A running actor emits **no intermediate bus facts**: between the dispatch/trigger fact and the terminal completion fact, the bus — and therefore the projection — knows only that work was dispatched and how much time has elapsed since. There is no fine-grained progress signal (no percent, no current tool, no live reasoning) and there cannot be one without changing what actors emit, which is outside this bet. What `live` can honestly show: which chains have bus evidence but no terminal fact, their actors/roles, elapsed time since first/last bus fact, and causal lineage. What it cannot show: actor-internal progress. Completed-work drill-down is rich — the verbatim metadata lands at completion — but in-flight work is `terminal-completion-only` visibility, and job views in the SDK say exactly that.
 
 ## MP-22 harness swapping and generic auth injection
 

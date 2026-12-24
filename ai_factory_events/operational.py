@@ -23,7 +23,7 @@ from ai_factory_events.consumption import ReplayMessage, replay_events
 from ai_factory_events.errors import EventSdkError
 from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC
 
-SCHEMA_VERSION = "mp24-operational-v1"
+SCHEMA_VERSION = "mp24-operational-v2"
 DEFAULT_DATABASE = ".factory/projections/operational.sqlite"
 
 
@@ -88,13 +88,19 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
           valid INTEGER NOT NULL,
           validation_codes TEXT NOT NULL,
           decode_error TEXT,
-          first_seen_unix REAL NOT NULL
+          first_seen_unix REAL NOT NULL,
+          retained INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS facts_time_idx ON facts(time);
         CREATE INDEX IF NOT EXISTS facts_correlation_idx ON facts(correlation_id);
         CREATE INDEX IF NOT EXISTS facts_actor_idx ON facts(actor);
         """
     )
+    row = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+    if row is not None and row[0] != SCHEMA_VERSION:
+        # Derived state is disposable by design: schema evolution drops and
+        # rebuilds from bus truth rather than migrating derived rows.
+        conn.executescript("DELETE FROM facts;")
     conn.execute(
         "INSERT OR REPLACE INTO meta(key,value) VALUES('schema_version',?)",
         (SCHEMA_VERSION,),
@@ -132,8 +138,8 @@ def _insert_or_verify(conn: sqlite3.Connection, row: tuple[Any, ...]) -> str:
         conn.execute(
             """INSERT INTO facts(event_id,topic,partition,offset,type,time,actor,
                correlation_id,causation_id,envelope_json,valid,validation_codes,
-               decode_error,first_seen_unix)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               decode_error,first_seen_unix,retained)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)""",
             row,
         )
         return "inserted"
@@ -148,6 +154,7 @@ def _insert_or_verify(conn: sqlite3.Connection, row: tuple[Any, ...]) -> str:
             f"{existing['topic']}:{existing['partition']}:{existing['offset']} does not match "
             f"retained {row[1]}:{row[2]}:{row[3]} or stored envelope differs; rebuild required"
         )
+    conn.execute("UPDATE facts SET retained=1 WHERE event_id=?", (row[0],))
     return "verified"
 
 
@@ -170,6 +177,7 @@ def update_projection(
     try:
         kwargs = dict(replay_kwargs or {})
         with conn:
+            conn.execute("UPDATE facts SET retained=0")
             for msg in replay(topic, **kwargs):
                 outcome = _insert_or_verify(conn, _message_fact_row(msg))
                 inserted += outcome == "inserted"
@@ -226,7 +234,7 @@ def load_facts(database: str | Path = DEFAULT_DATABASE) -> tuple[dict[str, Any],
     conn = connect(database)
     try:
         rows = conn.execute(
-            "SELECT envelope_json, valid, validation_codes, decode_error FROM facts ORDER BY time, event_id"
+            "SELECT envelope_json, valid, validation_codes, decode_error, retained FROM facts ORDER BY time, event_id"
         ).fetchall()
         result = []
         for row in rows:
@@ -235,6 +243,12 @@ def load_facts(database: str | Path = DEFAULT_DATABASE) -> tuple[dict[str, Any],
                 "valid": bool(row["valid"]),
                 "validation_codes": json.loads(row["validation_codes"]),
                 "decode_error": row["decode_error"],
+                "retained_in_broker": bool(row["retained"]),
+                "history_note": (
+                    None
+                    if row["retained"]
+                    else "beyond current broker retention: accumulated projection history, not re-verifiable against the bus"
+                ),
             }
             result.append(doc)
         return tuple(result)

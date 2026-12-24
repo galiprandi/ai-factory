@@ -1,0 +1,28 @@
+{
+ "all_byte_identical": true,
+ "files": {
+  "behavioral-chains.json": {
+   "byte_identical": true,
+   "committed_sha256": "f0fce02b3f1b7a03a0da62ab8add3146339624bb90bb9e64db904b445b87c504",
+   "reproduced_sha256": "f0fce02b3f1b7a03a0da62ab8add3146339624bb90bb9e64db904b445b87c504"
+  },
+  "behavioral-facts.jsonl": {
+   "byte_identical": true,
+   "committed_sha256": "5053f5d4933c075ea96498e09f26e061295132f8593529c8bf576e5e0d102269",
+   "reproduced_sha256": "5053f5d4933c075ea96498e09f26e061295132f8593529c8bf576e5e0d102269"
+  },
+  "behavioral-surface.md": {
+   "byte_identical": true,
+   "committed_sha256": "c12a04efcfb44e256a140193bd41b0a808566f4827cb6bd205d85fee1f58d330",
+   "reproduced_sha256": "c12a04efcfb44e256a140193bd41b0a808566f4827cb6bd205d85fee1f58d330"
+  },
+  "distillation-manifest.json": {
+   "byte_identical": true,
+   "committed_sha256": "f7bfe9bd008616e811214213856d970abc9f2bb10d78a1cc17bf38d7ab284c5c",
+   "reproduced_sha256": "f7bfe9bd008616e811214213856d970abc9f2bb10d78a1cc17bf38d7ab284c5c"
+  }
+ },
+ "generator": "scripts/distill_behavior.py",
+ "reproduction_output_ephemeral": "/tmp/mp24-mp23-repro",
+ "schema_version": 1
+}
