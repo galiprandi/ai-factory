@@ -1,3 +1,5 @@
+test_early_noise_resolution_before_fresh_verdict_does_not_invalidate_current_checkpoint (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_early_noise_resolution_before_fresh_verdict_does_not_invalidate_current_checkpoint)
+Ordering sharp edge closed causally: a duplicate resolution ordered ... ok
 test_generation_boundary_ordering_semantics (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_generation_boundary_ordering_semantics)
 Pure ordering proof for generation keys: the first resolution after ... ok
 test_post_redispatch_fresh_terminal_verdict_startup_reconciliation_matrix (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_post_redispatch_fresh_terminal_verdict_startup_reconciliation_matrix)
@@ -10,6 +12,8 @@ test_startup_reconciliation_terminal_states_do_not_use_checkpointed_artifacts (t
 Startup trigger × terminal states: when the verdict is already bus ... ok
 test_startup_validate_enforces_single_partition_ordering_invariant (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_startup_validate_enforces_single_partition_ordering_invariant)
 Terminality ordering is meaningful only on a single-partition topic; ... ok
+test_truly_unpublished_graceful_failure_cannot_recover_cleaned_artifact_and_retries_fresh (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_truly_unpublished_graceful_failure_cannot_recover_cleaned_artifact_and_retries_fresh)
+Ordinary retry cell: when the publication truly never reached the bus, ... ok
 test_unpublished_current_generation_checkpoint_recovers_without_rerun (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_unpublished_current_generation_checkpoint_recovers_without_rerun)
 MP-21 protection preserved: crash after artifact capture but before ... ok
 test_ambiguous_negative_publication_reconciles_without_rerun (tests.test_mp25_redispatch_reconciliation.RedispatchReconciliationFaultInjectionTest.test_ambiguous_negative_publication_reconciles_without_rerun)
@@ -29,6 +33,6 @@ test_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger
 test_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation) ... ok
 
 ----------------------------------------------------------------------
-Ran 17 tests in 0.109s
+Ran 19 tests in 0.136s
 
 OK

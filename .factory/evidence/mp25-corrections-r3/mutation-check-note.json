@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "mutation": "temporarily restored ai_factory_runtime/dispatcher.py from round-3 pre-fix audit commit a916f71, ran the two checkpoint/redispatch fault-injection tests, then restored the fixed dispatcher byte-for-byte",
+  "pre_fix_result": "FAILED (failures=2): the exact round-3 reproduction remains escalated instead of succeeded, and the mixed-checkpoint test never reaches fresh runtime call 2",
+  "post_fix_result": "same two tests pass inside tests.test_mp25_checkpoint_terminality; see correction-tests-output.txt",
+  "command_exit_status_pre_fix": 1,
+  "restore_check": "git diff for ai_factory_runtime/dispatcher.py was clean immediately after restoration"
+}
