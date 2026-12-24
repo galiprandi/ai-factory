@@ -52,8 +52,8 @@ class ValidFixtureCorpusTest(unittest.TestCase):
         )
         self.assertEqual(
             len(valid_files),
-            10,
-            "this evidence run expects exactly 10 valid fixtures (4 MP-02 fixture-type fixtures plus the MP-05 pitch.approved fixture, the MP-06 implementation.completed and audit.completed fixtures, the MP-12/13 human_intervention fixtures, and the MP-16/17 merge.completed fixture)",
+            13,
+            "this evidence run expects exactly 13 valid fixtures: the ten pre-MP-24 fixtures plus the three MP-24 v2 completion fixtures",
         )
 
 

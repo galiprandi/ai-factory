@@ -111,6 +111,8 @@ class OperationalProjectionTest(unittest.TestCase):
             self.assertEqual(chain["state"], "completed")
             metadata = chain["events"][-1]["data"]["acp_session_metadata"]
             self.assertEqual(metadata["session/prompt"]["stopReason"], "end_turn")
+            self.assertEqual(chain["jobs"][0]["visibility"], "terminal-completion-only")
+            self.assertEqual(chain["jobs"][0]["acp_session_metadata"], metadata)
 
     def test_range_and_live_are_bus_bounded(self):
         docs = sample_events()

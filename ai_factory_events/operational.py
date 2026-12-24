@@ -396,6 +396,40 @@ def topology(events: Iterable[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+
+def jobs_for_events(events: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Derive bus-visible job observations without inventing internal progress.
+
+    The current factory contract emits completion facts only; there are no
+    job-started or heartbeat facts.  A job row therefore represents the
+    terminal bus-visible evidence of one actor execution.  Its metadata is
+    exposed verbatim when the emitting actor supplied it.  This honesty bound
+    is part of the MP-24 surface rather than hidden by synthetic job state.
+    """
+
+    jobs = []
+    for event in events:
+        if not _terminal(event):
+            continue
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        jobs.append(
+            {
+                "evidence_event_id": event.get("id"),
+                "actor": event.get("actor"),
+                "role": role_for_actor(
+                    event.get("actor") if isinstance(event.get("actor"), str) else None,
+                    event.get("type") if isinstance(event.get("type"), str) else None,
+                ),
+                "completion_type": event.get("type"),
+                "time": event.get("time"),
+                "outcome": data.get("outcome", data.get("verdict", "recorded")),
+                "acp_session_metadata": data.get("acp_session_metadata"),
+                "visibility": "terminal-completion-only",
+            }
+        )
+    return jobs
+
+
 def _chain_json(view: ChainView) -> dict[str, Any]:
     return {
         "correlation_id": view.correlation_id,
@@ -404,6 +438,7 @@ def _chain_json(view: ChainView) -> dict[str, Any]:
         "roles": list(view.roles),
         "first_time": view.first_time,
         "last_time": view.last_time,
+        "jobs": jobs_for_events(view.events),
         "events": [
             {
                 "id": e.get("id"),
