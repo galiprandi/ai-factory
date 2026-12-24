@@ -1,9 +1,9 @@
-"""MP-25 correction fault-injection tests for ambiguous verdict publication.
+"""MP-25 correction fault-injection tests for ambiguous fact publication.
 
 The injection is deliberately honest about the failure being tested: the
-in-memory transport first appends the verdict fact to bus reality and only
-then raises the same class of acknowledgment-timeout error the real publisher
-documents. The dispatcher's real retry, reconciliation, outcome-application,
+in-memory transport first appends the relevant verdict/pitch fact to bus
+reality and only then raises the same class of acknowledgment-timeout error
+the real publisher documents. The dispatcher's real retry, reconciliation, outcome-application,
 store, and event-construction code paths then run unmocked. Test doubles are
 confined to external boundaries that are not under test here (repository
 acquisition, the container runtime, and the network transport itself).
@@ -24,7 +24,7 @@ from ai_factory_runtime.dispatcher import PITCH_APPROVED
 from ai_factory_runtime.gatekeeper import GatekeeperContext, VERDICT_FILENAME
 from ai_factory_runtime.store import DispatcherStore
 
-from tests.test_dispatcher_gatekeeper import fixed_uuid, gatekeeper_actor, submission_event, verdict_event
+from tests.test_dispatcher_gatekeeper import gatekeeper_actor, submission_event, verdict_event
 
 
 class InMemoryBus:
@@ -190,7 +190,6 @@ class AmbiguousPublicationFaultInjectionTest(unittest.TestCase):
                 lifecycle_logs[-1].read_text(encoding="utf-8"),
             )
 
-
     def test_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch(self):
         with tempfile.TemporaryDirectory() as tmp:
             submission = submission_event(number=7331)
@@ -254,6 +253,37 @@ class AmbiguousPublicationFaultInjectionTest(unittest.TestCase):
             self.assertEqual(len(pitches), 1)
             self.assertEqual(pitches[0]["causationid"], first_verdict["id"])
             self.assertEqual(second["pitch_event"]["id"], first["pitch_event"]["id"])
+
+    def test_ambiguous_positive_pitch_write_is_reused_when_outcome_reapplied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            submission = submission_event(number=7341)
+            verdict = verdict_event(submission, "buildable", number=7342)
+            bus = InMemoryBus([submission, verdict])
+
+            class PitchAmbiguousPublisher:
+                def __init__(self):
+                    self.published = []
+                    self.fault_pending = True
+
+                def publish(self, event):
+                    bus.events.append(event)
+                    self.published.append(event)
+                    if event.get("type") == PITCH_APPROVED and self.fault_pending:
+                        self.fault_pending = False
+                        raise EventPublishError(
+                            "injected pitch acknowledgment timeout after broker write; the publish outcome is unknown"
+                        )
+                    return type("Delivery", (), {"topic": "ai-factory.smoke.v1", "partition": 0, "offset": len(bus.events)})()
+
+            publisher = PitchAmbiguousPublisher()
+            dispatcher = make_correction_dispatcher(tmp, bus, publisher, unittest.mock.Mock())
+            with self.assertRaises(EventPublishError):
+                dispatcher._apply_gatekeeper_outcome(submission, verdict, gatekeeper_actor())
+            outcome = dispatcher._apply_gatekeeper_outcome(submission, verdict, gatekeeper_actor())
+            pitches = [event for event in bus.events if event.get("type") == PITCH_APPROVED]
+            self.assertFalse(outcome["pitch_created"])
+            self.assertEqual(len(pitches), 1, "the landed ambiguous pitch write must be bus reality, not a second trigger")
+            self.assertEqual(outcome["pitch_event"]["id"], pitches[0]["id"])
 
     def test_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation(self):
         with tempfile.TemporaryDirectory() as tmp:

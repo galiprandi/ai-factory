@@ -1,8 +1,8 @@
 {
   "dispatcher_sha256": "55d5a3c58591522dd4a10408f5ff78d8d1a3470284c8a61711ca10d1a8e84481",
   "evidence_kind": "mp25 ambiguous publication offline fault injection",
-  "generated_at": "2026-12-24T21:52:02Z",
-  "injection_honesty": "the verdict fact is appended to shared bus reality before EventPublishError is raised, reproducing an acknowledgment timeout whose write actually landed; dispatcher retry/reconciliation/outcome code is not mocked",
+  "generated_at": "2026-12-24T22:00:23Z",
+  "injection_honesty": "the relevant fact is appended to shared bus reality before EventPublishError is raised, reproducing an acknowledgment timeout whose write actually landed; dispatcher retry/reconciliation/outcome code is not mocked",
   "network": "not used; the transport is an append-first/raise-after in-memory fault injector and the normal offline runner separately hard-disables Python network access",
   "scenarios": [
     {
@@ -36,6 +36,15 @@
       "test": "test_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger"
     },
     {
+      "injected_fault": "positive pitch.approved write lands in bus reality, then acknowledgment is reported unknown",
+      "required_observations": [
+        "first outcome application raises the honest publication error",
+        "reapplication observes the landed subject-scoped pitch",
+        "no second pitch.approved is published"
+      ],
+      "test": "test_ambiguous_positive_pitch_write_is_reused_when_outcome_reapplied"
+    },
+    {
       "injected_fault": "bus replay/reconciliation fails before retry work",
       "required_observations": [
         "execution fails closed as completion-reconciliation-failed",
@@ -47,12 +56,12 @@
   ],
   "schema_version": 1,
   "test_module": "tests/test_mp25_ambiguous_publication.py",
-  "test_module_sha256": "cce7a76b251f9532a5d923dbb25512a794732144a2a30b579eda363fc3c926ff",
+  "test_module_sha256": "84a3bca6def41b3e6bf2380818220284ea8496fc62b1629d3091b06a9e9c9407",
   "unittest": {
     "errors": 0,
     "failures": 0,
-    "output": "test_ack_timeout_after_verdict_write_reconciles_bus_before_retry_and_emits_one_pitch (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_ack_timeout_after_verdict_write_reconciles_bus_before_retry_and_emits_one_pitch) ... ok\ntest_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch) ... ok\ntest_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger) ... ok\ntest_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.049s\n\nOK\n",
+    "output": "test_ack_timeout_after_verdict_write_reconciles_bus_before_retry_and_emits_one_pitch (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_ack_timeout_after_verdict_write_reconciles_bus_before_retry_and_emits_one_pitch) ... ok\ntest_ambiguous_positive_pitch_write_is_reused_when_outcome_reapplied (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_ambiguous_positive_pitch_write_is_reused_when_outcome_reapplied) ... ok\ntest_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_publication_that_truly_failed_retries_once_and_still_emits_one_verdict_and_pitch) ... ok\ntest_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_two_independent_positive_verdicts_share_one_submission_scoped_pitch_trigger) ... ok\ntest_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation (tests.test_mp25_ambiguous_publication.AmbiguousPublicationFaultInjectionTest.test_unverifiable_bus_reconciliation_fails_closed_before_agent_or_preparation) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.046s\n\nOK\n",
     "successful": true,
-    "tests_run": 4
+    "tests_run": 5
   }
 }
