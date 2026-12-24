@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:merge.completed.v2",
+  "title": "merge.completed v2 payload",
+  "description": "Strict payload contract for the factory merge fact. The Merger — the factory's last auditor — records that a verified implementation chain was integrated into the target repository's base branch through the credentialed adapter. Required: repository, summary. Optional: branch (the merged delivery branch), merge_commit (the resulting commit on the base branch), commit (the validated head commit that was merged), pr_number, pr_url. v2 is additive: optional acp_session_metadata carries raw protocol-level ACP session metadata verbatim; consumers, never the factory emission path, interpret it.",
+  "type": "object",
+  "required": [
+    "repository",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "merge_commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pr_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pr_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "acp_session_metadata": {
+      "description": "Raw protocol-level ACP session metadata exactly as returned on the ACP wire, bounded to metadata and excluding content streams. The factory performs no validation, normalization, filtering, field selection, estimation, or fallback inside this object; absence stays absent.",
+      "type": "object"
+    }
+  }
+}

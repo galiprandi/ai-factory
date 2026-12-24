@@ -38,7 +38,11 @@ REPO_SUBDIR = "repo"
 MAX_IMPLEMENTATION_RUNS = 3
 
 IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
+IMPLEMENTATION_COMPLETED_V2 = "ai_factory.implementation.completed.v2"
+IMPLEMENTATION_COMPLETED_TYPES = frozenset({IMPLEMENTATION_COMPLETED, IMPLEMENTATION_COMPLETED_V2})
 AUDIT_COMPLETED = "ai_factory.audit.completed.v1"
+AUDIT_COMPLETED_V2 = "ai_factory.audit.completed.v2"
+AUDIT_COMPLETED_TYPES = frozenset({AUDIT_COMPLETED, AUDIT_COMPLETED_V2})
 PITCH_APPROVED = "ai_factory.pitch.approved.v1"
 
 
@@ -88,7 +92,7 @@ def resolve_implementation_chain(
     current = implementation_event
     for _step in range(100):
         chain.append(str(current.get("id")))
-        if current.get("type") == IMPLEMENTATION_COMPLETED:
+        if current.get("type") in IMPLEMENTATION_COMPLETED_TYPES:
             implementation_count += 1
         causation = current.get("causationid")
         if not isinstance(causation, str):

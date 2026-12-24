@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-22 deploy-time validation catalog selecting pi-acp as builder while auditor and merger remain devin. Harness selection is a catalog choice because the catalog uniqueness invariant permits exactly one actor per event type. Authentication locations are declarative runtime injection configuration and carry no credential values.",
+  "description": "MP-22 deploy-time validation catalog selecting pi-acp as builder while auditor and merger remain devin. Harness selection is a catalog choice because the catalog uniqueness invariant permits exactly one actor per event type. Authentication locations are declarative runtime injection configuration and carry no credential values. MP-24: completion emission evolves additively to v2 while v1 inputs remain accepted for compatibility.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -30,7 +30,7 @@
         "ai_factory.pitch.approved.v1"
       ],
       "expected_completion_fact_types": [
-        "ai_factory.implementation.completed.v1"
+        "ai_factory.implementation.completed.v2"
       ],
       "runtime": {
         "image": "ai-factory-builder-pi-acp:local",
@@ -61,10 +61,11 @@
       "catalog_identity": "auditor.devin.v1",
       "actor_identity_suffix": "auditor.devin",
       "reacts_to": [
-        "ai_factory.implementation.completed.v1"
+        "ai_factory.implementation.completed.v1",
+        "ai_factory.implementation.completed.v2"
       ],
       "expected_completion_fact_types": [
-        "ai_factory.audit.completed.v1"
+        "ai_factory.audit.completed.v2"
       ],
       "runtime": {
         "image": "ai-factory-auditor-devin:local",
@@ -94,10 +95,11 @@
       "catalog_identity": "merger.devin.v1",
       "actor_identity_suffix": "merger.devin",
       "reacts_to": [
-        "ai_factory.audit.completed.v1"
+        "ai_factory.audit.completed.v1",
+        "ai_factory.audit.completed.v2"
       ],
       "expected_completion_fact_types": [
-        "ai_factory.merge.completed.v1"
+        "ai_factory.merge.completed.v2"
       ],
       "runtime": {
         "image": "ai-factory-merger-devin:local",

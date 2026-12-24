@@ -34,8 +34,14 @@ CHECKS_FILENAME = "checks.json"
 REPO_SUBDIR = "repo"
 
 IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
+IMPLEMENTATION_COMPLETED_V2 = "ai_factory.implementation.completed.v2"
+IMPLEMENTATION_COMPLETED_TYPES = frozenset({IMPLEMENTATION_COMPLETED, IMPLEMENTATION_COMPLETED_V2})
 AUDIT_COMPLETED = "ai_factory.audit.completed.v1"
+AUDIT_COMPLETED_V2 = "ai_factory.audit.completed.v2"
+AUDIT_COMPLETED_TYPES = frozenset({AUDIT_COMPLETED, AUDIT_COMPLETED_V2})
 MERGE_COMPLETED = "ai_factory.merge.completed.v1"
+MERGE_COMPLETED_V2 = "ai_factory.merge.completed.v2"
+MERGE_COMPLETED_TYPES = frozenset({MERGE_COMPLETED, MERGE_COMPLETED_V2})
 PITCH_APPROVED = "ai_factory.pitch.approved.v1"
 
 # Bounded re-verification of pending/missing checks: the merger never fires
@@ -146,7 +152,7 @@ def verify_pass_correlation(
         raise MergerError(
             f"audit causation event {causation} is not visible in the bus replay; failing closed"
         )
-    if implementation_event.get("type") != IMPLEMENTATION_COMPLETED:
+    if implementation_event.get("type") not in IMPLEMENTATION_COMPLETED_TYPES:
         raise MergerError(
             f"audit causation event is of type {implementation_event.get('type')}, "
             f"expected {IMPLEMENTATION_COMPLETED}; cross-chain correlation refused"
@@ -188,19 +194,19 @@ def find_already_integrated_merge(
     if not pitch_id:
         return None
     for event in events:
-        if not isinstance(event, dict) or event.get("type") != MERGE_COMPLETED:
+        if not isinstance(event, dict) or event.get("type") not in MERGE_COMPLETED_TYPES:
             continue
         causation = event.get("causationid")
         if not isinstance(causation, str):
             continue
         audit = indexed.get(causation)
-        if not isinstance(audit, dict) or audit.get("type") != AUDIT_COMPLETED:
+        if not isinstance(audit, dict) or audit.get("type") not in AUDIT_COMPLETED_TYPES:
             continue
         implementation_causation = audit.get("causationid")
         if not isinstance(implementation_causation, str):
             continue
         implementation = indexed.get(implementation_causation)
-        if not isinstance(implementation, dict) or implementation.get("type") != IMPLEMENTATION_COMPLETED:
+        if not isinstance(implementation, dict) or implementation.get("type") not in IMPLEMENTATION_COMPLETED_TYPES:
             continue
         try:
             chain = resolve_implementation_chain(implementation, events)

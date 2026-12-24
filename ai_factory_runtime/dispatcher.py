@@ -78,15 +78,30 @@ DISPATCHER_ACTOR = "urn:ai-factory:actor:dispatcher"
 RUNTIME_SOURCE = "urn:ai-factory:producer:actor-runtime"
 INTERVENTION_REQUESTED = "ai_factory.human_intervention.requested.v1"
 INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
-IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
-AUDIT_COMPLETED = "ai_factory.audit.completed.v1"
-MERGE_COMPLETED = "ai_factory.merge.completed.v1"
+IMPLEMENTATION_COMPLETED_V1 = "ai_factory.implementation.completed.v1"
+AUDIT_COMPLETED_V1 = "ai_factory.audit.completed.v1"
+MERGE_COMPLETED_V1 = "ai_factory.merge.completed.v1"
+IMPLEMENTATION_COMPLETED_V2 = "ai_factory.implementation.completed.v2"
+AUDIT_COMPLETED_V2 = "ai_factory.audit.completed.v2"
+MERGE_COMPLETED_V2 = "ai_factory.merge.completed.v2"
+# MP-24 emission contract: newly produced completion facts use the additive
+# v2 payload contract so raw ACP session metadata has a versioned home.  v1
+# remains accepted everywhere for historical and externally produced facts.
+IMPLEMENTATION_COMPLETED = IMPLEMENTATION_COMPLETED_V2
+AUDIT_COMPLETED = AUDIT_COMPLETED_V2
+MERGE_COMPLETED = MERGE_COMPLETED_V2
+IMPLEMENTATION_COMPLETED_TYPES = frozenset({IMPLEMENTATION_COMPLETED_V1, IMPLEMENTATION_COMPLETED_V2})
+AUDIT_COMPLETED_TYPES = frozenset({AUDIT_COMPLETED_V1, AUDIT_COMPLETED_V2})
+MERGE_COMPLETED_TYPES = frozenset({MERGE_COMPLETED_V1, MERGE_COMPLETED_V2})
 ALLOWED_DISPATCH_TOPICS = frozenset({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC})
 # Caused facts that prove a trigger has already been processed. The bus itself
 # is the cross-restart, cross-consumer-group dedup witness; the local store is
 # retry scheduling state, not the only idempotence boundary.
 CAUSED_OUTPUT_FACT_TYPES = frozenset(
-    {INTERVENTION_REQUESTED, IMPLEMENTATION_COMPLETED, AUDIT_COMPLETED, MERGE_COMPLETED}
+    {INTERVENTION_REQUESTED}
+    | IMPLEMENTATION_COMPLETED_TYPES
+    | AUDIT_COMPLETED_TYPES
+    | MERGE_COMPLETED_TYPES
 )
 
 
@@ -736,6 +751,7 @@ class Dispatcher:
             started_at=float(runtime_checkpoint.get("started_at_unix") or runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
             finished_at=float(runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
             session_completed=True,
+            acp_session_metadata=runtime_checkpoint.get("acp_session_metadata") if isinstance(runtime_checkpoint.get("acp_session_metadata"), dict) else None,
         )
         return context, result, lifecycle, lifecycle_path
 
@@ -817,6 +833,7 @@ class Dispatcher:
             started_at=float(runtime_checkpoint.get("started_at_unix") or runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
             finished_at=float(runtime_checkpoint.get("checkpoint_updated_at_unix") or self._now()),
             session_completed=True,
+            acp_session_metadata=runtime_checkpoint.get("acp_session_metadata") if isinstance(runtime_checkpoint.get("acp_session_metadata"), dict) else None,
         )
         return context, result, lifecycle, lifecycle_path
 
@@ -1020,6 +1037,11 @@ class Dispatcher:
                 "repository": receipt["repository"],
                 "branch": receipt["branch"],
                 "commit": receipt["head_sha"],
+                **(
+                    {"acp_session_metadata": result.acp_session_metadata}
+                    if result.acp_session_metadata is not None
+                    else {}
+                ),
             },
         )
         mark_lifecycle("implementation-completion-publication-started", completion_event_id=completion["id"])
@@ -1649,6 +1671,11 @@ class Dispatcher:
                 "commit": commit,
                 "pr_number": int(merge["pr_number"]),
                 "pr_url": str(merge["pr_url"] or ""),
+                **(
+                    {"acp_session_metadata": result.acp_session_metadata}
+                    if result.acp_session_metadata is not None
+                    else {}
+                ),
             },
         )
         try:
@@ -2054,6 +2081,11 @@ class Dispatcher:
                 "verdict": document["verdict"],
                 "findings": document["findings"].strip(),
                 "commit": context.commit,
+                **(
+                    {"acp_session_metadata": result.acp_session_metadata}
+                    if result.acp_session_metadata is not None
+                    else {}
+                ),
             },
         )
         mark_lifecycle("audit-completion-publication-started", completion_event_id=completion["id"])

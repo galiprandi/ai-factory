@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-12/13 fixture entry, the MP-14 production builder entry, the MP-15 auditor entry, and the MP-16/17 merger entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper; the auditor reacts to implementation.completed facts and emits validated audit.completed verdicts; the merger reacts to audit.completed pass facts, arbitrates integration risk, and executes or escalates the merge. Factory improvement 02 sets the auditor memory limit to 3g as a bounded response to the journalized auditor exit -9 resource-pressure evidence; the builder remains at 2g because no builder memory-pressure evidence exists. Runtime authentication injection is declarative and generic: catalog entries carry host credential locations and non-secret environment only; the core runtime mounts them read-only without harness-named conditionals.",
+  "description": "MP-12/13 fixture entry, the MP-14 production builder entry, the MP-15 auditor entry, and the MP-16/17 merger entry. The builder reacts to approved pitches and delivers through the git lifecycle wrapper; the auditor reacts to implementation.completed facts and emits validated audit.completed verdicts; the merger reacts to audit.completed pass facts, arbitrates integration risk, and executes or escalates the merge. Factory improvement 02 sets the auditor memory limit to 3g as a bounded response to the journalized auditor exit -9 resource-pressure evidence; the builder remains at 2g because no builder memory-pressure evidence exists. Runtime authentication injection is declarative and generic: catalog entries carry host credential locations and non-secret environment only; the core runtime mounts them read-only without harness-named conditionals. MP-24: completion emission evolves additively to v2 while v1 inputs remain accepted for compatibility.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -30,7 +30,7 @@
         "ai_factory.pitch.approved.v1"
       ],
       "expected_completion_fact_types": [
-        "ai_factory.implementation.completed.v1"
+        "ai_factory.implementation.completed.v2"
       ],
       "runtime": {
         "image": "ai-factory-builder-devin:local",
@@ -64,10 +64,11 @@
       "catalog_identity": "auditor.devin.v1",
       "actor_identity_suffix": "auditor.devin",
       "reacts_to": [
-        "ai_factory.implementation.completed.v1"
+        "ai_factory.implementation.completed.v1",
+        "ai_factory.implementation.completed.v2"
       ],
       "expected_completion_fact_types": [
-        "ai_factory.audit.completed.v1"
+        "ai_factory.audit.completed.v2"
       ],
       "runtime": {
         "image": "ai-factory-auditor-devin:local",
@@ -97,10 +98,11 @@
       "catalog_identity": "merger.devin.v1",
       "actor_identity_suffix": "merger.devin",
       "reacts_to": [
-        "ai_factory.audit.completed.v1"
+        "ai_factory.audit.completed.v1",
+        "ai_factory.audit.completed.v2"
       ],
       "expected_completion_fact_types": [
-        "ai_factory.merge.completed.v1"
+        "ai_factory.merge.completed.v2"
       ],
       "runtime": {
         "image": "ai-factory-merger-devin:local",

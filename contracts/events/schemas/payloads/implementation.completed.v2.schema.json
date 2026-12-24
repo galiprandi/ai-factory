@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:implementation.completed.v2",
+  "title": "implementation.completed v2 payload",
+  "description": "Strict payload contract for the factory implementation fact. A Builder — manual or automated — records that implementation work for an approved pitch reached a terminal outcome. Required: outcome (completed|blocked), summary, repository. Optional: commit, branch. v2 is additive: optional acp_session_metadata carries raw protocol-level ACP session metadata verbatim; consumers, never the factory emission path, interpret it.",
+  "type": "object",
+  "required": [
+    "outcome",
+    "summary",
+    "repository"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "blocked"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "acp_session_metadata": {
+      "description": "Raw protocol-level ACP session metadata exactly as returned on the ACP wire, bounded to metadata and excluding content streams. The factory performs no validation, normalization, filtering, field selection, estimation, or fallback inside this object; absence stays absent.",
+      "type": "object"
+    }
+  }
+}

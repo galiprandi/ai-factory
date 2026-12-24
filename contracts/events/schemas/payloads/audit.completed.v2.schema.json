@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:audit.completed.v2",
+  "title": "audit.completed v2 payload",
+  "description": "Strict payload contract for the factory audit fact. An Auditor — manual or automated — records the terminal verdict of an independent audit of an implementation.completed fact. Required: verdict (pass|reject), findings. Optional: commit (the commit state audited). v2 is additive: optional acp_session_metadata carries raw protocol-level ACP session metadata verbatim; consumers, never the factory emission path, interpret it.",
+  "type": "object",
+  "required": [
+    "verdict",
+    "findings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "reject"
+      ]
+    },
+    "findings": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "acp_session_metadata": {
+      "description": "Raw protocol-level ACP session metadata exactly as returned on the ACP wire, bounded to metadata and excluding content streams. The factory performs no validation, normalization, filtering, field selection, estimation, or fallback inside this object; absence stays absent.",
+      "type": "object"
+    }
+  }
+}

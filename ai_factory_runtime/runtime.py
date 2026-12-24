@@ -16,6 +16,7 @@ from typing import Any
 import acp
 from acp.schema import Implementation, McpServerStdio, TextContentBlock
 
+from ai_factory_runtime.acp_metadata import RawAcpSessionMetadataCapture
 from ai_factory_runtime.catalog import ActorEntry, AuthMountSpec
 from ai_factory_runtime.delivery import CONTAINER_WORKDIR, DeliveryContext, build_prompt
 from ai_factory_runtime.usage import acp_json_value, build_usage_accounting
@@ -47,6 +48,11 @@ class JobResult:
     # teardown. A negative/nonzero teardown exit after that point is truthful
     # process evidence, but it is not a session failure.
     session_completed: bool = False
+    # MP-24: raw protocol-level session metadata captured at the ACP wire
+    # boundary.  The dispatcher passes this object through verbatim when it
+    # emits completion facts; None means the session produced no capturable
+    # metadata and never receives a fabricated substitute.
+    acp_session_metadata: dict[str, Any] | None = None
 
 
 def write_json_atomic(
@@ -464,8 +470,11 @@ class AcpDockerRuntime:
     ) -> dict[str, Any]:
         client = RecordingClient()
         protocol_messages: list[dict[str, Any]] = []
+        raw_metadata_capture = RawAcpSessionMetadataCapture()
 
         def observer(event: Any) -> None:
+            direction = getattr(event.direction, "value", str(event.direction))
+            raw_metadata_capture.observe(str(direction), event.message)
             protocol_messages.append(
                 {
                     "direction": str(event.direction),
@@ -509,6 +518,7 @@ class AcpDockerRuntime:
                 "error": failure,
                 "docker_command": [command, *args],
                 "protocol_result": protocol_result,
+                "acp_session_metadata": raw_metadata_capture.metadata(),
                 "usage_accounting": current_usage_accounting(),
                 "protocol_message_count": len(protocol_messages),
                 "protocol_methods": [
@@ -677,6 +687,7 @@ class AcpDockerRuntime:
             "error": failure,
             "docker_command": [command, *args],
             "protocol_result": protocol_result,
+            "acp_session_metadata": raw_metadata_capture.metadata(),
             "usage_accounting": usage_accounting,
             "protocol_message_count": len(protocol_messages),
             "protocol_methods": [
@@ -739,6 +750,7 @@ class AcpDockerRuntime:
                 "error": f"runtime implementation failed: {type(error).__name__}: {error}",
                 "protocol_exchanges": [],
                 "session_updates": [],
+                "acp_session_metadata": None,
                 "usage_accounting": build_usage_accounting(None, []),
                 "container_stderr": "",
             }
@@ -772,4 +784,5 @@ class AcpDockerRuntime:
             started_at=started,
             finished_at=finished,
             session_completed=bool(details.get("session_completed")),
+            acp_session_metadata=details.get("acp_session_metadata") if isinstance(details.get("acp_session_metadata"), dict) else None,
         )
