@@ -17,7 +17,7 @@ class ActorCatalogTest(unittest.TestCase):
     def test_repository_catalog_has_fixture_echo_and_mp14_builder_entries(self):
         catalog = load_actor_catalog(CATALOG_PATH)
         self.assertEqual(catalog.catalog_version, 1)
-        self.assertEqual(len(catalog.actors), 4)
+        self.assertEqual(len(catalog.actors), 5)
         actor = catalog.actors[0]
         self.assertEqual(actor.catalog_identity, "fixture.echo.v1")
         self.assertEqual(actor.actor_identity_suffix, "fixture.echo")
@@ -54,6 +54,16 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertIsNone(merger.git)
         self.assertIsNone(merger.audit)
         self.assertIsNotNone(merger.merger)
+        gatekeeper = catalog.actors[4]
+        self.assertEqual(gatekeeper.catalog_identity, "gatekeeper.devin.v1")
+        self.assertEqual(gatekeeper.reacts_to, ("ai_factory.intake.submitted.v1",))
+        self.assertEqual(gatekeeper.expected_completion_fact_types, ("ai_factory.intake.verdict_recorded.v1",))
+        self.assertEqual(gatekeeper.runtime.image, "ai-factory-gatekeeper-devin:local")
+        self.assertEqual(gatekeeper.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
+        self.assertIsNone(gatekeeper.git)
+        self.assertIsNone(gatekeeper.audit)
+        self.assertIsNone(gatekeeper.merger)
+        self.assertIsNotNone(gatekeeper.gatekeeper)
 
     def test_generic_runtime_auth_injection_schema_is_loaded(self):
         catalog = load_actor_catalog(CATALOG_PATH)

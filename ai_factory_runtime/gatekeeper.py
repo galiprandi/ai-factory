@@ -53,7 +53,7 @@ class GatekeeperContext:
 
 
 _PATH_REFERENCE_RE = re.compile(
-    r"(?<![\w./-])([A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})(?![\w./-])"
+    r"(?<![\w./-])([A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})(?![\w/-])"
 )
 _EXISTING_HINT_RE = re.compile(r"\b(existing|modify|update|edit|change|refactor|inspect|in|inside|from)\b", re.IGNORECASE)
 _CREATION_HINT_RE = re.compile(r"\b(create|add|introduce|new|write|generate)\b", re.IGNORECASE)
