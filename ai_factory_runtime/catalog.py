@@ -85,6 +85,21 @@ class MergerSpec:
 
 
 @dataclass(frozen=True)
+class GatekeeperSpec:
+    """MP-25 catalog schema extension: declares an actor the intake gatekeeper.
+
+    Presence of this spec switches the job lifecycle to the intake wrapper:
+    repository-state acquisition -> deterministic mechanical checks ->
+    containerized semantic buildability judgment only when needed ->
+    mechanical verdict validation -> intake verdict emission and, for
+    buildable verdicts, deterministic transposition into the pre-existing
+    pitch.approved build-chain entry. The spec carries no semantic
+    configuration; it is a lifecycle marker. Unknown fields are rejected
+    fail-closed.
+    """
+
+
+@dataclass(frozen=True)
 class AuditSpec:
     """MP-15 catalog schema extension: declares an actor an auditor.
 
@@ -106,6 +121,7 @@ class ActorEntry:
     git: GitDeliverySpec | None = None
     audit: AuditSpec | None = None
     merger: MergerSpec | None = None
+    gatekeeper: GatekeeperSpec | None = None
 
     @property
     def actor_urn(self) -> str:
@@ -200,7 +216,7 @@ def load_actor_catalog(
             "expected_completion_fact_types",
             "runtime",
         }
-        allowed_actor = required_actor | {"git", "audit", "merger"}
+        allowed_actor = required_actor | {"git", "audit", "merger", "gatekeeper"}
         unknown_actor = sorted(set(actor_doc) - allowed_actor)
         if unknown_actor:
             _fail(catalog_path, f"{label} has unknown fields: {', '.join(unknown_actor)}")
@@ -314,13 +330,21 @@ def load_actor_catalog(
             if git_spec is not None:
                 _fail(catalog_path, f"{label} cannot be both git-enabled and an auditor")
             audit_spec = AuditSpec()
+        gatekeeper_spec: GatekeeperSpec | None = None
+        if "gatekeeper" in actor_doc:
+            gatekeeper_doc = _required_object(actor_doc["gatekeeper"], f"{label}.gatekeeper", catalog_path)
+            if gatekeeper_doc:
+                _fail(catalog_path, f"{label}.gatekeeper carries unknown fields: {', '.join(sorted(gatekeeper_doc))}")
+            if git_spec is not None or audit_spec is not None:
+                _fail(catalog_path, f"{label} cannot combine the gatekeeper lifecycle with git/audit lifecycles")
+            gatekeeper_spec = GatekeeperSpec()
         merger_spec: MergerSpec | None = None
         if "merger" in actor_doc:
             merger_doc = _required_object(actor_doc["merger"], f"{label}.merger", catalog_path)
             if merger_doc:
                 _fail(catalog_path, f"{label}.merger carries unknown fields: {', '.join(sorted(merger_doc))}")
-            if git_spec is not None or audit_spec is not None:
-                _fail(catalog_path, f"{label} cannot combine the merger lifecycle with git/audit lifecycles")
+            if git_spec is not None or audit_spec is not None or gatekeeper_spec is not None:
+                _fail(catalog_path, f"{label} cannot combine the merger lifecycle with git/audit/gatekeeper lifecycles")
             merger_spec = MergerSpec()
 
         actors.append(
@@ -332,6 +356,7 @@ def load_actor_catalog(
                 git=git_spec,
                 audit=audit_spec,
                 merger=merger_spec,
+                gatekeeper=gatekeeper_spec,
                 runtime=RuntimeSpec(
                     image=image,
                     command=command,
