@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+  "title": "intake.verdict_recorded v1 payload",
+  "description": "Strict payload contract for an intake gatekeeper buildability verdict. Negative and uncertain verdicts must carry specific actionable structured feedback. The verdict never represents intention, value, priority, or product-merit judgment. Optional acp_session_metadata is verbatim protocol metadata under the factory pass-through boundary.",
+  "type": "object",
+  "required": [
+    "verdict",
+    "summary",
+    "feedback",
+    "mechanical_checks",
+    "submission_title",
+    "target_repository",
+    "base_branch",
+    "base_commit"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "buildable",
+        "not-buildable",
+        "uncertain"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "feedback": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "message",
+          "action"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "missing-requirement",
+              "repo-mismatch",
+              "contradiction",
+              "ambiguity",
+              "mechanical-mismatch",
+              "uncertainty",
+              "positive-evidence"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "mechanical_checks": {
+      "type": "object",
+      "required": [
+        "input_characters",
+        "explicit_references",
+        "hard_failures"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input_characters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "explicit_references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "exists"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "exists": {
+                "type": "boolean"
+              },
+              "assumption": {
+                "type": "string",
+                "enum": [
+                  "existing",
+                  "unknown"
+                ]
+              }
+            }
+          }
+        },
+        "hard_failures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "submission_title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "acp_session_metadata": {
+      "description": "Raw protocol-level ACP session metadata exactly as returned on the ACP wire, bounded to metadata and excluding content streams. The factory performs no validation, normalization, filtering, field selection, estimation, or fallback inside this object; absence stays absent.",
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "enum": [
+              "not-buildable",
+              "uncertain"
+            ]
+          }
+        },
+        "required": [
+          "verdict"
+        ]
+      },
+      "then": {
+        "properties": {
+          "feedback": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
+}

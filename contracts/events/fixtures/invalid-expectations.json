@@ -1,254 +1,7 @@
 {
-  "expectation_version": 1,
   "description": "Expected semantic failure codes for every invalid fixture event. Directory membership already requires rejection; required_codes make the expected rejection class explicit.",
+  "expectation_version": 1,
   "expectations": {
-    "missing-required-specversion.json": {
-      "covers": "missing required CloudEvents attribute",
-      "required_codes": [
-        "required-specversion-missing"
-      ]
-    },
-    "malformed-id.json": {
-      "covers": "malformed id",
-      "required_codes": [
-        "id-malformed"
-      ]
-    },
-    "malformed-source.json": {
-      "covers": "malformed source",
-      "required_codes": [
-        "source-malformed"
-      ]
-    },
-    "malformed-actor.json": {
-      "covers": "malformed actor",
-      "required_codes": [
-        "actor-malformed"
-      ]
-    },
-    "malformed-type.json": {
-      "covers": "malformed type",
-      "required_codes": [
-        "type-malformed"
-      ]
-    },
-    "missing-time.json": {
-      "covers": "missing time",
-      "required_codes": [
-        "required-time-missing"
-      ]
-    },
-    "malformed-time.json": {
-      "covers": "malformed time",
-      "required_codes": [
-        "time-malformed"
-      ]
-    },
-    "non-utc-time.json": {
-      "covers": "non-UTC or non-canonical time offset",
-      "required_codes": [
-        "time-not-canonical-utc"
-      ]
-    },
-    "non-leap-second.json": {
-      "covers": "time-second 60 on a date without a positive UTC leap-second insertion",
-      "required_codes": [
-        "time-invalid-leap-second"
-      ]
-    },
-    "wrong-datacontenttype.json": {
-      "covers": "wrong datacontenttype",
-      "required_codes": [
-        "datacontenttype-invalid"
-      ]
-    },
-    "missing-dataschema.json": {
-      "covers": "missing dataschema",
-      "required_codes": [
-        "required-dataschema-missing"
-      ]
-    },
-    "type-dataschema-mismatch.json": {
-      "covers": "type/dataschema mismatch",
-      "required_codes": [
-        "type-dataschema-mismatch"
-      ]
-    },
-    "missing-correlationid.json": {
-      "covers": "missing correlationid",
-      "required_codes": [
-        "required-correlationid-missing"
-      ]
-    },
-    "malformed-correlationid.json": {
-      "covers": "malformed correlationid",
-      "required_codes": [
-        "correlationid-malformed"
-      ]
-    },
-    "malformed-causationid.json": {
-      "covers": "malformed causationid",
-      "required_codes": [
-        "causationid-malformed"
-      ]
-    },
-    "causationid-equal-id.json": {
-      "covers": "causationid equal to id",
-      "required_codes": [
-        "causationid-equals-id"
-      ]
-    },
-    "empty-subject.json": {
-      "covers": "empty subject when present",
-      "required_codes": [
-        "subject-empty"
-      ]
-    },
-    "missing-data.json": {
-      "covers": "missing data",
-      "required_codes": [
-        "required-data-missing"
-      ]
-    },
-    "non-object-data.json": {
-      "covers": "non-object data",
-      "required_codes": [
-        "data-not-object"
-      ]
-    },
-    "duplicate-envelope-member.json": {
-      "covers": "duplicate envelope object members with equal and different duplicate values",
-      "required_codes": [
-        "duplicate-envelope-member"
-      ]
-    },
-    "duplicate-payload-member.json": {
-      "covers": "duplicate payload object members with equal and different duplicate values",
-      "required_codes": [
-        "duplicate-payload-member"
-      ]
-    },
-    "malformed-extension-name.json": {
-      "covers": "malformed extension attribute name",
-      "required_codes": [
-        "extension-name-malformed"
-      ]
-    },
-    "unsupported-extension-object.json": {
-      "covers": "unsupported extension object value",
-      "required_codes": [
-        "extension-value-unsupported"
-      ]
-    },
-    "unsupported-extension-array.json": {
-      "covers": "unsupported extension array value",
-      "required_codes": [
-        "extension-value-unsupported"
-      ]
-    },
-    "unsupported-extension-null.json": {
-      "covers": "unsupported extension null value",
-      "required_codes": [
-        "extension-value-unsupported"
-      ]
-    },
-    "data-base64.json": {
-      "covers": "data_base64 is forbidden",
-      "required_codes": [
-        "data-base64-forbidden"
-      ]
-    },
-    "unknown-payload-field.json": {
-      "covers": "unknown payload field",
-      "required_codes": [
-        "payload-unknown-field"
-      ]
-    },
-    "unregistered-event-type.json": {
-      "covers": "unregistered event type",
-      "required_codes": [
-        "unregistered-event-type"
-      ]
-    },
-    "year-zero-time.json": {
-      "covers": "year 0000 rejected by the factory time profile",
-      "required_codes": [
-        "time-malformed"
-      ]
-    },
-    "subject-control-character.json": {
-      "covers": "subject containing a control character disallowed for CloudEvents String-typed context attributes",
-      "required_codes": [
-        "subject-invalid-characters"
-      ]
-    },
-    "subject-unpaired-surrogate.json": {
-      "covers": "subject containing an escaped unpaired surrogate disallowed for CloudEvents String-typed context attributes",
-      "required_codes": [
-        "subject-invalid-characters"
-      ]
-    },
-    "pitch-approved-missing-title.json": {
-      "covers": "pitch.approved payload missing required title",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
-    "pitch-approved-missing-pitch-text.json": {
-      "covers": "pitch.approved payload missing required pitch_text",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
-    "pitch-approved-empty-title.json": {
-      "covers": "pitch.approved payload with empty title",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
-    "pitch-approved-empty-pitch-text.json": {
-      "covers": "pitch.approved payload with empty pitch_text",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
-    "pitch-approved-extra-field.json": {
-      "covers": "pitch.approved payload with an unknown additional field",
-      "required_codes": [
-        "payload-unknown-field"
-      ]
-    },
-    "pitch-approved-wrong-type-title.json": {
-      "covers": "pitch.approved payload with non-string title",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
-    "pitch-approved-wrong-type-pitch-text.json": {
-      "covers": "pitch.approved payload with non-string pitch_text",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
-    "pitch-approved-title-unpaired-surrogate.json": {
-      "covers": "pitch.approved payload title containing an escaped unpaired surrogate, invalid anywhere in the event document",
-      "required_codes": [
-        "document-string-unpaired-surrogate"
-      ]
-    },
-    "pitch-approved-pitch-text-unpaired-surrogate.json": {
-      "covers": "pitch.approved payload pitch_text containing an escaped unpaired low surrogate, invalid anywhere in the event document",
-      "required_codes": [
-        "document-string-unpaired-surrogate"
-      ]
-    },
-    "pitch-approved-member-name-unpaired-surrogate.json": {
-      "covers": "pitch.approved payload object member name containing an escaped unpaired surrogate, invalid anywhere in the event document",
-      "required_codes": [
-        "document-string-unpaired-surrogate",
-        "payload-unknown-field"
-      ]
-    },
     "audit-completed-empty-commit.json": {
       "covers": "audit.completed payload with empty optional commit when present",
       "required_codes": [
@@ -301,6 +54,36 @@
       "covers": "audit.completed payload with non-string verdict",
       "required_codes": [
         "payload-schema-violation"
+      ]
+    },
+    "causationid-equal-id.json": {
+      "covers": "causationid equal to id",
+      "required_codes": [
+        "causationid-equals-id"
+      ]
+    },
+    "data-base64.json": {
+      "covers": "data_base64 is forbidden",
+      "required_codes": [
+        "data-base64-forbidden"
+      ]
+    },
+    "duplicate-envelope-member.json": {
+      "covers": "duplicate envelope object members with equal and different duplicate values",
+      "required_codes": [
+        "duplicate-envelope-member"
+      ]
+    },
+    "duplicate-payload-member.json": {
+      "covers": "duplicate payload object members with equal and different duplicate values",
+      "required_codes": [
+        "duplicate-payload-member"
+      ]
+    },
+    "empty-subject.json": {
+      "covers": "empty subject when present",
+      "required_codes": [
+        "subject-empty"
       ]
     },
     "implementation-completed-empty-branch.json": {
@@ -381,10 +164,52 @@
         "payload-schema-violation"
       ]
     },
-    "intervention-requested-missing-summary.json": {
-      "covers": "missing required requested summary",
+    "intake-submitted-empty-work-text.json": {
+      "covers": "intake submission empty work text",
       "required_codes": [
         "payload-schema-violation"
+      ]
+    },
+    "intake-submitted-missing-routing.json": {
+      "covers": "intake submission missing target repository routing metadata",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intake-submitted-missing-work-text.json": {
+      "covers": "intake submission missing arbitrary work text",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intake-submitted-unknown-field.json": {
+      "covers": "intake submission must not carry pitch-structure payload fields",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "intake-verdict-feedback-missing-action.json": {
+      "covers": "structured feedback item missing required action",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intake-verdict-invalid-verdict.json": {
+      "covers": "intake verdict outside buildability enum / intention-like value judgment impossible",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intake-verdict-missing-feedback.json": {
+      "covers": "negative intake verdict without actionable feedback",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "intake-verdict-unknown-field.json": {
+      "covers": "intake verdict cannot carry rewritten input content",
+      "required_codes": [
+        "payload-unknown-field"
       ]
     },
     "intervention-requested-empty-context.json": {
@@ -405,8 +230,8 @@
         "payload-unknown-field"
       ]
     },
-    "intervention-resolved-missing-resolution.json": {
-      "covers": "missing required resolution",
+    "intervention-requested-missing-summary.json": {
+      "covers": "missing required requested summary",
       "required_codes": [
         "payload-schema-violation"
       ]
@@ -417,26 +242,74 @@
         "payload-schema-violation"
       ]
     },
-    "intervention-resolved-wrong-type-chosen-option.json": {
-      "covers": "wrong chosen_option type",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
     "intervention-resolved-extra-field.json": {
       "covers": "unknown resolved payload field",
       "required_codes": [
         "payload-unknown-field"
       ]
     },
-    "merge-completed-missing-repository.json": {
-      "covers": "merge.completed payload missing required repository",
+    "intervention-resolved-missing-resolution.json": {
+      "covers": "missing required resolution",
       "required_codes": [
         "payload-schema-violation"
       ]
     },
-    "merge-completed-missing-summary.json": {
-      "covers": "merge.completed payload missing required summary",
+    "intervention-resolved-wrong-type-chosen-option.json": {
+      "covers": "wrong chosen_option type",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "malformed-actor.json": {
+      "covers": "malformed actor",
+      "required_codes": [
+        "actor-malformed"
+      ]
+    },
+    "malformed-causationid.json": {
+      "covers": "malformed causationid",
+      "required_codes": [
+        "causationid-malformed"
+      ]
+    },
+    "malformed-correlationid.json": {
+      "covers": "malformed correlationid",
+      "required_codes": [
+        "correlationid-malformed"
+      ]
+    },
+    "malformed-extension-name.json": {
+      "covers": "malformed extension attribute name",
+      "required_codes": [
+        "extension-name-malformed"
+      ]
+    },
+    "malformed-id.json": {
+      "covers": "malformed id",
+      "required_codes": [
+        "id-malformed"
+      ]
+    },
+    "malformed-source.json": {
+      "covers": "malformed source",
+      "required_codes": [
+        "source-malformed"
+      ]
+    },
+    "malformed-time.json": {
+      "covers": "malformed time",
+      "required_codes": [
+        "time-malformed"
+      ]
+    },
+    "malformed-type.json": {
+      "covers": "malformed type",
+      "required_codes": [
+        "type-malformed"
+      ]
+    },
+    "merge-completed-empty-merge-commit.json": {
+      "covers": "merge.completed payload with empty optional merge_commit when present",
       "required_codes": [
         "payload-schema-violation"
       ]
@@ -459,22 +332,197 @@
         "payload-unknown-field"
       ]
     },
-    "merge-completed-wrong-type-pr-number.json": {
-      "covers": "merge.completed payload with non-integer pr_number",
-      "required_codes": [
-        "payload-schema-violation"
-      ]
-    },
     "merge-completed-invalid-pr-number.json": {
       "covers": "merge.completed payload with pr_number below minimum 1",
       "required_codes": [
         "payload-schema-violation"
       ]
     },
-    "merge-completed-empty-merge-commit.json": {
-      "covers": "merge.completed payload with empty optional merge_commit when present",
+    "merge-completed-missing-repository.json": {
+      "covers": "merge.completed payload missing required repository",
       "required_codes": [
         "payload-schema-violation"
+      ]
+    },
+    "merge-completed-missing-summary.json": {
+      "covers": "merge.completed payload missing required summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-completed-wrong-type-pr-number.json": {
+      "covers": "merge.completed payload with non-integer pr_number",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "missing-correlationid.json": {
+      "covers": "missing correlationid",
+      "required_codes": [
+        "required-correlationid-missing"
+      ]
+    },
+    "missing-data.json": {
+      "covers": "missing data",
+      "required_codes": [
+        "required-data-missing"
+      ]
+    },
+    "missing-dataschema.json": {
+      "covers": "missing dataschema",
+      "required_codes": [
+        "required-dataschema-missing"
+      ]
+    },
+    "missing-required-specversion.json": {
+      "covers": "missing required CloudEvents attribute",
+      "required_codes": [
+        "required-specversion-missing"
+      ]
+    },
+    "missing-time.json": {
+      "covers": "missing time",
+      "required_codes": [
+        "required-time-missing"
+      ]
+    },
+    "non-leap-second.json": {
+      "covers": "time-second 60 on a date without a positive UTC leap-second insertion",
+      "required_codes": [
+        "time-invalid-leap-second"
+      ]
+    },
+    "non-object-data.json": {
+      "covers": "non-object data",
+      "required_codes": [
+        "data-not-object"
+      ]
+    },
+    "non-utc-time.json": {
+      "covers": "non-UTC or non-canonical time offset",
+      "required_codes": [
+        "time-not-canonical-utc"
+      ]
+    },
+    "pitch-approved-empty-pitch-text.json": {
+      "covers": "pitch.approved payload with empty pitch_text",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-empty-title.json": {
+      "covers": "pitch.approved payload with empty title",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-extra-field.json": {
+      "covers": "pitch.approved payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "pitch-approved-member-name-unpaired-surrogate.json": {
+      "covers": "pitch.approved payload object member name containing an escaped unpaired surrogate, invalid anywhere in the event document",
+      "required_codes": [
+        "document-string-unpaired-surrogate",
+        "payload-unknown-field"
+      ]
+    },
+    "pitch-approved-missing-pitch-text.json": {
+      "covers": "pitch.approved payload missing required pitch_text",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-missing-title.json": {
+      "covers": "pitch.approved payload missing required title",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-pitch-text-unpaired-surrogate.json": {
+      "covers": "pitch.approved payload pitch_text containing an escaped unpaired low surrogate, invalid anywhere in the event document",
+      "required_codes": [
+        "document-string-unpaired-surrogate"
+      ]
+    },
+    "pitch-approved-title-unpaired-surrogate.json": {
+      "covers": "pitch.approved payload title containing an escaped unpaired surrogate, invalid anywhere in the event document",
+      "required_codes": [
+        "document-string-unpaired-surrogate"
+      ]
+    },
+    "pitch-approved-wrong-type-pitch-text.json": {
+      "covers": "pitch.approved payload with non-string pitch_text",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "pitch-approved-wrong-type-title.json": {
+      "covers": "pitch.approved payload with non-string title",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "subject-control-character.json": {
+      "covers": "subject containing a control character disallowed for CloudEvents String-typed context attributes",
+      "required_codes": [
+        "subject-invalid-characters"
+      ]
+    },
+    "subject-unpaired-surrogate.json": {
+      "covers": "subject containing an escaped unpaired surrogate disallowed for CloudEvents String-typed context attributes",
+      "required_codes": [
+        "subject-invalid-characters"
+      ]
+    },
+    "type-dataschema-mismatch.json": {
+      "covers": "type/dataschema mismatch",
+      "required_codes": [
+        "type-dataschema-mismatch"
+      ]
+    },
+    "unknown-payload-field.json": {
+      "covers": "unknown payload field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "unregistered-event-type.json": {
+      "covers": "unregistered event type",
+      "required_codes": [
+        "unregistered-event-type"
+      ]
+    },
+    "unsupported-extension-array.json": {
+      "covers": "unsupported extension array value",
+      "required_codes": [
+        "extension-value-unsupported"
+      ]
+    },
+    "unsupported-extension-null.json": {
+      "covers": "unsupported extension null value",
+      "required_codes": [
+        "extension-value-unsupported"
+      ]
+    },
+    "unsupported-extension-object.json": {
+      "covers": "unsupported extension object value",
+      "required_codes": [
+        "extension-value-unsupported"
+      ]
+    },
+    "wrong-datacontenttype.json": {
+      "covers": "wrong datacontenttype",
+      "required_codes": [
+        "datacontenttype-invalid"
+      ]
+    },
+    "year-zero-time.json": {
+      "covers": "year 0000 rejected by the factory time profile",
+      "required_codes": [
+        "time-malformed"
       ]
     }
   }

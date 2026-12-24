@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:intake.submitted.v1",
+  "title": "intake.submitted v1 payload",
+  "description": "Strict payload contract for source-agnostic work submission at the factory intake. The payload carries arbitrary work-description text plus the minimal routing metadata required for downstream construction. It deliberately does not assume pitch structure.",
+  "type": "object",
+  "required": [
+    "title",
+    "work_text",
+    "target_repository",
+    "base_branch"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "work_text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_branch": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

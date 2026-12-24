@@ -1,0 +1,41 @@
+{
+  "specversion": "1.0",
+  "id": "1f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "0f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "subject": "intake/contract-fixture",
+  "type": "ai_factory.intake.verdict_recorded.v1",
+  "dataschema": "urn:ai-factory:schema:intake.verdict_recorded.v1",
+  "data": {
+    "verdict": "worth-building",
+    "summary": "The submission references an existing file that does not exist in the target repository.",
+    "feedback": [
+      {
+        "kind": "repo-mismatch",
+        "message": "The submission says to modify existing path ai_factory_runtime/missing.py, but that path does not exist at the inspected base commit.",
+        "action": "Correct the path or reshape the submission to state that a new file must be created.",
+        "target": "ai_factory_runtime/missing.py"
+      }
+    ],
+    "mechanical_checks": {
+      "input_characters": 120,
+      "explicit_references": [
+        {
+          "path": "ai_factory_runtime/missing.py",
+          "exists": false,
+          "assumption": "existing"
+        }
+      ],
+      "hard_failures": [
+        "existing-reference-missing:ai_factory_runtime/missing.py"
+      ]
+    },
+    "submission_title": "Fixture work submission",
+    "target_repository": "example/repository",
+    "base_branch": "main",
+    "base_commit": "0123456789abcdef0123456789abcdef01234567"
+  }
+}

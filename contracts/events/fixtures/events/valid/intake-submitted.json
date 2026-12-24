@@ -1,0 +1,18 @@
+{
+  "specversion": "1.0",
+  "id": "0f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "0f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "subject": "intake/contract-fixture",
+  "type": "ai_factory.intake.submitted.v1",
+  "dataschema": "urn:ai-factory:schema:intake.submitted.v1",
+  "data": {
+    "title": "Fixture work submission",
+    "work_text": "Add a small deterministic fixture behavior to the existing CLI.",
+    "target_repository": "example/repository",
+    "base_branch": "main"
+  }
+}
