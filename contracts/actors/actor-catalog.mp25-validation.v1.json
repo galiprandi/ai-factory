@@ -1,0 +1,36 @@
+{
+  "catalog_version": 1,
+  "description": "MP-25 validation-only deploy-time catalog: exactly one intake gatekeeper reacting to intake.submitted, intentionally no builder reactor so semantic corpus positive verdicts can emit their pitch.approved trigger facts without spending construction tokens. Uses the already validated agy harness image as deploy-time catalog data; core runtime remains harness-agnostic.",
+  "actors": [
+    {
+      "catalog_identity": "gatekeeper.agy.v1",
+      "actor_identity_suffix": "gatekeeper.agy",
+      "reacts_to": [
+        "ai_factory.intake.submitted.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.intake.verdict_recorded.v1"
+      ],
+      "runtime": {
+        "image": "ai-factory-builder-agy:local",
+        "command": [
+          "agy",
+          "acp",
+          "--dangerously-skip-permissions"
+        ],
+        "cpu_limit": "1.0",
+        "memory_limit": "1g",
+        "pids_limit": 256,
+        "timeout_seconds": 900,
+        "environment": {},
+        "auth_mounts": [
+          {
+            "host_path": "~/.config/antigravity/antigravity-oauth-token",
+            "container_path": "/home/builder/.gemini/antigravity-cli/antigravity-oauth-token"
+          }
+        ]
+      },
+      "gatekeeper": {}
+    }
+  ]
+}
