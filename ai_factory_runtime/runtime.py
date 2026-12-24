@@ -292,6 +292,38 @@ def _redact_harness_auth(serialized: str, auth_mounts: tuple[AuthMountSpec, ...]
     return serialized
 
 
+def _home_scoped_auth_parent_dirs(auth_mounts: tuple[AuthMountSpec, ...]) -> list[str]:
+    """Return ephemeral writable parent directories needed by home-scoped auth files.
+
+    Docker creates missing intermediate directories for nested bind-mount targets
+    as root. That interacts badly with the intended containment shape once the
+    job runs as the host user: a harness could read its injected file but could
+    not write runtime state beside it. The runtime therefore mounts small tmpfs
+    filesystems at the generic parent directories of catalog-declared files
+    under the container home, ordered outermost-first so nested paths survive.
+    This mechanism is derived only from mount paths; it contains no harness
+    identity or harness-named branching.
+    """
+
+    home = Path(CONTAINER_HOME)
+    explicit_targets = {Path(mount.container_path) for mount in auth_mounts}
+    parents: set[Path] = set()
+    for mount in auth_mounts:
+        container_path = Path(mount.container_path)
+        parent = container_path.parent
+        try:
+            relative_parent = parent.relative_to(home)
+        except ValueError:
+            continue
+        current = home
+        for part in relative_parent.parts:
+            current = current / part
+            if current not in explicit_targets:
+                parents.add(current)
+    parents.discard(home)
+    return [str(path) for path in sorted(parents, key=lambda item: (len(item.parts), str(item)))]
+
+
 class AcpDockerRuntime:
     """Drive one ephemeral Docker container as an ACP stdio subprocess."""
 
@@ -347,6 +379,8 @@ class AcpDockerRuntime:
             "-i",
             "--name",
             f"ai-factory-job-{job_id}",
+            "--user",
+            f"{os.getuid()}:{os.getgid()}",
             "--network",
             "bridge",
             "--cpus",
@@ -389,13 +423,20 @@ class AcpDockerRuntime:
                     "--add-host",
                     "host.docker.internal:host-gateway",
                     "--tmpfs",
-                    f"{CONTAINER_HOME}:rw,exec,nosuid,size=256m",
+                    f"{CONTAINER_HOME}:rw,exec,nosuid,size=256m,uid={os.getuid()},gid={os.getgid()}",
                     "-v",
                     f"{delivery.workdir}:{CONTAINER_WORKDIR}:rw",
                     "-e",
                     f"HOME={CONTAINER_HOME}",
                 ]
             )
+            for parent_dir in _home_scoped_auth_parent_dirs(spec.auth_mounts):
+                args.extend(
+                    [
+                        "--tmpfs",
+                        f"{parent_dir}:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}",
+                    ]
+                )
             for env_name, env_value in spec.environment:
                 args.extend(["-e", f"{env_name}={env_value}"])
             for mount in spec.auth_mounts:

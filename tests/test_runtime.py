@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import unittest
 from unittest.mock import patch
 
@@ -67,6 +68,10 @@ class RuntimeCommandTest(unittest.TestCase):
             self.assertIn(f"{auth}:/home/builder/.local/share/devin/credentials.toml:ro", args)
             self.assertIn("DEVIN_MODEL=swe-2-1-medium", args)
             self.assertNotIn("AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS", " ".join(args))
+            self.assertIn("--user", args)
+            self.assertIn(f"/home/builder/.local:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}", args)
+            self.assertIn(f"/home/builder/.local/share:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}", args)
+            self.assertIn(f"/home/builder/.local/share/devin:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}", args)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "description": "MP-22 deploy-time validation catalog selecting agy as builder while auditor and merger remain devin. Harness selection is a catalog choice because the catalog uniqueness invariant permits exactly one actor per event type. Authentication locations are declarative runtime injection configuration and carry no credential values.",
+  "description": "MP-22 deploy-time validation catalog selecting agy as builder while auditor and merger remain devin. Harness selection is a catalog choice because the catalog uniqueness invariant permits exactly one actor per event type. Authentication locations are declarative runtime injection configuration and carry no credential values. The agy builder uses the harness OAuth file fallback path; deploy-time validation materializes that file transiently from the host secret service and removes it afterward.",
   "actors": [
     {
       "catalog_identity": "fixture.echo.v1",
@@ -46,8 +46,8 @@
         "environment": {},
         "auth_mounts": [
           {
-            "host_path": "~/.config/antigravity/credential-user-scope",
-            "container_path": "/home/builder/.config/antigravity/credential-user-scope"
+            "host_path": "~/.config/antigravity/antigravity-oauth-token",
+            "container_path": "/home/builder/.gemini/antigravity-cli/antigravity-oauth-token"
           }
         ]
       },
