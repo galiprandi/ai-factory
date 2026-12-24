@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unittest": "485 tests OK (see regression-unittest.txt)",
+  "validate_sh": "PASS incl. no-network offline suite (see regression-validate.txt)",
+  "economics_reproducibility": {
+    "usage_raw": "byte-identical",
+    "usage_summary": "byte-identical",
+    "derived_tables": "byte-identical",
+    "analysis": "identical except generated_at",
+    "reproduced_sha256": {
+      "usage_raw": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
+      "usage_summary": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6"
+    },
+    "committed_sha256": {
+      "usage_raw": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
+      "usage_summary": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6"
+    }
+  },
+  "actor_perturbation": "none \u2014 MP-23 diff touches no actor, dispatcher, runtime hot path, or bus contract; distiller is offline and additive"
+}

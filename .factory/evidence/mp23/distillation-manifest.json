@@ -1,0 +1,145 @@
+{
+  "chain_count": 36,
+  "chains_sha256": "f0fce02b3f1b7a03a0da62ab8add3146339624bb90bb9e64db904b445b87c504",
+  "determinism": "offline; no timestamps embedded; reruns over identical inputs are byte-identical",
+  "facts_sha256": "18dfe363165ebabc7d77f076bf4875576ca6424ecd84a5bced154824c2aafe7f",
+  "generator": "scripts/distill_behavior.py",
+  "harness_coverage": {
+    "agy": {
+      "coverage_union": {
+        "permission_requests_observed": false,
+        "prompt_response_usage_present": true,
+        "session_updates_present": true,
+        "thought_chunks_observed": true,
+        "tool_kinds_observed": true,
+        "tool_target_detail_observed": true,
+        "usage_updates_observed": true
+      },
+      "jobs": 1
+    },
+    "devin": {
+      "coverage_union": {
+        "permission_requests_observed": true,
+        "prompt_response_usage_present": true,
+        "session_updates_present": true,
+        "thought_chunks_observed": true,
+        "tool_kinds_observed": true,
+        "tool_target_detail_observed": true,
+        "usage_updates_observed": true
+      },
+      "jobs": 77
+    },
+    "echo": {
+      "coverage_union": {
+        "permission_requests_observed": false,
+        "prompt_response_usage_present": false,
+        "session_updates_present": true,
+        "thought_chunks_observed": false,
+        "tool_kinds_observed": false,
+        "tool_target_detail_observed": false,
+        "usage_updates_observed": false
+      },
+      "jobs": 13
+    },
+    "opencode": {
+      "coverage_union": {
+        "permission_requests_observed": false,
+        "prompt_response_usage_present": true,
+        "session_updates_present": true,
+        "thought_chunks_observed": false,
+        "tool_kinds_observed": true,
+        "tool_target_detail_observed": true,
+        "usage_updates_observed": true
+      },
+      "jobs": 1
+    },
+    "pi_acp": {
+      "coverage_union": {
+        "permission_requests_observed": false,
+        "prompt_response_usage_present": false,
+        "session_updates_present": true,
+        "thought_chunks_observed": true,
+        "tool_kinds_observed": true,
+        "tool_target_detail_observed": false,
+        "usage_updates_observed": true
+      },
+      "jobs": 1
+    },
+    "unknown": {
+      "coverage_union": {
+        "permission_requests_observed": false,
+        "prompt_response_usage_present": true,
+        "session_updates_present": true,
+        "thought_chunks_observed": false,
+        "tool_kinds_observed": false,
+        "tool_target_detail_observed": false,
+        "usage_updates_observed": false
+      },
+      "jobs": 2
+    }
+  },
+  "job_record_count": 95,
+  "root_coverage": [
+    {
+      "job_records": 13,
+      "origin": "mp1213",
+      "present": true,
+      "root": ".factory/evidence/mp1213"
+    },
+    {
+      "job_records": 8,
+      "origin": "mp14",
+      "present": true,
+      "root": ".factory/evidence/mp14"
+    },
+    {
+      "job_records": 26,
+      "origin": "mp15",
+      "present": true,
+      "root": ".factory/evidence/mp15"
+    },
+    {
+      "job_records": 34,
+      "origin": "mp1617",
+      "present": true,
+      "root": ".factory/evidence/mp1617"
+    },
+    {
+      "job_records": 9,
+      "origin": "mp18",
+      "present": true,
+      "root": ".factory/dispatcher-state/mp18/job-logs"
+    },
+    {
+      "job_records": 0,
+      "origin": "mp19-evidence",
+      "present": true,
+      "root": ".factory/evidence/mp19"
+    },
+    {
+      "job_records": 6,
+      "origin": "mp19",
+      "present": true,
+      "root": ".factory/dispatcher-state/mp19/job-logs"
+    },
+    {
+      "job_records": 5,
+      "origin": "mp20",
+      "present": true,
+      "root": ".factory/dispatcher-state/mp20/job-logs"
+    },
+    {
+      "job_records": 2,
+      "origin": "mp21-corrections",
+      "present": true,
+      "root": ".factory/evidence/mp21-corrections"
+    },
+    {
+      "job_records": 9,
+      "origin": "mp22",
+      "present": true,
+      "root": ".factory/dispatcher-state/mp22/job-logs"
+    }
+  ],
+  "schema_version": 1
+}
