@@ -1,0 +1,32 @@
+test_stale_checkpoint_after_resolution_is_inert_and_redispatch_executes_fresh (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_stale_checkpoint_after_resolution_is_inert_and_redispatch_executes_fresh)
+Round-3 reproduction: uncertain verdict publication -> crash before ... FAIL
+test_post_redispatch_unpublished_checkpoint_wins_over_stale_generation_without_third_run (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_post_redispatch_unpublished_checkpoint_wins_over_stale_generation_without_third_run)
+Mixed-checkpoint cell: a stale superseded artifact and a fresh ... FAIL
+
+======================================================================
+FAIL: test_stale_checkpoint_after_resolution_is_inert_and_redispatch_executes_fresh (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_stale_checkpoint_after_resolution_is_inert_and_redispatch_executes_fresh)
+Round-3 reproduction: uncertain verdict publication -> crash before
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/galiprandi/orca/workspaces/ai-factory/penguin/tests/test_mp25_checkpoint_terminality.py", line 203, in test_stale_checkpoint_after_resolution_is_inert_and_redispatch_executes_fresh
+    self.assertEqual(outcome, "succeeded")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'escalated' != 'succeeded'
+- escalated
++ succeeded
+
+
+======================================================================
+FAIL: test_post_redispatch_unpublished_checkpoint_wins_over_stale_generation_without_third_run (tests.test_mp25_checkpoint_terminality.CheckpointTerminalityFaultInjectionTest.test_post_redispatch_unpublished_checkpoint_wins_over_stale_generation_without_third_run)
+Mixed-checkpoint cell: a stale superseded artifact and a fresh
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/galiprandi/orca/workspaces/ai-factory/penguin/tests/test_mp25_checkpoint_terminality.py", line 285, in test_post_redispatch_unpublished_checkpoint_wins_over_stale_generation_without_third_run
+    self.assertEqual(len(runtime.calls), 2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 2
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.049s
+
+FAILED (failures=2)

@@ -1,0 +1,17 @@
+{
+  "bootstrap_servers": "lenovo.local:9092",
+  "topics": {
+    "ai-factory.events.v1": {
+      "error": null,
+      "partitions": [
+        0
+      ]
+    },
+    "ai-factory.smoke.v1": {
+      "error": null,
+      "partitions": [
+        0
+      ]
+    }
+  }
+}

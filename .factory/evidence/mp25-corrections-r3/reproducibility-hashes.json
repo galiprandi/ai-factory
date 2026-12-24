@@ -1,0 +1,48 @@
+{
+  "all_match": true,
+  "artifacts": [
+    {
+      "expected_sha256": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
+      "matches": true,
+      "observed_sha256": "aca2adb184a087914fad1d7ca13886fa8925bce19ff9e5a31e585da9055af66f",
+      "path": ".factory/evidence/mp20/raw/acp-usage-raw.jsonl"
+    },
+    {
+      "expected_sha256": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6",
+      "matches": true,
+      "observed_sha256": "6fd01ae88e59521f1c0c89788b3d2f38e5badd3a7211110213bceb7392f1eef6",
+      "path": ".factory/evidence/mp20/raw/acp-usage-job-summary.json"
+    },
+    {
+      "expected_sha256": "b4ebefd062bbb782adee0b3d58218df70536af8ea62e0fb830030790abcd5f4a",
+      "matches": true,
+      "observed_sha256": "b4ebefd062bbb782adee0b3d58218df70536af8ea62e0fb830030790abcd5f4a",
+      "path": ".factory/evidence/mp20/derived/economics-derived-tables.md"
+    },
+    {
+      "expected_sha256": "f0fce02b3f1b7a03a0da62ab8add3146339624bb90bb9e64db904b445b87c504",
+      "matches": true,
+      "observed_sha256": "f0fce02b3f1b7a03a0da62ab8add3146339624bb90bb9e64db904b445b87c504",
+      "path": ".factory/evidence/mp23/behavioral-chains.json"
+    },
+    {
+      "expected_sha256": "5053f5d4933c075ea96498e09f26e061295132f8593529c8bf576e5e0d102269",
+      "matches": true,
+      "observed_sha256": "5053f5d4933c075ea96498e09f26e061295132f8593529c8bf576e5e0d102269",
+      "path": ".factory/evidence/mp23/behavioral-facts.jsonl"
+    },
+    {
+      "expected_sha256": "c12a04efcfb44e256a140193bd41b0a808566f4827cb6bd205d85fee1f58d330",
+      "matches": true,
+      "observed_sha256": "c12a04efcfb44e256a140193bd41b0a808566f4827cb6bd205d85fee1f58d330",
+      "path": ".factory/evidence/mp23/behavioral-surface.md"
+    },
+    {
+      "expected_sha256": "f7bfe9bd008616e811214213856d970abc9f2bb10d78a1cc17bf38d7ab284c5c",
+      "matches": true,
+      "observed_sha256": "f7bfe9bd008616e811214213856d970abc9f2bb10d78a1cc17bf38d7ab284c5c",
+      "path": ".factory/evidence/mp23/distillation-manifest.json"
+    }
+  ],
+  "schema_version": 1
+}
