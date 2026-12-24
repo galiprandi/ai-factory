@@ -58,4 +58,4 @@ Clear violations inside an approved pitch return to the Builder for correction a
 - `AGENTS.md` is this file.
 - `DESIGN.md` is intentionally absent because the repository currently has no UI or visual design surface.
 - `BEHAVIOR.md` is intentionally absent because no evidence-generated behavior pipeline exists yet; it must not be manually invented.
-- `ADR.md` is intentionally absent during the experimental phase because the validated documentation policy establishes an ADR moratorium. The experiment journal is the continuous memory until a later distillation round.
+- `ADR.md` exists since MP-24 shaping: it records only durable cross-cutting architectural principles (currently ADR-001 pass-through metadata). The experiment journal remains the continuous memory; ADRs are reserved for principles that outlive individual milestones.
