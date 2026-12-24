@@ -28,6 +28,21 @@ class ActorCatalogError(ValueError):
 
 
 @dataclass(frozen=True)
+class AuthMountSpec:
+    """Generic runtime-injected authentication material for one actor.
+
+    The catalog carries locations, never credential values. Each host file or
+    directory is bind-mounted read-only at the declared container path when
+    the job starts. This is deliberately shape-agnostic: harness-specific
+    authentication layouts live in deploy-time catalog data, not in runtime
+    core conditionals.
+    """
+
+    host_path: str
+    container_path: str
+
+
+@dataclass(frozen=True)
 class RuntimeSpec:
     image: str
     command: tuple[str, ...]
@@ -35,6 +50,8 @@ class RuntimeSpec:
     memory_limit: str
     pids_limit: int
     timeout_seconds: float
+    environment: tuple[tuple[str, str], ...] = ()
+    auth_mounts: tuple[AuthMountSpec, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -217,11 +234,12 @@ def load_actor_catalog(
         reacted_types.update(reacts_to)
 
         runtime_doc = _required_object(actor_doc["runtime"], f"{label}.runtime", catalog_path)
-        allowed_runtime = {"image", "command", "cpu_limit", "memory_limit", "pids_limit", "timeout_seconds"}
+        required_runtime = {"image", "command", "cpu_limit", "memory_limit", "pids_limit", "timeout_seconds"}
+        allowed_runtime = required_runtime | {"environment", "auth_mounts"}
         unknown_runtime = sorted(set(runtime_doc) - allowed_runtime)
         if unknown_runtime:
             _fail(catalog_path, f"{label}.runtime has unknown fields: {', '.join(unknown_runtime)}")
-        missing_runtime = sorted(allowed_runtime - set(runtime_doc))
+        missing_runtime = sorted(required_runtime - set(runtime_doc))
         if missing_runtime:
             _fail(catalog_path, f"{label}.runtime misses required fields: {', '.join(missing_runtime)}")
         image = _nonempty_string(runtime_doc["image"], f"{label}.runtime.image", catalog_path)
@@ -234,6 +252,44 @@ def load_actor_catalog(
             _fail(catalog_path, f"{label}.runtime.pids_limit must be a positive integer")
         if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
             _fail(catalog_path, f"{label}.runtime.timeout_seconds must be positive")
+
+        environment_value = runtime_doc.get("environment", {})
+        if not isinstance(environment_value, dict):
+            _fail(catalog_path, f"{label}.runtime.environment must be a JSON object")
+        environment: list[tuple[str, str]] = []
+        for env_name, env_value in environment_value.items():
+            if not isinstance(env_name, str) or not env_name or "=" in env_name:
+                _fail(catalog_path, f"{label}.runtime.environment has an invalid variable name")
+            if not isinstance(env_value, str):
+                _fail(catalog_path, f"{label}.runtime.environment.{env_name} must be a string")
+            sensitive_name = any(word in env_name.upper() for word in ("KEY", "TOKEN", "SECRET", "PASSWORD"))
+            if sensitive_name:
+                _fail(catalog_path, f"{label}.runtime.environment.{env_name} has a credential-shaped name")
+            environment.append((env_name, env_value))
+
+        auth_mounts_value = runtime_doc.get("auth_mounts", [])
+        if not isinstance(auth_mounts_value, list):
+            _fail(catalog_path, f"{label}.runtime.auth_mounts must be an array")
+        auth_mounts: list[AuthMountSpec] = []
+        seen_container_paths: set[str] = set()
+        for mount_index, raw_mount in enumerate(auth_mounts_value):
+            mount_label = f"{label}.runtime.auth_mounts[{mount_index}]"
+            mount_doc = _required_object(raw_mount, mount_label, catalog_path)
+            allowed_mount = {"host_path", "container_path"}
+            unknown_mount = sorted(set(mount_doc) - allowed_mount)
+            if unknown_mount:
+                _fail(catalog_path, f"{mount_label} has unknown fields: {', '.join(unknown_mount)}")
+            missing_mount = sorted(allowed_mount - set(mount_doc))
+            if missing_mount:
+                _fail(catalog_path, f"{mount_label} misses required fields: {', '.join(missing_mount)}")
+            host_path = _nonempty_string(mount_doc["host_path"], f"{mount_label}.host_path", catalog_path)
+            container_path = _nonempty_string(mount_doc["container_path"], f"{mount_label}.container_path", catalog_path)
+            if not container_path.startswith("/") or ".." in Path(container_path).parts:
+                _fail(catalog_path, f"{mount_label}.container_path must be an absolute non-traversing path")
+            if container_path in seen_container_paths:
+                _fail(catalog_path, f"{label}.runtime.auth_mounts contains duplicate container paths")
+            seen_container_paths.add(container_path)
+            auth_mounts.append(AuthMountSpec(host_path=host_path, container_path=container_path))
         git_spec: GitDeliverySpec | None = None
         if "git" in actor_doc:
             git_doc = _required_object(actor_doc["git"], f"{label}.git", catalog_path)
@@ -283,6 +339,8 @@ def load_actor_catalog(
                     memory_limit=memory,
                     pids_limit=pids,
                     timeout_seconds=float(timeout),
+                    environment=tuple(environment),
+                    auth_mounts=tuple(auth_mounts),
                 ),
             )
         )

@@ -36,6 +36,38 @@ class RuntimeCommandTest(unittest.TestCase):
         index = args.index("--add-host")
         self.assertEqual(args[index + 1], "lenovo.local:172.27.0.1")
 
+    def test_delivery_command_uses_generic_catalog_auth_mounts_and_environment(self):
+        import tempfile
+        from pathlib import Path
+        from ai_factory_runtime.delivery import DeliveryContext
+        from ai_factory_runtime.routing import RoutingConfig
+
+        catalog = load_actor_catalog()
+        actor = catalog.actors[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            auth = Path(tmp) / "credentials.toml"
+            auth.write_text("api_key = 'test-secret-material'", encoding="utf-8")
+            mutable = json.loads(Path("contracts/actors/actor-catalog.v1.json").read_text(encoding="utf-8"))
+            mutable["actors"][1]["runtime"]["auth_mounts"][0]["host_path"] = str(auth)
+            catalog_path = Path(tmp) / "catalog.json"
+            catalog_path.write_text(json.dumps(mutable), encoding="utf-8")
+            actor = load_actor_catalog(catalog_path).actors[1]
+            delivery = DeliveryContext(
+                workdir=Path(tmp) / "work",
+                routing=RoutingConfig(target_repository="example/repo", base_branch="main"),
+                branch="ai-factory/test",
+                actor_name="ai-factory-builder",
+                actor_email="ai-factory-builder@ai-factory.local",
+                base_sha="0" * 40,
+                prepare_receipt={},
+                prompt="prompt",
+            )
+            runtime = AcpDockerRuntime(bootstrap_servers=[], output_topic="ai-factory.smoke.v1")
+            args = runtime.docker_args(actor, delivery=delivery)
+            self.assertIn(f"{auth}:/home/builder/.local/share/devin/credentials.toml:ro", args)
+            self.assertIn("DEVIN_MODEL=swe-2-1-medium", args)
+            self.assertNotIn("AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS", " ".join(args))
+
 
 if __name__ == "__main__":
     unittest.main()

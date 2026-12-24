@@ -16,13 +16,11 @@ from typing import Any
 import acp
 from acp.schema import Implementation, McpServerStdio, TextContentBlock
 
-from ai_factory_runtime.catalog import ActorEntry
+from ai_factory_runtime.catalog import ActorEntry, AuthMountSpec
 from ai_factory_runtime.delivery import CONTAINER_WORKDIR, DeliveryContext, build_prompt
 from ai_factory_runtime.usage import acp_json_value, build_usage_accounting
 
 DEFAULT_JOB_LOG_ROOT = Path(".factory/dispatcher-state/job-logs")
-DEFAULT_DEVIN_CREDENTIALS = Path.home() / ".local" / "share" / "devin" / "credentials.toml"
-DEVIN_CREDENTIALS_ENV = "AI_FACTORY_DEVIN_CREDENTIALS"
 BUILDER_MCP_PIPE_PATH = "/pipe/dumb_pipe_mcp.py"
 CONTAINER_HOME = "/home/builder"
 
@@ -51,7 +49,13 @@ class JobResult:
     session_completed: bool = False
 
 
-def write_json_atomic(path: Path, document: dict[str, Any], *, redact: bool = False) -> None:
+def write_json_atomic(
+    path: Path,
+    document: dict[str, Any],
+    *,
+    redact: bool = False,
+    auth_mounts: tuple[AuthMountSpec, ...] = (),
+) -> None:
     """Write one JSON evidence artifact atomically.
 
     This is the MP-21 execution-checkpoint primitive: plain files, atomic
@@ -71,7 +75,7 @@ def write_json_atomic(path: Path, document: dict[str, Any], *, redact: bool = Fa
     path.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(document, ensure_ascii=True, indent=2, sort_keys=True) + "\n"
     if redact:
-        serialized = _redact_harness_auth(serialized)
+        serialized = _redact_harness_auth(serialized, auth_mounts)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     with temporary.open("w", encoding="utf-8") as handle:
         handle.write(serialized)
@@ -108,9 +112,11 @@ class JobCheckpointWriter:
         triggering_event_id: str,
         attempt: int | None = None,
         redact: bool = False,
+        auth_mounts: tuple[AuthMountSpec, ...] = (),
     ) -> None:
         self.path = path
         self.redact = redact
+        self.auth_mounts = auth_mounts
         self.state: dict[str, Any] = {
             "checkpoint_schema_version": 1,
             "job_id": job_id,
@@ -131,7 +137,7 @@ class JobCheckpointWriter:
             history.append({"stage": prior_stage, "observed_before_unix": self.state.get("checkpoint_updated_at_unix")})
         self.state["lifecycle_stage"] = stage
         self.state["checkpoint_updated_at_unix"] = time.time()
-        write_json_atomic(self.path, self.state, redact=self.redact)
+        write_json_atomic(self.path, self.state, redact=self.redact, auth_mounts=self.auth_mounts)
 
 
 class RecordingClient:
@@ -209,36 +215,79 @@ def _safe_log_text(value: Any) -> str:
         return repr(value)
 
 
-def _harness_auth_material() -> list[str]:
-    """Extract harness credential values from the local Devin auth file, in memory only.
+def _sensitive_json_values(value: Any) -> list[str]:
+    """Collect credential-shaped string values from one parsed JSON document."""
 
-    The material is used exclusively for redaction of job logs: if any auth
-    value ever echoes into protocol traffic or container stderr, it is
-    scrubbed before the log persists. Nothing here is written anywhere.
-    """
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, child in value.items():
+            key_text = str(key).lower()
+            sensitive_key = any(word in key_text for word in ("key", "token", "secret", "password"))
+            if sensitive_key and isinstance(child, str) and len(child) >= 8:
+                found.append(child)
+            found.extend(_sensitive_json_values(child))
+    elif isinstance(value, list):
+        for child in value:
+            found.extend(_sensitive_json_values(child))
+    return found
 
-    try:
-        path = AcpDockerRuntime._devin_credentials_path()
-    except Exception:
-        return []
+
+def _auth_material_from_file(path: Path) -> list[str]:
+    """Extract credential-shaped values from one injected auth file, in memory only."""
+
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return []
     material: list[str] = []
+    try:
+        material.extend(_sensitive_json_values(json.loads(text)))
+    except Exception:
+        pass
     for line in text.splitlines():
         stripped = line.strip()
         if "=" not in stripped:
             continue
         key, _, value = stripped.partition("=")
         value = value.strip().strip('"').strip("'")
-        if key.strip().endswith("api_key") and len(value) >= 8:
+        key_text = key.strip().lower()
+        if any(word in key_text for word in ("key", "token", "secret", "password")) and len(value) >= 8:
             material.append(value)
-    return material
+    # Some harnesses use a small credential-identity file with no key=value
+    # structure. Its whole content is credential material for redaction.
+    if "credential" in path.name.lower():
+        compact = text.strip()
+        if len(compact) >= 8:
+            material.append(compact)
+    return list(dict.fromkeys(material))
 
 
-def _redact_harness_auth(serialized: str) -> str:
-    for secret_value in _harness_auth_material():
+def _harness_auth_material(auth_mounts: tuple[AuthMountSpec, ...] = ()) -> list[str]:
+    """Extract injected harness credential values in memory only, for redaction.
+
+    The material is used exclusively for redaction of job logs: if any auth
+    value ever echoes into protocol traffic or container stderr, it is
+    scrubbed before the log persists. Nothing here is written anywhere. The
+    mechanism is generic over catalog-declared auth mounts; it has no
+    harness-named branching.
+    """
+
+    material: list[str] = []
+    for mount in auth_mounts:
+        path = Path(mount.host_path).expanduser()
+        try:
+            if path.is_file():
+                material.extend(_auth_material_from_file(path))
+            elif path.is_dir():
+                for child in sorted(item for item in path.rglob("*") if item.is_file()):
+                    material.extend(_auth_material_from_file(child))
+        except OSError:
+            continue
+    return list(dict.fromkeys(material))
+
+
+def _redact_harness_auth(serialized: str, auth_mounts: tuple[AuthMountSpec, ...] = ()) -> str:
+    for secret_value in _harness_auth_material(auth_mounts):
         serialized = serialized.replace(secret_value, "***REDACTED***")
     return serialized
 
@@ -328,13 +377,13 @@ class AcpDockerRuntime:
                 ]
             )
         else:
-            # Git-enabled builder jobs: no broker configuration ever enters the
-            # container. The credential-free workdir is mounted read-write at
-            # the documented container path; the Devin auth material is a
-            # read-only bind mount of the host's local auth file, never copied,
-            # never baked into the image. The only host service exposed is the
-            # per-job mediated help endpoint.
-            credentials = self._devin_credentials_path()
+            # Git-enabled lifecycle jobs: no broker configuration ever enters
+            # the container. The credential-free workdir is mounted read-write
+            # at the documented container path. Authentication material is
+            # injected generically from catalog-declared host locations as
+            # read-only bind mounts, never copied and never baked into images.
+            # The only host service exposed is the per-job mediated help
+            # endpoint.
             args.extend(
                 [
                     "--add-host",
@@ -343,29 +392,24 @@ class AcpDockerRuntime:
                     f"{CONTAINER_HOME}:rw,exec,nosuid,size=256m",
                     "-v",
                     f"{delivery.workdir}:{CONTAINER_WORKDIR}:rw",
-                    "-v",
-                    f"{credentials}:{CONTAINER_HOME}/.local/share/devin/credentials.toml:ro",
                     "-e",
                     f"HOME={CONTAINER_HOME}",
-                    "-e",
-                    "DEVIN_MODEL=swe-2-1-medium",
                 ]
             )
+            for env_name, env_value in spec.environment:
+                args.extend(["-e", f"{env_name}={env_value}"])
+            for mount in spec.auth_mounts:
+                host_path = Path(mount.host_path).expanduser()
+                if not host_path.exists():
+                    raise RuntimeError(
+                        f"catalog-declared auth material not found at {host_path}; "
+                        "the harness cannot start unauthenticated — failing closed"
+                    )
+                args.extend(["-v", f"{host_path}:{mount.container_path}:ro"])
             if mediator_url:
                 args.extend(["-e", f"AI_FACTORY_MEDIATOR_URL={mediator_url}"])
         args.extend([spec.image, *spec.command])
         return args
-
-    @staticmethod
-    def _devin_credentials_path() -> Path:
-        override = os.environ.get(DEVIN_CREDENTIALS_ENV)
-        path = Path(override) if override else DEFAULT_DEVIN_CREDENTIALS
-        if not path.is_file():
-            raise RuntimeError(
-                f"Devin auth material not found at {path}; the builder harness cannot "
-                "start unauthenticated — failing closed"
-            )
-        return path
 
     async def _run_async(
         self,
@@ -633,6 +677,7 @@ class AcpDockerRuntime:
             triggering_event_id=event_key,
             attempt=attempt,
             redact=delivery is not None,
+            auth_mounts=actor.runtime.auth_mounts,
         )
         try:
             details = asyncio.run(
@@ -675,7 +720,7 @@ class AcpDockerRuntime:
                 },
             }
         )
-        write_json_atomic(log_path, details, redact=delivery is not None)
+        write_json_atomic(log_path, details, redact=delivery is not None, auth_mounts=actor.runtime.auth_mounts)
         checkpoint.write("host-runtime-finalized", **details)
         return JobResult(
             job_id=job_id,

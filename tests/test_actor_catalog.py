@@ -55,6 +55,35 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertIsNone(merger.audit)
         self.assertIsNotNone(merger.merger)
 
+    def test_generic_runtime_auth_injection_schema_is_loaded(self):
+        catalog = load_actor_catalog(CATALOG_PATH)
+        builder = catalog.actors[1]
+        self.assertEqual(builder.runtime.environment, (("DEVIN_MODEL", "swe-2-1-medium"),))
+        self.assertEqual(len(builder.runtime.auth_mounts), 1)
+        mount = builder.runtime.auth_mounts[0]
+        self.assertEqual(mount.host_path, "~/.local/share/devin/credentials.toml")
+        self.assertEqual(mount.container_path, "/home/builder/.local/share/devin/credentials.toml")
+
+    def test_credential_shaped_static_environment_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._copy_catalog(tmp)
+            document = json.loads(path.read_text(encoding="utf-8"))
+            document["actors"][0]["runtime"]["environment"] = {"EXAMPLE_API_KEY": "not-a-real-secret"}
+            path.write_text(json.dumps(document), encoding="utf-8")
+            with self.assertRaisesRegex(ActorCatalogError, "credential-shaped"):
+                load_actor_catalog(path)
+
+    def test_auth_mount_rejects_traversing_container_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._copy_catalog(tmp)
+            document = json.loads(path.read_text(encoding="utf-8"))
+            document["actors"][0]["runtime"]["auth_mounts"] = [
+                {"host_path": "/tmp/auth", "container_path": "/home/builder/../auth"}
+            ]
+            path.write_text(json.dumps(document), encoding="utf-8")
+            with self.assertRaisesRegex(ActorCatalogError, "non-traversing"):
+                load_actor_catalog(path)
+
     def test_missing_catalog_fails_closed(self):
         with self.assertRaisesRegex(ActorCatalogError, "missing"):
             load_actor_catalog("does-not-exist.json")
