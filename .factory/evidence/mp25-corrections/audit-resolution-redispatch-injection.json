@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "independent auditor offline fault injection: MP-25 correction uncertainty-resolution redispatch",
+  "generated_at": "2026-12-24T22:12:33Z",
+  "method": "ephemeral in-memory bus plus real Dispatcher store/resolution/reconciliation/outcome code; external semantic runtime boundary recorded calls but was not the component under audit",
+  "scenario": [
+    "an uncertain intake verdict and its human_intervention.requested fact already exist",
+    "a human_intervention.resolved fact chooses the offered option to provide guidance and re-dispatch the original submission",
+    "the dispatcher resolution handler correctly resets the record to scheduled with attempts reset to zero",
+    "the corrected gatekeeper lifecycle is then executed through the real execute_record path"
+  ],
+  "observed": {
+    "initial_accept": "accepted",
+    "resolution_result": "resolution-applied",
+    "status_after_resolution": "scheduled",
+    "attempts_after_resolution": 0,
+    "post_redispatch_result": "escalated",
+    "post_redispatch_status": "escalated",
+    "semantic_runtime_calls_after_resolution": 0,
+    "same_intervention_reused": true,
+    "intervention_fact_count": 1,
+    "last_failure": "intake gatekeeper returned uncertain; human intervention requested"
+  },
+  "interpretation": "the unconditional pre-execution bus reconciliation treats the prior uncertain verdict as proof that the intentional human-approved redispatch is already complete, so no gatekeeper agent run can ever occur and the record loops back into the same escalation"
+}
