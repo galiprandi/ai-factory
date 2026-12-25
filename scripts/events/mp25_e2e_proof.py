@@ -141,11 +141,25 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=Path(".factory/evidence/mp25/e2e"))
     parser.add_argument("--state-root", type=Path, default=Path(".factory/dispatcher-state/mp25-e2e"))
     parser.add_argument("--timeout-seconds", type=float, default=7200)
+    parser.add_argument(
+        "--catalog-path",
+        type=Path,
+        default=REPOSITORY_ROOT / E2E_CATALOG,
+        help="full lifecycle validation catalog containing gatekeeper, builder, auditor, and merger reactors",
+    )
+    parser.add_argument(
+        "--proof-label",
+        default="mp25",
+        help="short ASCII label used in the trivial proof artifact filename and operator-visible titles",
+    )
     args = parser.parse_args()
 
     bootstrap_servers = [part.strip() for part in args.bootstrap_servers.split(",") if part.strip()]
     if not bootstrap_servers:
         raise SystemExit("missing bootstrap servers")
+    proof_label = args.proof_label.strip().lower()
+    if not proof_label or not proof_label.isascii() or not all(character.isalnum() or character in "-_" for character in proof_label):
+        raise SystemExit("proof label must be non-empty ASCII alphanumeric plus '-' or '_'")
     os.environ[BOOTSTRAP_SERVERS_ENV] = ",".join(bootstrap_servers)
     run_id = f"{utc_stamp()}-{uuid.uuid4().hex[:8]}"
     compact = run_id.replace("-", "").replace("Z", "z")
@@ -164,13 +178,20 @@ def main() -> int:
         "--state-path", str(state_root / "dedup-store.json"),
         "--job-log-root", str(state_root / "job-logs"),
         "--workdir-root", str(state_root / "workdirs"),
-        "--catalog-path", str(REPOSITORY_ROOT / E2E_CATALOG),
+        "--catalog-path", str(args.catalog_path),
         "--backoff-seconds", "10", "30",
         "--start-at-end",
     ]
     with dispatcher_log_path.open("w", encoding="utf-8") as log_handle:
         process = subprocess.Popen(command, cwd=REPOSITORY_ROOT, stdout=log_handle, stderr=subprocess.STDOUT, text=True)
-    result: dict[str, Any] = {"schema_version": 1, "run_id": run_id, "started_at": utc_stamp(), "command": command}
+    result: dict[str, Any] = {
+        "schema_version": 1,
+        "run_id": run_id,
+        "started_at": utc_stamp(),
+        "command": command,
+        "catalog_path": str(args.catalog_path),
+        "proof_label": proof_label,
+    }
     try:
         time.sleep(3)
         if process.poll() is not None:
@@ -181,19 +202,19 @@ def main() -> int:
             f"Modify existing {missing_path} so its validate function returns false for missing paths. "
             "Acceptance: repository validation passes."
         )
-        proof_filename = f"mp25_intake_proof_{compact.lower()}.md"
+        proof_filename = f"{proof_label}_intake_proof_{compact.lower()}.md"
         corrected_text = (
             f"Create {proof_filename} at the repository root. The file must contain exactly these two lines, "
             "in this order, with a final newline:\n"
-            f"# MP-25 intake proof\nrun_id: {run_id}\n"
+            f"# {proof_label.upper()} intake proof\nrun_id: {run_id}\n"
             "Do not modify any other file. Acceptance: the file exists with exactly that content."
         )
         with EventPublisher(topic=args.topic, client_id="mp25-e2e-proof") as publisher:
             broken = publish_submission(
                 publisher,
-                title=f"MP-25 negative bounce proof {run_id}",
+                title=f"{proof_label.upper()} negative bounce proof {run_id}",
                 work_text=broken_text,
-                subject=f"mp25-e2e-negative/{run_id}",
+                subject=f"{proof_label}-e2e-negative/{run_id}",
             )
         correlation_id = broken["correlationid"]
         result["initial_submission"] = broken
@@ -223,9 +244,9 @@ def main() -> int:
                     with EventPublisher(topic=args.topic, client_id="mp25-e2e-proof-reentry") as publisher:
                         reentry = publish_submission(
                             publisher,
-                            title=f"MP-25 causally linked re-entry proof {run_id}",
+                            title=f"{proof_label.upper()} causally linked re-entry proof {run_id}",
                             work_text=corrected_text,
-                            subject=f"mp25-e2e-reentry/{run_id}",
+                            subject=f"{proof_label}-e2e-reentry/{run_id}",
                             caused_by=negative_verdict,
                         )
                     result["reentry_submission"] = reentry
@@ -291,7 +312,7 @@ def main() -> int:
                 "state_root": str(state_root),
                 "limitations": [
                     "automatic merge depends on target-repository checks and merger risk arbitration; escalation is recorded as a chain outcome, not hidden",
-                    "this harness uses the MP-25 agy validation catalog rather than the default devin gatekeeper/builder images",
+                    "this harness uses the operator-selected validation catalog rather than necessarily using the operational default actor images",
                 ],
             }
         )

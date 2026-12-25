@@ -1,0 +1,161 @@
+{
+  "catalog_version": 1,
+  "description": "MP-26 validation deploy-time catalog selecting goose-acp for builder, auditor, merger, and intake gatekeeper while preserving the non-ACP fixture echo actor unchanged. Provider endpoint, model, and authentication are host-side deployment material mounted read-only; catalog entries carry locations and non-secret configuration only, never credential values. All goose roles intentionally use one shared pinned image and one deploy-selected model. Harness selection remains declarative catalog data with no runtime-core harness branching.",
+  "actors": [
+    {
+      "catalog_identity": "fixture.echo.v1",
+      "actor_identity_suffix": "fixture.echo",
+      "reacts_to": [
+        "ai_factory.contract_fixture.recorded.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.contract_fixture.recorded.v1"
+      ],
+      "runtime": {
+        "image": "ai-factory-echo-fixture-actor:local",
+        "command": [
+          "python",
+          "/app/echo_agent.py"
+        ],
+        "cpu_limit": "0.25",
+        "memory_limit": "128m",
+        "pids_limit": 64,
+        "timeout_seconds": 15
+      }
+    },
+    {
+      "catalog_identity": "builder.goose.v1",
+      "actor_identity_suffix": "builder.goose",
+      "runtime": {
+        "image": "ai-factory-goose-acp:1.64.0",
+        "command": [
+          "goose-acp"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "2g",
+        "pids_limit": 256,
+        "timeout_seconds": 3600,
+        "environment": {},
+        "auth_mounts": [
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/config",
+            "container_path": "/home/builder/.config/goose"
+          },
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/auth/openai-compatible-credential",
+            "container_path": "/run/auth/openai-compatible-credential"
+          }
+        ]
+      },
+      "reacts_to": [
+        "ai_factory.pitch.approved.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.implementation.completed.v2"
+      ],
+      "git": {
+        "actor_name": "ai-factory-builder",
+        "actor_email": "ai-factory-builder@ai-factory.local",
+        "branch_prefix": "ai-factory"
+      }
+    },
+    {
+      "catalog_identity": "auditor.goose.v1",
+      "actor_identity_suffix": "auditor.goose",
+      "runtime": {
+        "image": "ai-factory-goose-acp:1.64.0",
+        "command": [
+          "goose-acp"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "3g",
+        "pids_limit": 256,
+        "timeout_seconds": 3600,
+        "environment": {},
+        "auth_mounts": [
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/config",
+            "container_path": "/home/builder/.config/goose"
+          },
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/auth/openai-compatible-credential",
+            "container_path": "/run/auth/openai-compatible-credential"
+          }
+        ]
+      },
+      "reacts_to": [
+        "ai_factory.implementation.completed.v1",
+        "ai_factory.implementation.completed.v2"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.audit.completed.v2"
+      ],
+      "audit": {}
+    },
+    {
+      "catalog_identity": "merger.goose.v1",
+      "actor_identity_suffix": "merger.goose",
+      "runtime": {
+        "image": "ai-factory-goose-acp:1.64.0",
+        "command": [
+          "goose-acp"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "2g",
+        "pids_limit": 256,
+        "timeout_seconds": 3600,
+        "environment": {},
+        "auth_mounts": [
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/config",
+            "container_path": "/home/builder/.config/goose"
+          },
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/auth/openai-compatible-credential",
+            "container_path": "/run/auth/openai-compatible-credential"
+          }
+        ]
+      },
+      "reacts_to": [
+        "ai_factory.audit.completed.v1",
+        "ai_factory.audit.completed.v2"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.merge.completed.v2"
+      ],
+      "merger": {}
+    },
+    {
+      "catalog_identity": "gatekeeper.goose.v1",
+      "actor_identity_suffix": "gatekeeper.goose",
+      "runtime": {
+        "image": "ai-factory-goose-acp:1.64.0",
+        "command": [
+          "goose-acp"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "2g",
+        "pids_limit": 256,
+        "timeout_seconds": 1800,
+        "environment": {},
+        "auth_mounts": [
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/config",
+            "container_path": "/home/builder/.config/goose"
+          },
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/auth/openai-compatible-credential",
+            "container_path": "/run/auth/openai-compatible-credential"
+          }
+        ]
+      },
+      "reacts_to": [
+        "ai_factory.intake.submitted.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.intake.verdict_recorded.v1"
+      ],
+      "gatekeeper": {}
+    }
+  ]
+}

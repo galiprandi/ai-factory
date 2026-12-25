@@ -259,9 +259,11 @@ def _auth_material_from_file(path: Path) -> list[str]:
         key_text = key.strip().lower()
         if any(word in key_text for word in ("key", "token", "secret", "password")) and len(value) >= 8:
             material.append(value)
-    # Some harnesses use a small credential-identity file with no key=value
-    # structure. Its whole content is credential material for redaction.
-    if "credential" in path.name.lower():
+    # Some harnesses use a small credential-identity or raw key/token file with
+    # no key=value structure. Its whole content is credential material for
+    # redaction. This rule remains generic: it depends only on the shape of the
+    # catalog-declared auth filename, never on a harness identity.
+    if any(word in path.name.lower() for word in ("credential", "key", "token", "secret", "password")):
         compact = text.strip()
         if len(compact) >= 8:
             material.append(compact)

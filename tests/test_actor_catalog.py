@@ -76,6 +76,25 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertEqual(e2e.actor_for_type("ai_factory.pitch.approved.v1").catalog_identity, "builder.agy.v1")
         self.assertEqual(e2e.actor_for_type("ai_factory.implementation.completed.v2").catalog_identity, "auditor.devin.v1")
 
+    def test_mp26_goose_validation_catalogs_load_with_unique_trigger_ownership(self):
+        validation = load_actor_catalog("contracts/actors/actor-catalog.goose-validation.v1.json")
+        self.assertEqual(len(validation.actors), 5)
+        self.assertEqual(validation.actor_for_type("ai_factory.intake.submitted.v1").catalog_identity, "gatekeeper.goose.v1")
+        self.assertEqual(validation.actor_for_type("ai_factory.pitch.approved.v1").catalog_identity, "builder.goose.v1")
+        self.assertEqual(validation.actor_for_type("ai_factory.implementation.completed.v2").catalog_identity, "auditor.goose.v1")
+        self.assertEqual(validation.actor_for_type("ai_factory.audit.completed.v2").catalog_identity, "merger.goose.v1")
+        for actor in validation.actors[1:]:
+            self.assertEqual(actor.runtime.image, "ai-factory-goose-acp:1.64.0")
+            self.assertEqual(actor.runtime.command, ("goose-acp",))
+            self.assertEqual(len(actor.runtime.auth_mounts), 2)
+            for env_name, _value in actor.runtime.environment:
+                self.assertNotIn("KEY", env_name.upper())
+                self.assertNotIn("TOKEN", env_name.upper())
+        corpus = load_actor_catalog("contracts/actors/actor-catalog.goose-gatekeeper-validation.v1.json")
+        self.assertEqual(len(corpus.actors), 1)
+        self.assertEqual(corpus.actors[0].catalog_identity, "gatekeeper.goose.v1")
+        self.assertIsNotNone(corpus.actors[0].gatekeeper)
+
     def test_generic_runtime_auth_injection_schema_is_loaded(self):
         catalog = load_actor_catalog(CATALOG_PATH)
         builder = catalog.actors[1]

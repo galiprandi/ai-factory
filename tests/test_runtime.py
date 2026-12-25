@@ -37,6 +37,24 @@ class RuntimeCommandTest(unittest.TestCase):
         index = args.index("--add-host")
         self.assertEqual(args[index + 1], "lenovo.local:172.27.0.1")
 
+    def test_raw_key_named_auth_file_is_generically_redacted(self):
+        import tempfile
+        from pathlib import Path
+        from ai_factory_runtime.catalog import AuthMountSpec
+        from ai_factory_runtime.runtime import _redact_harness_auth
+
+        secret_value = "raw-openai-compatible-test-secret-value"
+        with tempfile.TemporaryDirectory() as tmp:
+            auth = Path(tmp) / "openai-compatible-key"
+            auth.write_text(secret_value + "\n", encoding="utf-8")
+            serialized = json.dumps({"message": f"echoed {secret_value} here"})
+            redacted = _redact_harness_auth(
+                serialized,
+                (AuthMountSpec(host_path=str(auth), container_path="/run/auth/openai-compatible-key"),),
+            )
+            self.assertNotIn(secret_value, redacted)
+            self.assertIn("***REDACTED***", redacted)
+
     def test_delivery_command_uses_generic_catalog_auth_mounts_and_environment(self):
         import tempfile
         from pathlib import Path

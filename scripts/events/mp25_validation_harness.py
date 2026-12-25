@@ -289,6 +289,12 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=Path(".factory/evidence/mp25/validation"))
     parser.add_argument("--state-root", type=Path, default=Path(".factory/dispatcher-state/mp25-validation"))
     parser.add_argument("--timeout-seconds", type=float, default=3600)
+    parser.add_argument(
+        "--catalog-path",
+        type=Path,
+        default=REPOSITORY_ROOT / VALIDATION_CATALOG,
+        help="validation-only catalog; must intentionally lack a builder reactor for corpus isolation",
+    )
     parser.add_argument("--case", action="append", help="run only the named case id; repeatable")
     args = parser.parse_args()
 
@@ -316,13 +322,19 @@ def main() -> int:
         "--state-path", str(state_root / "dedup-store.json"),
         "--job-log-root", str(state_root / "job-logs"),
         "--workdir-root", str(state_root / "workdirs"),
-        "--catalog-path", str(REPOSITORY_ROOT / VALIDATION_CATALOG),
+        "--catalog-path", str(args.catalog_path),
         "--backoff-seconds", "5", "10",
         "--start-at-end",
     ]
     with dispatcher_log_path.open("w", encoding="utf-8") as log_handle:
         process = subprocess.Popen(command, cwd=REPOSITORY_ROOT, stdout=log_handle, stderr=subprocess.STDOUT, text=True)
-    summary: dict[str, Any] = {"schema_version": 1, "run_id": run_id, "started_at": utc_stamp(), "command": command}
+    summary: dict[str, Any] = {
+        "schema_version": 1,
+        "run_id": run_id,
+        "started_at": utc_stamp(),
+        "command": command,
+        "catalog_path": str(args.catalog_path),
+    }
     try:
         time.sleep(3)
         if process.poll() is not None:
@@ -420,7 +432,7 @@ def main() -> int:
                     "mean_total_tokens_per_measured_case": total_tokens / max(1, len(measured_semantic)),
                     "mean_input_tokens_per_measured_case": input_tokens / max(1, len(measured_semantic)),
                     "mean_output_tokens_per_measured_case": output_tokens / max(1, len(measured_semantic)),
-                    "token_shape_note": "agy totalTokens includes cached-read context occupancy in this dialect; input/output totals are disclosed separately rather than hidden inside that aggregate",
+                    "token_shape_note": "token totals are protocol-reported harness dialect data; input/output totals are disclosed separately rather than inventing cross-harness commensurability",
                     "per_case": {r["case_id"]: r.get("usage") for r in case_reports},
                 },
                 "limitations": [

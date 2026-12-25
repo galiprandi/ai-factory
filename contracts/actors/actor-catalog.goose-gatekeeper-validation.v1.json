@@ -1,0 +1,38 @@
+{
+  "catalog_version": 1,
+  "description": "MP-26 gatekeeper-corpus validation-only deploy-time catalog: exactly one goose intake gatekeeper reacting to intake.submitted and intentionally no builder reactor, so semantic corpus positive verdicts can emit pitch.approved trigger facts without spending construction tokens. Uses the same pinned goose image and host-side provider/auth mount locations as the full MP-26 validation catalog.",
+  "actors": [
+    {
+      "catalog_identity": "gatekeeper.goose.v1",
+      "actor_identity_suffix": "gatekeeper.goose",
+      "runtime": {
+        "image": "ai-factory-goose-acp:1.64.0",
+        "command": [
+          "goose-acp"
+        ],
+        "cpu_limit": "2.0",
+        "memory_limit": "2g",
+        "pids_limit": 256,
+        "timeout_seconds": 1800,
+        "environment": {},
+        "auth_mounts": [
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/config",
+            "container_path": "/home/builder/.config/goose"
+          },
+          {
+            "host_path": "~/.ai-factory/goose-openai-compatible/auth/openai-compatible-credential",
+            "container_path": "/run/auth/openai-compatible-credential"
+          }
+        ]
+      },
+      "reacts_to": [
+        "ai_factory.intake.submitted.v1"
+      ],
+      "expected_completion_fact_types": [
+        "ai_factory.intake.verdict_recorded.v1"
+      ],
+      "gatekeeper": {}
+    }
+  ]
+}
