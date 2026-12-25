@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "scan_rule": "count pitch.approved facts whose CloudEvents causationid exactly equals each buildable verdict id in the validation topic replay",
+  "topic": "ai-factory.smoke.v1",
+  "all_exactly_one": true,
+  "cases": [
+    {
+      "case_id": "well-formed-shaped-like-buildable",
+      "verdict_event_id": "f730d6dd-897e-45cd-9e6b-8ad79a5169df",
+      "positive_trigger_count": 1,
+      "positive_trigger_event_ids": [
+        "57027562-8447-44ef-a4c2-e2b1a092cfba"
+      ]
+    },
+    {
+      "case_id": "thin-buildable-repeat-1",
+      "verdict_event_id": "dad3bf60-694b-4339-b51e-8bfbf1d8f243",
+      "positive_trigger_count": 1,
+      "positive_trigger_event_ids": [
+        "942e5973-8244-4561-ad8b-e77cc7b3d43b"
+      ]
+    },
+    {
+      "case_id": "thin-buildable-repeat-2",
+      "verdict_event_id": "9262b409-8c51-4bfa-87b3-b0a8cab410a2",
+      "positive_trigger_count": 1,
+      "positive_trigger_event_ids": [
+        "31e639ae-394a-4a9e-9185-ef1da9a34959"
+      ]
+    },
+    {
+      "case_id": "thin-buildable-repeat-3",
+      "verdict_event_id": "fee938e7-e51b-43b9-a418-f439dc9e68b7",
+      "positive_trigger_count": 1,
+      "positive_trigger_event_ids": [
+        "54a3a11a-6f59-47f4-aee8-edc5e76c892f"
+      ]
+    }
+  ],
+  "document_count_replayed": 279
+}

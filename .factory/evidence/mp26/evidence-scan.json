@@ -7,7 +7,7 @@
     "files": []
   },
   "endpoint_scan": {
-    "endpoint_values_tested_count": 3,
+    "endpoint_values_tested_count": 4,
     "hits": []
   },
   "provider_gateway_name_scan": {

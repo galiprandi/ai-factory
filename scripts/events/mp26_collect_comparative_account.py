@@ -89,6 +89,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--preflight-summary", type=Path, required=True)
     parser.add_argument("--corpus-results", type=Path, required=True)
+    parser.add_argument("--positive-trigger-scan", type=Path)
     parser.add_argument("--e2e-proof", type=Path, required=True)
     parser.add_argument("--e2e-state-root", type=Path, required=True)
     parser.add_argument("--packaging-dir", type=Path, default=Path(".factory/evidence/mp26/packaging"))
@@ -97,6 +98,7 @@ def main() -> int:
 
     preflight = _load_json(args.preflight_summary)
     corpus = _load_json(args.corpus_results)
+    positive_trigger_scan = _load_json(args.positive_trigger_scan) if args.positive_trigger_scan else None
     e2e = _load_json(args.e2e_proof)
 
     job_logs = sorted((args.e2e_state_root / "job-logs").glob("*.json"))
@@ -190,6 +192,7 @@ def main() -> int:
             "rates": corpus.get("rates"),
             "cost": corpus.get("cost"),
             "expectation_mismatches": corpus_mismatches,
+            "positive_trigger_scan": positive_trigger_scan,
             "limitations": corpus.get("limitations"),
         },
         "e2e_lifecycle": {

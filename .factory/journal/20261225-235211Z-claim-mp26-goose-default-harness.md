@@ -23,6 +23,7 @@ All approved migration gates passed in real validation, so the conditional opera
 - Final preflight: `.factory/evidence/mp26/preflight/20261225-233602Z-b835536a/preflight-summary.json`
 - Superseded first preflight run (memory samples absent): `.factory/evidence/mp26/preflight/20261225-233354Z-3991f87d/preflight-summary.json`
 - Gatekeeper corpus: `.factory/evidence/mp26/gatekeeper-corpus/20261225-233728Z-17f3eff7/harness-results.json`
+- Corpus positive-trigger exact-count scan: `.factory/evidence/mp26/gatekeeper-corpus/20261225-233728Z-17f3eff7/positive-trigger-count-scan.json`
 - End-to-end lifecycle proof: `.factory/evidence/mp26/e2e/20261225-234349Z-349ec1c6/e2e-proof.json`
 - Honest comparative account: `.factory/evidence/mp26/comparative-account.json`
 - Secret/endpoint/provider-name scan: `.factory/evidence/mp26/evidence-scan.json`
@@ -59,7 +60,7 @@ An earlier preflight run also passed the semantic checks but produced no memory 
 
 Corpus run `20261225-233728Z-17f3eff7` exited successfully:
 
-- positive pass rate: `4/4`, rate `1.0`;
+- positive pass rate: `4/4`, rate `1.0`; a direct bus replay count shows exactly one positive trigger for each of those four buildable verdicts (`all_exactly_one: true`);
 - corruption detection rate: `3/3`, rate `1.0`;
 - missing verdicts: `0`;
 - expectation mismatches: `1`;
