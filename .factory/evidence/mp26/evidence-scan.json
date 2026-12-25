@@ -55,5 +55,12 @@
       }
     ],
     "interpretation": "Occurrences of the provider-gateway product name prohibited by the approved MP-26 wording rule are present only as unavoidable raw ACP capability/provider-option metadata passed through verbatim under MP-24 ADR-001. They are not factory dependencies, endpoint configuration, secrets, or public rationale wording. Public README/ADR/catalog/implementation files were separately checked and contain no occurrence."
+  },
+  "repository_local_scan": {
+    "scan_scope": "repository working tree excluding .git, .venv, browser profile, and test cache; included ignored dispatcher-state job logs/checkpoints and committed evidence",
+    "files_scanned": 1861,
+    "bytes_scanned": 136851933,
+    "exact_secret_hits": 0,
+    "credential_value_never_printed": true
   }
 }
