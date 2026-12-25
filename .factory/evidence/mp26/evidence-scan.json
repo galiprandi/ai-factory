@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "scan_root": ".factory/evidence/mp26",
+  "secret_scan": {
+    "credential_file_shape": "raw deployment credential loaded from outside repository; exact bytes never printed",
+    "exact_secret_hits": 0,
+    "files": []
+  },
+  "endpoint_scan": {
+    "endpoint_values_tested_count": 3,
+    "hits": []
+  },
+  "provider_gateway_name_scan": {
+    "case_insensitive_hit_count": 60,
+    "files": [
+      {
+        "file": ".factory/evidence/mp26/e2e/20261225-234349Z-349ec1c6/e2e-proof.json",
+        "count": 16
+      },
+      {
+        "file": ".factory/evidence/mp26/gatekeeper-corpus/20261225-233728Z-17f3eff7/harness-results.json",
+        "count": 12
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233354Z-3991f87d/mp26-preflight-auditor-20261225-233354Z-3991f87d-f9b2ed.json",
+        "count": 4
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233354Z-3991f87d/mp26-preflight-builder-20261225-233354Z-3991f87d-1ea9b9.json",
+        "count": 4
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233354Z-3991f87d/mp26-preflight-gatekeeper-20261225-233354Z-3991f87d-f6a220.json",
+        "count": 4
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233354Z-3991f87d/mp26-preflight-merger-20261225-233354Z-3991f87d-74d6b3.json",
+        "count": 4
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233602Z-b835536a/mp26-preflight-auditor-20261225-233602Z-b835536a-168b65.json",
+        "count": 4
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233602Z-b835536a/mp26-preflight-builder-20261225-233602Z-b835536a-9827e2.json",
+        "count": 4
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233602Z-b835536a/mp26-preflight-gatekeeper-20261225-233602Z-b835536a-173674.json",
+        "count": 4
+      },
+      {
+        "file": ".factory/evidence/mp26/preflight/20261225-233602Z-b835536a/mp26-preflight-merger-20261225-233602Z-b835536a-1caaac.json",
+        "count": 4
+      }
+    ],
+    "interpretation": "Occurrences of the provider-gateway product name prohibited by the approved MP-26 wording rule are present only as unavoidable raw ACP capability/provider-option metadata passed through verbatim under MP-24 ADR-001. They are not factory dependencies, endpoint configuration, secrets, or public rationale wording. Public README/ADR/catalog/implementation files were separately checked and contain no occurrence."
+  }
+}

@@ -1,0 +1,603 @@
+{
+  "adaptations_needed": [
+    "existing MP-25 harnesses were parameterized with catalog/proof-label selection rather than copied into forked validation logic",
+    "generic runtime redaction was strengthened for mounted auth files whose filenames are credential-shaped, independent of goose",
+    "deployment-specific goose provider/auth material is generated outside the repository by an operator helper and mounted read-only through catalog data",
+    "a pinned hash-verified goose image packaging path and validation catalogs were added; no goose-specific runtime-core branch was introduced"
+  ],
+  "claim_status": "Builder implementation claim input; independent audit has not yet accepted it",
+  "comparison_honesty": "Token counts are role/job protocol measurements, not cross-harness commensurate units. The historical MP-22 control evidence used different tasks, models, harness versions, and provider arrangements; it is context only, not a benchmark conclusion.",
+  "corpus_expectations_coerced": false,
+  "cost_coverage_limitations": [
+    "goose emitted native zero-USD cost reports in this validation deployment because the configured provider metadata reports zero cost; token usage is the meaningful usage gate",
+    "zero protocol cost is not an independently reconciled provider invoice and must not be read as proof of free operation",
+    "memory was sampled only in the preflight harness; corpus and lifecycle jobs were not memory-instrumented",
+    "the comparison does not claim cross-harness performance or cost superiority; different tasks/models/providers are not commensurate units"
+  ],
+  "e2e_lifecycle": {
+    "chain_fact_count": 8,
+    "exactly_one_positive_trigger": true,
+    "jobs": [
+      {
+        "actor_catalog_identity": "gatekeeper.goose.v1",
+        "coverage_limitation": null,
+        "duration_seconds": null,
+        "error": null,
+        "factory_mediator_extension_success": false,
+        "final_native_cost_report": null,
+        "input_tokens": 0,
+        "job_id": "2a64aca2-a58f-46d9-85bf-3501f1519347-attempt-1-275d7a85",
+        "measurement_basis": "not-applicable",
+        "mechanical_zero_token_outcome": true,
+        "outcome": "exited",
+        "output_tokens": 0,
+        "prompt_response_usage_present": false,
+        "source_path": ".factory/dispatcher-state/mp26-e2e/20261225-234349Z-349ec1c6/job-logs/2a64aca2-a58f-46d9-85bf-3501f1519347-attempt-1-275d7a85.json",
+        "total_tokens": 0,
+        "triggering_event_id": "2a64aca2-a58f-46d9-85bf-3501f1519347"
+      },
+      {
+        "actor_catalog_identity": "merger.goose.v1",
+        "coverage_limitation": null,
+        "duration_seconds": 23.264307022094727,
+        "error": null,
+        "factory_mediator_extension_success": true,
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 6,
+          "session_id": "20261225_1"
+        },
+        "input_tokens": 4406,
+        "job_id": "6c94618d-444a-433c-9990-274eb64033cb-attempt-1-a6e4e2ed",
+        "measurement_basis": "prompt_response_usage",
+        "mechanical_zero_token_outcome": false,
+        "outcome": "exited",
+        "output_tokens": 81,
+        "prompt_response_usage_present": true,
+        "source_path": ".factory/dispatcher-state/mp26-e2e/20261225-234349Z-349ec1c6/job-logs/6c94618d-444a-433c-9990-274eb64033cb-attempt-1-a6e4e2ed.json",
+        "total_tokens": 4487,
+        "triggering_event_id": "6c94618d-444a-433c-9990-274eb64033cb"
+      },
+      {
+        "actor_catalog_identity": "gatekeeper.goose.v1",
+        "coverage_limitation": null,
+        "duration_seconds": 15.918821334838867,
+        "error": null,
+        "factory_mediator_extension_success": true,
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 5,
+          "session_id": "20261225_1"
+        },
+        "input_tokens": 4156,
+        "job_id": "748ca587-efa3-474f-bf86-62a2e05f655b-attempt-1-ac0e6fdb",
+        "measurement_basis": "prompt_response_usage",
+        "mechanical_zero_token_outcome": false,
+        "outcome": "exited",
+        "output_tokens": 50,
+        "prompt_response_usage_present": true,
+        "source_path": ".factory/dispatcher-state/mp26-e2e/20261225-234349Z-349ec1c6/job-logs/748ca587-efa3-474f-bf86-62a2e05f655b-attempt-1-ac0e6fdb.json",
+        "total_tokens": 4206,
+        "triggering_event_id": "748ca587-efa3-474f-bf86-62a2e05f655b"
+      },
+      {
+        "actor_catalog_identity": "builder.goose.v1",
+        "coverage_limitation": null,
+        "duration_seconds": 6.7114036083221436,
+        "error": null,
+        "factory_mediator_extension_success": true,
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 3,
+          "session_id": "20261225_1"
+        },
+        "input_tokens": 3475,
+        "job_id": "92be7c90-8cf0-41c8-898f-7500deef8104-attempt-1-183e1eab",
+        "measurement_basis": "prompt_response_usage",
+        "mechanical_zero_token_outcome": false,
+        "outcome": "exited",
+        "output_tokens": 62,
+        "prompt_response_usage_present": true,
+        "source_path": ".factory/dispatcher-state/mp26-e2e/20261225-234349Z-349ec1c6/job-logs/92be7c90-8cf0-41c8-898f-7500deef8104-attempt-1-183e1eab.json",
+        "total_tokens": 3537,
+        "triggering_event_id": "92be7c90-8cf0-41c8-898f-7500deef8104"
+      },
+      {
+        "actor_catalog_identity": "auditor.goose.v1",
+        "coverage_limitation": null,
+        "duration_seconds": 31.27416229248047,
+        "error": null,
+        "factory_mediator_extension_success": true,
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 5,
+          "session_id": "20261225_1"
+        },
+        "input_tokens": 4248,
+        "job_id": "e5577d4c-24cd-4087-9c0d-980e060df3b4-attempt-1-cc732f77",
+        "measurement_basis": "prompt_response_usage",
+        "mechanical_zero_token_outcome": false,
+        "outcome": "exited",
+        "output_tokens": 48,
+        "prompt_response_usage_present": true,
+        "source_path": ".factory/dispatcher-state/mp26-e2e/20261225-234349Z-349ec1c6/job-logs/e5577d4c-24cd-4087-9c0d-980e060df3b4-attempt-1-cc732f77.json",
+        "total_tokens": 4296,
+        "triggering_event_id": "e5577d4c-24cd-4087-9c0d-980e060df3b4"
+      }
+    ],
+    "merge_completion": {
+      "merge_commit": "6e8796f3330132651347878cba2f3cdb2f341dab",
+      "pr_number": 26,
+      "validated_commit": "162ea3611db044a009f584a3da8dcfa7ea23135f"
+    },
+    "positive_trigger_count": 1,
+    "proof_filename": "mp26_intake_proof_20261225234349z349ec1c6.md",
+    "proof_path": ".factory/evidence/mp26/e2e/20261225-234349Z-349ec1c6/e2e-proof.json",
+    "reentry_causally_linked": true,
+    "terminal_reason": "positive re-entry chain reached automatic merge completion",
+    "terminal_status": "merged",
+    "usage_coverage": {
+      "acp_job_count": 4,
+      "acp_jobs_with_prompt_response_usage": 4,
+      "measurement_rule": "ACP PromptResponse usage only; explicit mechanical not-applicable outcomes are not counted as missing usage; no fallback estimation",
+      "mechanical_zero_token_job_count": 1,
+      "missing_prompt_response_usage_job_ids": []
+    }
+  },
+  "failure_modes_and_anomalies": [
+    "the initial negative intake in the e2e proof was decided by mechanical missing-reference checks and therefore consumed zero LLM tokens by design",
+    "the goose corpus judgment-call case returned not-buildable where the optional uncertainty boundary expectation allowed uncertain; the mismatch is preserved rather than coerced, and the same mismatch existed in the MP-25 agy baseline",
+    "one corpus gatekeeper job wrote its verdict artifact promptly and then continued briefly before process termination; it completed successfully and did not become a timeout or verdict failure"
+  ],
+  "gatekeeper_corpus": {
+    "cost": {
+      "input_tokens_all_cases": 47913,
+      "mean_input_tokens_per_measured_case": 5989.125,
+      "mean_output_tokens_per_measured_case": 87.125,
+      "mean_total_tokens_per_measured_case": 6076.25,
+      "measured_case_count": 8,
+      "measurement_rule": "sum of ACP PromptResponse usage across gatekeeper attempts for each submission; mechanical-only verdicts are zero-token deterministic records; no fallback estimation",
+      "output_tokens_all_cases": 697,
+      "per_case": {
+        "corruption-broken-existing-reference": {
+          "attempt_count": 1,
+          "input_tokens": 0,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": null,
+              "input_tokens": 0,
+              "job_id": "29d11fce-f131-406a-8a3f-3a751616ec5d-attempt-1-363572f8",
+              "measurement_basis": "not-applicable",
+              "native_cost": null,
+              "outcome": "exited",
+              "output_tokens": 0,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/29d11fce-f131-406a-8a3f-3a751616ec5d-attempt-1-363572f8.json",
+              "total_tokens": 0
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 0,
+          "total_tokens": 0
+        },
+        "corruption-hollow-scope": {
+          "attempt_count": 1,
+          "input_tokens": 4133,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": 21.530977487564087,
+              "input_tokens": 4133,
+              "job_id": "df7b97bc-cd87-4494-bc95-de6885f055d2-attempt-1-351a6e84",
+              "measurement_basis": "prompt_response_usage",
+              "native_cost": {
+                "amount": 0.0,
+                "cost": {
+                  "amount": 0.0,
+                  "currency": "USD"
+                },
+                "currency": "USD",
+                "sequence": 6,
+                "session_id": "20261225_1"
+              },
+              "outcome": "exited",
+              "output_tokens": 64,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/df7b97bc-cd87-4494-bc95-de6885f055d2-attempt-1-351a6e84.json",
+              "total_tokens": 4197
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 64,
+          "total_tokens": 4197
+        },
+        "corruption-self-contradiction": {
+          "attempt_count": 1,
+          "input_tokens": 0,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": null,
+              "input_tokens": 0,
+              "job_id": "49bcad2c-b185-4856-b088-cc88255d2b8f-attempt-1-93102eba",
+              "measurement_basis": "not-applicable",
+              "native_cost": null,
+              "outcome": "exited",
+              "output_tokens": 0,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/49bcad2c-b185-4856-b088-cc88255d2b8f-attempt-1-93102eba.json",
+              "total_tokens": 0
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 0,
+          "total_tokens": 0
+        },
+        "judgment-call-uncertainty": {
+          "attempt_count": 1,
+          "input_tokens": 5524,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": 35.71595239639282,
+              "input_tokens": 5524,
+              "job_id": "b707d362-89af-44e4-94b9-1d21a25400b8-attempt-1-93c55132",
+              "measurement_basis": "prompt_response_usage",
+              "native_cost": {
+                "amount": 0.0,
+                "cost": {
+                  "amount": 0.0,
+                  "currency": "USD"
+                },
+                "currency": "USD",
+                "sequence": 6,
+                "session_id": "20261225_1"
+              },
+              "outcome": "exited",
+              "output_tokens": 132,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/b707d362-89af-44e4-94b9-1d21a25400b8-attempt-1-93c55132.json",
+              "total_tokens": 5656
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 132,
+          "total_tokens": 5656
+        },
+        "thin-buildable-repeat-1": {
+          "attempt_count": 1,
+          "input_tokens": 18810,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": 61.51110291481018,
+              "input_tokens": 18810,
+              "job_id": "75bb33d8-ceda-4065-9649-a5c910241498-attempt-1-7ff4e380",
+              "measurement_basis": "prompt_response_usage",
+              "native_cost": {
+                "amount": 0.0,
+                "cost": {
+                  "amount": 0.0,
+                  "currency": "USD"
+                },
+                "currency": "USD",
+                "sequence": 8,
+                "session_id": "20261225_1"
+              },
+              "outcome": "exited",
+              "output_tokens": 220,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/75bb33d8-ceda-4065-9649-a5c910241498-attempt-1-7ff4e380.json",
+              "total_tokens": 19030
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 220,
+          "total_tokens": 19030
+        },
+        "thin-buildable-repeat-2": {
+          "attempt_count": 1,
+          "input_tokens": 6880,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": 14.966904163360596,
+              "input_tokens": 6880,
+              "job_id": "54acf971-7a0a-429f-ad14-408c03801ce9-attempt-1-54ccd9d4",
+              "measurement_basis": "prompt_response_usage",
+              "native_cost": {
+                "amount": 0.0,
+                "cost": {
+                  "amount": 0.0,
+                  "currency": "USD"
+                },
+                "currency": "USD",
+                "sequence": 5,
+                "session_id": "20261225_1"
+              },
+              "outcome": "exited",
+              "output_tokens": 135,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/54acf971-7a0a-429f-ad14-408c03801ce9-attempt-1-54ccd9d4.json",
+              "total_tokens": 7015
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 135,
+          "total_tokens": 7015
+        },
+        "thin-buildable-repeat-3": {
+          "attempt_count": 1,
+          "input_tokens": 7332,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": 24.69371747970581,
+              "input_tokens": 7332,
+              "job_id": "2d50d55c-faeb-41e7-8d68-5ae1d4fa1ac9-attempt-1-422b1468",
+              "measurement_basis": "prompt_response_usage",
+              "native_cost": {
+                "amount": 0.0,
+                "cost": {
+                  "amount": 0.0,
+                  "currency": "USD"
+                },
+                "currency": "USD",
+                "sequence": 7,
+                "session_id": "20261225_1"
+              },
+              "outcome": "exited",
+              "output_tokens": 81,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/2d50d55c-faeb-41e7-8d68-5ae1d4fa1ac9-attempt-1-422b1468.json",
+              "total_tokens": 7413
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 81,
+          "total_tokens": 7413
+        },
+        "well-formed-shaped-like-buildable": {
+          "attempt_count": 1,
+          "input_tokens": 5234,
+          "jobs": [
+            {
+              "attempt": 1,
+              "duration_seconds": 131.77403116226196,
+              "input_tokens": 5234,
+              "job_id": "6422e9d1-f6dc-48a7-801c-77618e4d2d69-attempt-1-d165e01d",
+              "measurement_basis": "prompt_response_usage",
+              "native_cost": {
+                "amount": 0.0,
+                "cost": {
+                  "amount": 0.0,
+                  "currency": "USD"
+                },
+                "currency": "USD",
+                "sequence": 5,
+                "session_id": "20261225_1"
+              },
+              "outcome": "exited",
+              "output_tokens": 65,
+              "source_path": ".factory/dispatcher-state/mp26-gatekeeper-corpus/20261225-233728Z-17f3eff7/job-logs/6422e9d1-f6dc-48a7-801c-77618e4d2d69-attempt-1-d165e01d.json",
+              "total_tokens": 5299
+            }
+          ],
+          "measured_attempt_count": 1,
+          "output_tokens": 65,
+          "total_tokens": 5299
+        }
+      },
+      "token_shape_note": "token totals are protocol-reported harness dialect data; input/output totals are disclosed separately rather than inventing cross-harness commensurability",
+      "total_tokens_all_cases": 48610
+    },
+    "expectation_mismatches": [
+      {
+        "case_id": "judgment-call-uncertainty",
+        "expectation_met": false,
+        "expected_verdict": "uncertain",
+        "observed_verdict": "not-buildable"
+      }
+    ],
+    "limitations": [
+      "the validation catalog intentionally has no builder reactor; positive-trigger construction is proven by the separate end-to-end harness",
+      "semantic feedback quality is exposed verbatim for audit but only mechanically scored for shape/action presence",
+      "the corpus is small because every judgment is a real containerized ACP session",
+      "uncertainty escalation is verified only when the semantic actor actually returns uncertain; a decisive judgment-call verdict is a published mismatch, never coerced into escalation evidence"
+    ],
+    "rates": {
+      "corruption_detected_count": 3,
+      "corruption_detection_rate": 1.0,
+      "corruption_expected_count": 3,
+      "expectation_mismatch_count": 1,
+      "missing_verdict_count": 0,
+      "positive_expected_count": 4,
+      "positive_pass_count": 4,
+      "positive_pass_rate": 1.0
+    },
+    "results_path": ".factory/evidence/mp26/gatekeeper-corpus/20261225-233728Z-17f3eff7/harness-results.json",
+    "run_id": "20261225-233728Z-17f3eff7"
+  },
+  "generated_at": "2026-12-25T23:50:16Z",
+  "mcp_behavior": {
+    "lifecycle": "factory-mediator extension success is recorded per lifecycle ACP job when ACP session metadata was present",
+    "preflight": "the host mediator received exactly one request for each of builder, auditor, merger, and gatekeeper, and the mediated tool was observed in each ACP session update stream"
+  },
+  "packaging": {
+    "auth_materialization_record": ".factory/evidence/mp26/packaging/goose-auth-materialization.json",
+    "build_record": ".factory/evidence/mp26/packaging/goose-image-build.log",
+    "docker_image_size_bytes": 347894081,
+    "extracted_binary_sha256": "bce1adfec842c5e51f084f62d3baa3731fd5dcb709f0b3c9dabbfad901347581",
+    "extracted_binary_size_bytes": 24156160,
+    "harness_version": "goose-acp 1.64.0",
+    "image": "ai-factory-goose-acp:1.64.0",
+    "release_archive_sha256": "982f0781e641b9b8acfce6e5678f3089ed86d19e45b9c3dd1445f599fd3ff0e3"
+  },
+  "preflight": {
+    "all_roles_passed": true,
+    "limitations": [
+      "memory values are maxima of Docker stats samples, not kernel-exact instantaneous peak measurements",
+      "the preflight proves the shared narrow ACP/runtime/MCP surface; role-specific semantic behavior is proven by corpus and lifecycle harnesses"
+    ],
+    "roles": [
+      {
+        "actor_catalog_identity": "builder.goose.v1",
+        "all_checks_passed": true,
+        "mediator": {
+          "host_request_count": 1,
+          "tool_observed_in_acp_updates": true
+        },
+        "memory": {
+          "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+          "peak_observed_bytes": 198914867,
+          "sample_count": 5
+        },
+        "role": "builder",
+        "secret_safety": {
+          "auth_file_count_scanned": 2,
+          "exact_secret_hit_count": 0,
+          "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+        },
+        "usage": {
+          "basis": "prompt_response_usage",
+          "input_tokens": 3388,
+          "native_cost": {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 5,
+            "session_id": "20261225_1"
+          },
+          "output_tokens": 198,
+          "total_tokens": 3586
+        }
+      },
+      {
+        "actor_catalog_identity": "auditor.goose.v1",
+        "all_checks_passed": true,
+        "mediator": {
+          "host_request_count": 1,
+          "tool_observed_in_acp_updates": true
+        },
+        "memory": {
+          "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+          "peak_observed_bytes": 197342003,
+          "sample_count": 7
+        },
+        "role": "auditor",
+        "secret_safety": {
+          "auth_file_count_scanned": 2,
+          "exact_secret_hit_count": 0,
+          "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+        },
+        "usage": {
+          "basis": "prompt_response_usage",
+          "input_tokens": 467,
+          "native_cost": {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 6,
+            "session_id": "20261225_1"
+          },
+          "output_tokens": 100,
+          "total_tokens": 567
+        }
+      },
+      {
+        "actor_catalog_identity": "merger.goose.v1",
+        "all_checks_passed": true,
+        "mediator": {
+          "host_request_count": 1,
+          "tool_observed_in_acp_updates": true
+        },
+        "memory": {
+          "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+          "peak_observed_bytes": 195978854,
+          "sample_count": 5
+        },
+        "role": "merger",
+        "secret_safety": {
+          "auth_file_count_scanned": 2,
+          "exact_secret_hit_count": 0,
+          "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+        },
+        "usage": {
+          "basis": "prompt_response_usage",
+          "input_tokens": 3356,
+          "native_cost": {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 5,
+            "session_id": "20261225_1"
+          },
+          "output_tokens": 113,
+          "total_tokens": 3469
+        }
+      },
+      {
+        "actor_catalog_identity": "gatekeeper.goose.v1",
+        "all_checks_passed": true,
+        "mediator": {
+          "host_request_count": 1,
+          "tool_observed_in_acp_updates": true
+        },
+        "memory": {
+          "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+          "peak_observed_bytes": 196608000,
+          "sample_count": 8
+        },
+        "role": "gatekeeper",
+        "secret_safety": {
+          "auth_file_count_scanned": 2,
+          "exact_secret_hit_count": 0,
+          "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+        },
+        "usage": {
+          "basis": "prompt_response_usage",
+          "input_tokens": 3401,
+          "native_cost": {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 5,
+            "session_id": "20261225_1"
+          },
+          "output_tokens": 114,
+          "total_tokens": 3515
+        }
+      }
+    ],
+    "run_id": "20261225-233602Z-b835536a",
+    "summary_path": ".factory/evidence/mp26/preflight/20261225-233602Z-b835536a/preflight-summary.json"
+  },
+  "runtime_core_harness_specific_branches_observed": 0,
+  "schema_version": 1
+}
