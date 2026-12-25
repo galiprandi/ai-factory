@@ -66,8 +66,11 @@ class RuntimeCommandTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             auth = Path(tmp) / "credentials.toml"
             auth.write_text("api_key = 'test-secret-material'", encoding="utf-8")
+            raw_key = Path(tmp) / "openai-compatible-credential"
+            raw_key.write_text("test-raw-key-material\n", encoding="utf-8")
             mutable = json.loads(Path("contracts/actors/actor-catalog.v1.json").read_text(encoding="utf-8"))
             mutable["actors"][1]["runtime"]["auth_mounts"][0]["host_path"] = str(auth)
+            mutable["actors"][1]["runtime"]["auth_mounts"][1]["host_path"] = str(raw_key)
             catalog_path = Path(tmp) / "catalog.json"
             catalog_path.write_text(json.dumps(mutable), encoding="utf-8")
             actor = load_actor_catalog(catalog_path).actors[1]
@@ -83,13 +86,12 @@ class RuntimeCommandTest(unittest.TestCase):
             )
             runtime = AcpDockerRuntime(bootstrap_servers=[], output_topic="ai-factory.smoke.v1")
             args = runtime.docker_args(actor, delivery=delivery)
-            self.assertIn(f"{auth}:/home/builder/.local/share/devin/credentials.toml:ro", args)
-            self.assertIn("DEVIN_MODEL=swe-2-1-medium", args)
+            self.assertIn(f"{auth}:/home/builder/.config/goose:ro", args)
+            self.assertIn(f"{raw_key}:/run/auth/openai-compatible-credential:ro", args)
+            self.assertNotIn("DEVIN_MODEL=swe-2-1-medium", args)
             self.assertNotIn("AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS", " ".join(args))
             self.assertIn("--user", args)
-            self.assertIn(f"/home/builder/.local:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}", args)
-            self.assertIn(f"/home/builder/.local/share:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}", args)
-            self.assertIn(f"/home/builder/.local/share/devin:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}", args)
+            self.assertIn(f"/home/builder/.config:rw,exec,nosuid,size=32m,uid={os.getuid()},gid={os.getgid()}", args)
 
 
 if __name__ == "__main__":

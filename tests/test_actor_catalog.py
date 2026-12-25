@@ -14,7 +14,7 @@ CATALOG_PATH = Path("contracts/actors/actor-catalog.v1.json")
 
 
 class ActorCatalogTest(unittest.TestCase):
-    def test_repository_catalog_has_fixture_echo_and_mp14_builder_entries(self):
+    def test_repository_catalog_has_fixture_echo_and_goose_operational_entries(self):
         catalog = load_actor_catalog(CATALOG_PATH)
         self.assertEqual(catalog.catalog_version, 1)
         self.assertEqual(len(catalog.actors), 5)
@@ -29,7 +29,7 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertEqual(actor.runtime.pids_limit, 64)
         self.assertIsNone(actor.git)
         builder = catalog.actors[1]
-        self.assertEqual(builder.catalog_identity, "builder.devin.v1")
+        self.assertEqual(builder.catalog_identity, "builder.goose.v1")
         self.assertEqual(builder.reacts_to, ("ai_factory.pitch.approved.v1",))
         self.assertEqual(builder.expected_completion_fact_types, ("ai_factory.implementation.completed.v2",))
         self.assertIsNotNone(builder.git)
@@ -38,28 +38,28 @@ class ActorCatalogTest(unittest.TestCase):
         self.assertTrue(builder.git.branch_prefix)
         self.assertIsNone(builder.audit)
         auditor = catalog.actors[2]
-        self.assertEqual(auditor.catalog_identity, "auditor.devin.v1")
+        self.assertEqual(auditor.catalog_identity, "auditor.goose.v1")
         self.assertEqual(auditor.reacts_to, ("ai_factory.implementation.completed.v1", "ai_factory.implementation.completed.v2"))
         self.assertEqual(auditor.expected_completion_fact_types, ("ai_factory.audit.completed.v2",))
-        self.assertEqual(auditor.runtime.image, "ai-factory-auditor-devin:local")
-        self.assertEqual(auditor.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
+        self.assertEqual(auditor.runtime.image, "ai-factory-goose-acp:1.64.0")
+        self.assertEqual(auditor.runtime.command, ("goose-acp",))
         self.assertIsNone(auditor.git)
         self.assertIsNotNone(auditor.audit)
         merger = catalog.actors[3]
-        self.assertEqual(merger.catalog_identity, "merger.devin.v1")
+        self.assertEqual(merger.catalog_identity, "merger.goose.v1")
         self.assertEqual(merger.reacts_to, ("ai_factory.audit.completed.v1", "ai_factory.audit.completed.v2"))
         self.assertEqual(merger.expected_completion_fact_types, ("ai_factory.merge.completed.v2",))
-        self.assertEqual(merger.runtime.image, "ai-factory-merger-devin:local")
-        self.assertEqual(merger.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
+        self.assertEqual(merger.runtime.image, "ai-factory-goose-acp:1.64.0")
+        self.assertEqual(merger.runtime.command, ("goose-acp",))
         self.assertIsNone(merger.git)
         self.assertIsNone(merger.audit)
         self.assertIsNotNone(merger.merger)
         gatekeeper = catalog.actors[4]
-        self.assertEqual(gatekeeper.catalog_identity, "gatekeeper.devin.v1")
+        self.assertEqual(gatekeeper.catalog_identity, "gatekeeper.goose.v1")
         self.assertEqual(gatekeeper.reacts_to, ("ai_factory.intake.submitted.v1",))
         self.assertEqual(gatekeeper.expected_completion_fact_types, ("ai_factory.intake.verdict_recorded.v1",))
-        self.assertEqual(gatekeeper.runtime.image, "ai-factory-gatekeeper-devin:local")
-        self.assertEqual(gatekeeper.runtime.command, ("devin", "acp", "--model", "swe-2-1-medium"))
+        self.assertEqual(gatekeeper.runtime.image, "ai-factory-goose-acp:1.64.0")
+        self.assertEqual(gatekeeper.runtime.command, ("goose-acp",))
         self.assertIsNone(gatekeeper.git)
         self.assertIsNone(gatekeeper.audit)
         self.assertIsNone(gatekeeper.merger)
@@ -98,11 +98,19 @@ class ActorCatalogTest(unittest.TestCase):
     def test_generic_runtime_auth_injection_schema_is_loaded(self):
         catalog = load_actor_catalog(CATALOG_PATH)
         builder = catalog.actors[1]
-        self.assertEqual(builder.runtime.environment, (("DEVIN_MODEL", "swe-2-1-medium"),))
-        self.assertEqual(len(builder.runtime.auth_mounts), 1)
+        self.assertEqual(builder.runtime.environment, ())
+        self.assertEqual(len(builder.runtime.auth_mounts), 2)
         mount = builder.runtime.auth_mounts[0]
-        self.assertEqual(mount.host_path, "~/.local/share/devin/credentials.toml")
-        self.assertEqual(mount.container_path, "/home/builder/.local/share/devin/credentials.toml")
+        self.assertEqual(mount.host_path, "~/.ai-factory/goose-openai-compatible/config")
+        self.assertEqual(mount.container_path, "/home/builder/.config/goose")
+
+    def test_devin_fallback_catalog_is_preserved_and_loads(self):
+        fallback = load_actor_catalog("contracts/actors/actor-catalog.devin-fallback.v1.json")
+        self.assertEqual(len(fallback.actors), 5)
+        self.assertEqual(fallback.actor_for_type("ai_factory.pitch.approved.v1").catalog_identity, "builder.devin.v1")
+        self.assertEqual(fallback.actor_for_type("ai_factory.intake.submitted.v1").catalog_identity, "gatekeeper.devin.v1")
+        self.assertEqual(fallback.actor_for_type("ai_factory.implementation.completed.v2").catalog_identity, "auditor.devin.v1")
+        self.assertEqual(fallback.actor_for_type("ai_factory.audit.completed.v2").catalog_identity, "merger.devin.v1")
 
     def test_credential_shaped_static_environment_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -30,6 +30,40 @@ MP-25 adds the intake gatekeeper: source-agnostic work submissions arrive as `ai
 
 MP-24 makes the factory observable in flight: every actor completion fact born after the change carries the ACP session's protocol metadata verbatim inline (raw pass-through per ADR-001 — unvalidated, unnormalized; content streams never), a persistent SQLite projection consumes the bus and accumulates queryable operational state independent of broker retention, and a Python SDK plus a two-mode CLI (`live` / `range`) expose what is in process and what happened in any window — with emergent actor topology inferred purely from bus evidence, no hardcoded pipeline diagram anywhere.
 
+MP-26 migrates the operational default ACP harness for builder, auditor, merger, and intake gatekeeper to pinned goose-acp after lifecycle validation. Harness selection remains deploy-time catalog/image data, provider configuration remains operator-selected OpenAI-compatible deployment material, the fixture echo actor is unchanged, and the prior Devin catalog is preserved as fallback/control evidence. Runtime core still contains no harness-named branching.
+
+## MP-26 goose operational harness
+
+The operational default catalog `contracts/actors/actor-catalog.v1.json` selects `builder.goose.v1`, `auditor.goose.v1`, `merger.goose.v1`, and `gatekeeper.goose.v1`. All four share the pinned image `ai-factory-goose-acp:1.64.0` and one deploy-selected model; there is no per-role model matrix. `contracts/actors/actor-catalog.devin-fallback.v1.json` preserves the pre-migration Devin selection, and the older OpenCode/agy/pi validation assets remain available as experimental controls.
+
+Build the pinned, hash-verified goose image with:
+
+```sh
+bash actors/goose_acp/build-image.sh
+```
+
+The image contains no provider credential or provider configuration. Before starting a dispatcher with the goose catalog, the operator materializes deployment-specific OpenAI-compatible provider configuration and a transient credential file outside the repository:
+
+```sh
+python3 scripts/actors/materialize_goose_openai_compatible.py \
+  --sops-secret /path/to/operator-secret \
+  --endpoint https://provider.example/v1/chat/completions \
+  --model operator-selected-model
+```
+
+The helper writes mode-0600 host material under `~/.ai-factory/goose-openai-compatible/` and prints only non-secret metadata. The catalog mounts that material read-only at job time. Treat the materialized credential as a secret, never commit or copy it into the repository, and remove the transient material when the validation deployment is finished. Operators may use any OpenAI-compatible provider arrangement; no specific provider or gateway is a factory dependency.
+
+MP-26 live validation used the generic harnesses with explicit catalog selection:
+
+```sh
+.venv/bin/python scripts/events/mp26_goose_preflight.py
+.venv/bin/python scripts/events/mp25_validation_harness.py \
+  --catalog-path contracts/actors/actor-catalog.goose-gatekeeper-validation.v1.json
+.venv/bin/python scripts/events/mp25_e2e_proof.py \
+  --catalog-path contracts/actors/actor-catalog.goose-validation.v1.json \
+  --proof-label mp26
+```
+
 ## MP-25 intake gatekeeper
 
 MP-25 adds semantic validation at the factory door. The gatekeeper is the auditor's mirror before construction: it asks whether a competent builder with repository access can execute the submitted work using only engineering judgment, without inventing product decisions. It does **not** ask whether the work is worth doing, valuable, desirable, high priority, or product-wise correct; wrong-headed but executable work is still buildable. It never rewrites or improves input.
@@ -88,7 +122,7 @@ Store loss has a narrower boundary than process restart: the bus remains the dur
 
 ### Validation catalogs and harnesses
 
-The operational default catalog registers `gatekeeper.devin.v1`. MP-22 harness agnosticism remains deployment-time catalog data: `contracts/actors/actor-catalog.mp25-validation.v1.json` selects agy for inexpensive corpus measurement and intentionally contains no builder reactor, so positive trigger facts can be verified without spending construction tokens; `contracts/actors/actor-catalog.mp25-e2e-agy.v1.json` selects agy for gatekeeper/builder while keeping devin auditor/merger for the real end-to-end proof. Core runtime code contains no harness-named branching. agy's transient auth file is operator materialization only:
+The operational default catalog now registers the goose gatekeeper described in the MP-26 section. MP-22/MP-25 harness validation remains deployment-time catalog data: `contracts/actors/actor-catalog.mp25-validation.v1.json` selects agy for inexpensive corpus measurement and intentionally contains no builder reactor, so positive trigger facts can be verified without spending construction tokens; `contracts/actors/actor-catalog.mp25-e2e-agy.v1.json` selects agy for gatekeeper/builder while keeping devin auditor/merger for the historical end-to-end proof. The MP-26 goose validation catalogs are `contracts/actors/actor-catalog.goose-validation.v1.json` (full lifecycle) and `contracts/actors/actor-catalog.goose-gatekeeper-validation.v1.json` (corpus-only, intentionally no builder reactor). Core runtime code contains no harness-named branching. agy's transient auth file is operator materialization only:
 
 ```sh
 python3 scripts/actors/materialize_agy_auth.py
