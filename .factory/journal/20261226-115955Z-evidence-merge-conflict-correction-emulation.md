@@ -15,9 +15,9 @@ After difficulty selection (PR #36) merged, smart highlighting (PR #37) passed s
 
 ## Operator action
 
-With no job running, the dispatcher was stopped and the local scheduling store was backed up to . The merger record for audit event  was manually transformed into a builder correction dispatch using the same record shape the supported CI-failure correction path uses.
+With no job running, the dispatcher was stopped and the local scheduling store was backed up to `.factory/dispatcher-state/stress-mobile/dedup-store.pre-conflict-correction-1798286277.json`. The merger record for audit event `76bf88ee-3beb-4659-b1f9-4aca77b267b3` was manually transformed into a builder correction dispatch using the same record shape the supported CI-failure correction path uses.
 
-The correction instructs the builder to continue branch , integrate current main, preserve both difficulty selection/new-game flow and smart highlighting, resolve the conflict coherently, and commit corrective work. The dispatcher was restarted and the correction builder launched.
+The correction instructs the builder to continue branch `ai-factory/aed21144-a6b7-4a90-8ea5-07512611700c`, integrate current main, preserve both difficulty selection/new-game flow and smart highlighting, resolve the conflict coherently, and commit corrective work. The dispatcher was restarted and the correction builder launched.
 
 ## Interpretation
 
