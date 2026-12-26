@@ -60,3 +60,9 @@ Follow-on evaluation confirmed that future builder and auditor launches would hi
 ## Dispatcher reload limitation
 
 The catalog scaffold is not hot-reloaded by the already-running dispatcher: `ActorDispatcher` loads `self.catalog` once at process construction. Therefore future launches from the current process may still use the old 256 PID ceiling even though the catalog file is corrected. The operational plan is not to restart the dispatcher while it owns the in-flight builder; if the next auditor/builder container launches under the old ceiling, rescue it with the same reversible `docker update --pids-limit 1024` until the dispatcher is naturally restarted or the formal provisioning/config-reload improvement lands.
+
+## PID 1 zombie reaping scaffold
+
+Inspection of the rescued builder container showed the deeper cause of PID saturation: 206 zombie processes were already accumulated, parented to PID 1 (`goose-acp`). Chrome/chromecrashpad processes dominated, but git/node/pkill zombies also existed. Because the ACP process itself is container PID 1 and does not reap arbitrary grandchildren, every unreaped child permanently consumes the cgroup PID budget; raising the ceiling only delays saturation.
+
+Docker provides the correct minimal operational primitive: `--init` inserts `docker-init` as PID 1 to forward signals and reap zombies. A runtime-equivalent smoke test confirmed `docker-init` becomes PID 1. The local runtime scaffold now adds `--init` to generic actor container launches and the offline runtime test asserts it. Like the catalog change, this does not mutate the already-running dispatcher or container; it protects future launches after a deliberate dispatcher restart and remains scaffolding until the formal provisioning/toolchain improvement validates the durable contract.

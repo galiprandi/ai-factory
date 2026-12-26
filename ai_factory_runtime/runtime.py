@@ -385,6 +385,7 @@ class AcpDockerRuntime:
             "run",
             "--rm",
             "-i",
+            "--init",
             "--name",
             f"ai-factory-job-{job_id}",
             "--user",

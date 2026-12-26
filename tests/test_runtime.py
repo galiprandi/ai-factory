@@ -18,6 +18,7 @@ class RuntimeCommandTest(unittest.TestCase):
         args = runtime.docker_args(actor)
         self.assertIn("--rm", args)
         self.assertIn("-i", args)
+        self.assertIn("--init", args)
         self.assertIn("no-new-privileges", args)
         self.assertIn("ALL", args)
         self.assertIn("--read-only", args)
