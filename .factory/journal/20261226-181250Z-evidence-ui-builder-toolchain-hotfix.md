@@ -78,3 +78,25 @@ Operator resolution `e791406d-8874-482e-bfb8-9225b5dbd23f` (bus offset 254) appr
 ## First combined-scaffold runtime evidence
 
 Early in job `4fe883bf-3554-48fa-ae43-8757ba0fa4c8-attempt-1-82dd3d28`, the operational difference is already measurable: the new workdir was only about 4.3 MiB after Impeccable installation/pass 1, no `.tmpdir` or multi-hundred-MiB Playwright browser cache appeared inside the delivery workdir, `/home/builder/.cache/ms-playwright` was absent, and the process table stayed near a dozen live tasks because `docker-init` is reaping children. The builder still has to create its own measurement harness and remains text-only, but the repeated browser/runtime bootstrap failure mode is gone.
+
+## Builder timeout scaffold (22:56Z)
+
+The running 12-pass Impeccable build evidences a structural mismatch: pass 6 of
+12 committed at T+46 minutes against the flat catalog `timeout_seconds=3600`.
+Because the runtime enforces the timeout inside the ACP drive loop
+(`ai_factory_runtime/runtime.py` `asyncio.wait_for(drive_agent(), ...)`) and a
+timed-out retry restarts from a fresh clone, a timeout would discard all
+committed pass work.
+
+Local scaffold, consistent with the PID-ceiling precedent: builder catalog
+`timeout_seconds` raised 3600 -> 7200 in
+`contracts/actors/actor-catalog.v1.json`. The running dispatcher does not
+hot-reload the catalog (registered friction), so the new value only takes
+effect if the dispatcher process restarts before a future launch. Operator
+contingency plan if the current attempt times out: the failure path schedules
+an automatic retry with 60s backoff; within that window the dispatcher is
+restarted (clean, no in-flight job) so the retry attempt launches with the
+raised ceiling. Auditors/merger/gatekeeper keep their existing timeouts; the
+increase is builder-only because only builders execute long multi-pass method
+workloads. The systemic fix (per-workload timeout classes or resumable
+pass-based work) is registered in `.factory/improvement-backlog.md`.
