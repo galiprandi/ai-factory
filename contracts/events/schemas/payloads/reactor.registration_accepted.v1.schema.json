@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:reactor.registration_accepted.v1",
+  "title": "reactor.registration_accepted v1 payload",
+  "description": "Strict payload contract recording deterministic Reactor acceptance of a syntactically valid work registration. The fact is caused by the registration it accepts.",
+  "type": "object",
+  "required": [
+    "registration_id",
+    "dependency_work_ids",
+    "dependency_semantics"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "registration_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "dependency_work_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "uniqueItems": true
+    },
+    "dependency_semantics": {
+      "type": "string",
+      "const": "all_of_terminal_merge"
+    }
+  }
+}
