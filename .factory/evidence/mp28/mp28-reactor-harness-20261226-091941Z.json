@@ -1,0 +1,176 @@
+{
+  "bootstrap_servers": [
+    "host.docker.internal:9092"
+  ],
+  "harness": "mp28-reactor",
+  "isolation": "isolated smoke topic only; no operational-topic publication; no dispatcher started; terminal merge chains fabricated inside the smoke topic so production construction can never be triggered",
+  "projection_rows": [
+    {
+      "accepted_event_id": "178f9d86-6726-4adb-bcb4-b10ed24a6e7b",
+      "base_branch": "main",
+      "dependencies": [],
+      "intake_submission_caused_by_release": "4b09ba0b-45b3-4436-bff3-47521b1e3c44",
+      "registered_at": "2026-12-26T09:19:25.521526Z",
+      "registration_id": "30d161c0-8bb5-43e9-86d3-3ade5836e638",
+      "rejected_event_id": null,
+      "rejection_detail": null,
+      "rejection_reason": null,
+      "release_event_id": "4b09ba0b-45b3-4436-bff3-47521b1e3c44",
+      "released_at": "2026-12-26T09:19:26.954034Z",
+      "satisfied_dependencies": [],
+      "satisfying_trigger_event_ids": [],
+      "status": "released",
+      "target_repository": "example/mp28-harness",
+      "title": "mp28-A",
+      "waiting_on": []
+    },
+    {
+      "accepted_event_id": null,
+      "base_branch": "main",
+      "dependencies": [],
+      "intake_submission_caused_by_release": null,
+      "registered_at": "2026-12-26T09:19:31.753790Z",
+      "registration_id": "83493495-6a3b-4dd8-95b9-6d5320b66cbf",
+      "rejected_event_id": "82ebd7eb-9f57-4e2e-9f36-a86a0d360130",
+      "rejection_detail": "registration references dependency work IDs not visible as prior registrations in bus order",
+      "rejection_reason": "unknown-dependency",
+      "release_event_id": null,
+      "released_at": null,
+      "satisfied_dependencies": [],
+      "satisfying_trigger_event_ids": null,
+      "status": "rejected",
+      "target_repository": "example/mp28-harness",
+      "title": "mp28-BAD",
+      "waiting_on": []
+    },
+    {
+      "accepted_event_id": "9667c1e9-b58a-4c33-be5d-6fbca8f7b4aa",
+      "base_branch": "main",
+      "dependencies": [],
+      "intake_submission_caused_by_release": "549c802d-f9a5-46f9-8aae-0784d70871b4",
+      "registered_at": "2026-12-26T09:19:38.685610Z",
+      "registration_id": "87b7129a-a05f-436b-80a3-15a725887a93",
+      "rejected_event_id": null,
+      "rejection_detail": null,
+      "rejection_reason": null,
+      "release_event_id": "549c802d-f9a5-46f9-8aae-0784d70871b4",
+      "released_at": "2026-12-26T09:19:39.219289Z",
+      "satisfied_dependencies": [],
+      "satisfying_trigger_event_ids": [],
+      "status": "released",
+      "target_repository": "example/mp28-harness",
+      "title": "mp28-D",
+      "waiting_on": []
+    },
+    {
+      "accepted_event_id": "75508f63-d070-4ab4-8ce4-6d740e8a8bd5",
+      "base_branch": "main",
+      "dependencies": [
+        "30d161c0-8bb5-43e9-86d3-3ade5836e638"
+      ],
+      "intake_submission_caused_by_release": "3c6e73a9-3f47-402b-8d79-d24668299945",
+      "registered_at": "2026-12-26T09:19:30.272174Z",
+      "registration_id": "d6c57ab6-ce7c-421c-a788-183e400c4177",
+      "rejected_event_id": null,
+      "rejection_detail": null,
+      "rejection_reason": null,
+      "release_event_id": "3c6e73a9-3f47-402b-8d79-d24668299945",
+      "released_at": "2026-12-26T09:19:31.005234Z",
+      "satisfied_dependencies": [
+        "30d161c0-8bb5-43e9-86d3-3ade5836e638"
+      ],
+      "satisfying_trigger_event_ids": [
+        "2d2e3bdc-9779-47ba-a9cc-c8248b1f20cf"
+      ],
+      "status": "released",
+      "target_repository": "example/mp28-harness",
+      "title": "mp28-C",
+      "waiting_on": []
+    },
+    {
+      "accepted_event_id": "2c753845-9f8f-46b5-bef4-f86c6d75a476",
+      "base_branch": "main",
+      "dependencies": [
+        "30d161c0-8bb5-43e9-86d3-3ade5836e638"
+      ],
+      "intake_submission_caused_by_release": "11fc4589-6140-417f-ac8d-2122538813f7",
+      "registered_at": "2026-12-26T09:19:25.526596Z",
+      "registration_id": "eaab9ada-ced3-46c0-993e-cffd10488afb",
+      "rejected_event_id": null,
+      "rejection_detail": null,
+      "rejection_reason": null,
+      "release_event_id": "11fc4589-6140-417f-ac8d-2122538813f7",
+      "released_at": "2026-12-26T09:19:29.150615Z",
+      "satisfied_dependencies": [
+        "30d161c0-8bb5-43e9-86d3-3ade5836e638"
+      ],
+      "satisfying_trigger_event_ids": [
+        "2d2e3bdc-9779-47ba-a9cc-c8248b1f20cf"
+      ],
+      "status": "released",
+      "target_repository": "example/mp28-harness",
+      "title": "mp28-B",
+      "waiting_on": []
+    }
+  ],
+  "started_at": "20261226-091923Z",
+  "status": "pass",
+  "steps": [
+    {
+      "instance": "first",
+      "step": "reactor-started"
+    },
+    {
+      "a": "30d161c0-8bb5-43e9-86d3-3ade5836e638",
+      "b": "eaab9ada-ced3-46c0-993e-cffd10488afb",
+      "step": "registered"
+    },
+    {
+      "step": "b-accepted"
+    },
+    {
+      "held": true,
+      "intake_submissions_for_b": 0,
+      "step": "b-held-before-merge"
+    },
+    {
+      "merge_event_id": "2d2e3bdc-9779-47ba-a9cc-c8248b1f20cf",
+      "step": "a-merge-fabricated"
+    },
+    {
+      "reactor_intake_count": 1,
+      "reactor_release_count": 1,
+      "step": "b-released-after-merge"
+    },
+    {
+      "causationid": "11fc4589-6140-417f-ac8d-2122538813f7",
+      "correlationid": "eaab9ada-ced3-46c0-993e-cffd10488afb",
+      "satisfying_triggers": [
+        "2d2e3bdc-9779-47ba-a9cc-c8248b1f20cf"
+      ],
+      "step": "b-correlation-verified"
+    },
+    {
+      "step": "c-born-satisfied-released"
+    },
+    {
+      "rejection_reason": "unknown-dependency",
+      "step": "bad-registration-rejected"
+    },
+    {
+      "instance": "first",
+      "step": "reactor-stopped"
+    },
+    {
+      "duplicated": false,
+      "intakes_b_after_restart": 1,
+      "intakes_b_before_restart": 1,
+      "releases_b_after_restart": 1,
+      "step": "restart-idempotence"
+    },
+    {
+      "step": "harness-pass"
+    }
+  ],
+  "topic": "ai-factory.smoke.v1"
+}
