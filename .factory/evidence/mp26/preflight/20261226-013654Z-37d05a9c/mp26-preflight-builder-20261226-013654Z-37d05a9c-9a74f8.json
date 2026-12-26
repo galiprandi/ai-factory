@@ -1,0 +1,3599 @@
+{
+  "acp_session_metadata": {
+    "initialize": {
+      "agentCapabilities": {
+        "_meta": {
+          "goose": {
+            "recipeParameterScopes": {}
+          }
+        },
+        "auth": {},
+        "loadSession": true,
+        "mcpCapabilities": {
+          "http": true,
+          "sse": false
+        },
+        "promptCapabilities": {
+          "audio": false,
+          "embeddedContext": true,
+          "image": true
+        },
+        "sessionCapabilities": {
+          "close": {},
+          "delete": {},
+          "list": {}
+        }
+      },
+      "agentInfo": {
+        "name": "goose",
+        "version": "1.64.0"
+      },
+      "authMethods": [
+        {
+          "description": "Run `goose configure` to set up your AI provider and API key",
+          "id": "goose-provider",
+          "name": "Configure Provider"
+        }
+      ],
+      "protocolVersion": 1
+    },
+    "session/new": {
+      "_meta": {
+        "extensionResults": [
+          {
+            "name": "factory-mediator",
+            "success": true
+          },
+          {
+            "name": "Extension Manager",
+            "success": true
+          },
+          {
+            "name": "developer",
+            "success": true
+          },
+          {
+            "name": "tom",
+            "success": true
+          },
+          {
+            "name": "summon",
+            "success": true
+          }
+        ],
+        "workingDir": "/work"
+      },
+      "configOptions": [
+        {
+          "currentValue": "operator_openai_compatible",
+          "id": "provider",
+          "name": "Provider",
+          "options": [
+            {
+              "name": "Goose (Default)",
+              "value": "goose"
+            },
+            {
+              "name": "AIgateway",
+              "value": "aigateway"
+            },
+            {
+              "name": "AIHubMix",
+              "value": "aihubmix"
+            },
+            {
+              "name": "AI/ML API",
+              "value": "aimlapi"
+            },
+            {
+              "name": "Alibaba (Qwen)",
+              "value": "alibaba"
+            },
+            {
+              "name": "amazee.ai",
+              "value": "amazeeai"
+            },
+            {
+              "name": "Amp",
+              "value": "amp-acp"
+            },
+            {
+              "name": "Anthropic",
+              "value": "anthropic"
+            },
+            {
+              "name": "Atomic Chat",
+              "value": "atomic_chat"
+            },
+            {
+              "name": "Avian",
+              "value": "avian"
+            },
+            {
+              "name": "Azure AI Foundry",
+              "value": "azure_foundry"
+            },
+            {
+              "name": "Azure OpenAI",
+              "value": "azure_openai"
+            },
+            {
+              "name": "Celeris",
+              "value": "celeris"
+            },
+            {
+              "name": "Cerebras",
+              "value": "cerebras"
+            },
+            {
+              "name": "ChatGPT Codex",
+              "value": "chatgpt_codex"
+            },
+            {
+              "name": "Claude Code ACP",
+              "value": "claude-acp"
+            },
+            {
+              "name": "Claude Code CLI",
+              "value": "claude-code"
+            },
+            {
+              "name": "OpenAI Codex CLI",
+              "value": "codex"
+            },
+            {
+              "name": "Codex ACP",
+              "value": "codex-acp"
+            },
+            {
+              "name": "GitHub Copilot CLI (ACP)",
+              "value": "copilot-acp"
+            },
+            {
+              "name": "Cortecs",
+              "value": "cortecs"
+            },
+            {
+              "name": "Cursor Agent",
+              "value": "cursor-agent"
+            },
+            {
+              "name": "DeepSeek",
+              "value": "custom_deepseek"
+            },
+            {
+              "name": "Tensorix",
+              "value": "custom_tensorix"
+            },
+            {
+              "name": "Databricks",
+              "value": "databricks"
+            },
+            {
+              "name": "Databricks AI Gateway",
+              "value": "databricks_v2"
+            },
+            {
+              "name": "EmpirioLabs AI",
+              "value": "empiriolabs"
+            },
+            {
+              "name": "EUrouter",
+              "value": "eurouter"
+            },
+            {
+              "name": "Fireworks AI",
+              "value": "fireworks-ai"
+            },
+            {
+              "name": "FriendliAI",
+              "value": "friendli"
+            },
+            {
+              "name": "FuturMix",
+              "value": "futurmix"
+            },
+            {
+              "name": "GCP Vertex AI",
+              "value": "gcp_vertex_ai"
+            },
+            {
+              "name": "Gemini CLI",
+              "value": "gemini-cli"
+            },
+            {
+              "name": "Gemini",
+              "value": "gemini_oauth"
+            },
+            {
+              "name": "GitHub Copilot",
+              "value": "github_copilot"
+            },
+            {
+              "name": "Gondola",
+              "value": "gondola"
+            },
+            {
+              "name": "Google Gemini (API Key)",
+              "value": "google"
+            },
+            {
+              "name": "Groq",
+              "value": "groq"
+            },
+            {
+              "name": "Hugging Face",
+              "value": "huggingface"
+            },
+            {
+              "name": "iFlytek Spark",
+              "value": "iflytek"
+            },
+            {
+              "name": "iFlytek Astron MaaS",
+              "value": "iflytek_astron"
+            },
+            {
+              "name": "Inception",
+              "value": "inception"
+            },
+            {
+              "name": "IO Intelligence",
+              "value": "ionet"
+            },
+            {
+              "name": "Kimi Code",
+              "value": "kimi_code"
+            },
+            {
+              "name": "Lemonade",
+              "value": "lemonade"
+            },
+            {
+              "name": "LiteLLM",
+              "value": "litellm"
+            },
+            {
+              "name": "Llama Swap",
+              "value": "llama_swap"
+            },
+            {
+              "name": "llmman",
+              "value": "llmman"
+            },
+            {
+              "name": "LM Studio",
+              "value": "lmstudio"
+            },
+            {
+              "name": "Lynkr",
+              "value": "lynkr"
+            },
+            {
+              "name": "Meta",
+              "value": "meta"
+            },
+            {
+              "name": "MiniMax",
+              "value": "minimax"
+            },
+            {
+              "name": "Mistral AI",
+              "value": "mistral"
+            },
+            {
+              "name": "Moonshot",
+              "value": "moonshot"
+            },
+            {
+              "name": "Meta Muse Code",
+              "value": "muse_code"
+            },
+            {
+              "name": "NanoGPT",
+              "value": "nano-gpt"
+            },
+            {
+              "name": "NEAR AI Cloud",
+              "value": "nearai"
+            },
+            {
+              "name": "Novita AI",
+              "value": "novita"
+            },
+            {
+              "name": "NVIDIA",
+              "value": "nvidia"
+            },
+            {
+              "name": "Ollama",
+              "value": "ollama"
+            },
+            {
+              "name": "Ollama Cloud",
+              "value": "ollama_cloud"
+            },
+            {
+              "name": "oMLX",
+              "value": "omlx"
+            },
+            {
+              "name": "Onysoft AI Gateway",
+              "value": "onysoft"
+            },
+            {
+              "name": "OpenAI",
+              "value": "openai"
+            },
+            {
+              "name": "OpenCode Go",
+              "value": "opencode_go"
+            },
+            {
+              "name": "OpenCode Zen",
+              "value": "opencode_zen"
+            },
+            {
+              "name": "OpenRouter",
+              "value": "openrouter"
+            },
+            {
+              "name": "Operator OpenAI-compatible provider",
+              "value": "operator_openai_compatible"
+            },
+            {
+              "name": "Opper",
+              "value": "opper"
+            },
+            {
+              "name": "OrcaRouter",
+              "value": "orcarouter"
+            },
+            {
+              "name": "OVHcloud",
+              "value": "ovhcloud"
+            },
+            {
+              "name": "Perplexity",
+              "value": "perplexity"
+            },
+            {
+              "name": "Pi",
+              "value": "pi-acp"
+            },
+            {
+              "name": "PleumRouter",
+              "value": "pleumrouter"
+            },
+            {
+              "name": "RouterPlex",
+              "value": "routerplex"
+            },
+            {
+              "name": "Routstr",
+              "value": "routstr"
+            },
+            {
+              "name": "Sakana AI",
+              "value": "sakana"
+            },
+            {
+              "name": "SaladCloud AI Gateway",
+              "value": "saladcloud"
+            },
+            {
+              "name": "SayGM",
+              "value": "saygm"
+            },
+            {
+              "name": "Scaleway",
+              "value": "scaleway"
+            },
+            {
+              "name": "Snowflake",
+              "value": "snowflake"
+            },
+            {
+              "name": "VMware Tanzu Platform",
+              "value": "tanzu_ai"
+            },
+            {
+              "name": "Tetrate Agent Router Service",
+              "value": "tetrate"
+            },
+            {
+              "name": "Together AI",
+              "value": "together"
+            },
+            {
+              "name": "TrustedRouter",
+              "value": "trustedrouter"
+            },
+            {
+              "name": "Venice.ai",
+              "value": "venice"
+            },
+            {
+              "name": "Vercel AI Gateway",
+              "value": "vercel_ai_gateway"
+            },
+            {
+              "name": "xAI",
+              "value": "xai"
+            },
+            {
+              "name": "xAI (SuperGrok Subscription)",
+              "value": "xai_oauth"
+            },
+            {
+              "name": "Z.AI",
+              "value": "zai"
+            },
+            {
+              "name": "Z.AI Coding Plan",
+              "value": "zai_coding_plan"
+            },
+            {
+              "name": "Zhipu AI",
+              "value": "zhipu"
+            }
+          ],
+          "type": "select"
+        },
+        {
+          "category": "mode",
+          "currentValue": "auto",
+          "id": "mode",
+          "name": "Mode",
+          "options": [
+            {
+              "description": "Automatically approve tool calls",
+              "name": "auto",
+              "value": "auto"
+            },
+            {
+              "description": "Ask before every tool call",
+              "name": "approve",
+              "value": "approve"
+            },
+            {
+              "description": "Ask only for sensitive tool calls",
+              "name": "smart_approve",
+              "value": "smart_approve"
+            }
+          ],
+          "type": "select"
+        },
+        {
+          "category": "model",
+          "currentValue": "swe-2-1-medium",
+          "id": "model",
+          "name": "Model",
+          "options": [
+            {
+              "name": "swe-2-1-medium",
+              "value": "swe-2-1-medium"
+            }
+          ],
+          "type": "select"
+        },
+        {
+          "category": "thought_level",
+          "currentValue": "off",
+          "description": "Controls reasoning effort for models that support extended thinking.",
+          "id": "thinking_effort",
+          "name": "Thinking effort",
+          "options": [
+            {
+              "name": "off",
+              "value": "off"
+            }
+          ],
+          "type": "select"
+        }
+      ],
+      "modes": {
+        "availableModes": [
+          {
+            "description": "Automatically approve tool calls",
+            "id": "auto",
+            "name": "auto"
+          },
+          {
+            "description": "Ask before every tool call",
+            "id": "approve",
+            "name": "approve"
+          },
+          {
+            "description": "Ask only for sensitive tool calls",
+            "id": "smart_approve",
+            "name": "smart_approve"
+          }
+        ],
+        "currentModeId": "auto"
+      },
+      "sessionId": "20261226_1"
+    },
+    "session/prompt": {
+      "stopReason": "end_turn",
+      "usage": {
+        "inputTokens": 3399,
+        "outputTokens": 121,
+        "totalTokens": 3520
+      }
+    },
+    "session/update": [
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 0
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "availableCommands": [
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "List available prompts, optionally filtered by extension",
+              "name": "prompts"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "Execute a prompt or show its info with --info",
+              "name": "prompt"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "Compact the conversation history",
+              "name": "compact"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "Clear the conversation history",
+              "name": "clear"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "List installed skills and other available sources",
+              "name": "skills"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "Check that your Goose setup is working",
+              "name": "doctor"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "Set a goal the agent must satisfy before finishing, or clear with /goal off",
+              "name": "goal"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "Set a goal the agent pursues relentlessly until max_turns, or clear with /grind off",
+              "name": "grind"
+            },
+            {
+              "_meta": {
+                "commandType": "Builtin"
+              },
+              "description": "Show session status: session ID, model, provider, mode, and token usage",
+              "name": "status"
+            },
+            {
+              "_meta": {
+                "commandType": "Skill"
+              },
+              "description": "Reference goose documentation to create, configure, or explain goose-specific features like recipes, extensions, sessions, and providers. You MUST read the relevant goose docs before answering. You MUST NOT rely on training data or assumptions for any goose-specific fields, values, names, syntax, or commands.",
+              "name": "goose-doc-guide"
+            },
+            {
+              "_meta": {
+                "commandType": "Skill"
+              },
+              "description": "Search the web and extract page content using DuckDuckGo (no API key required), Tavily, or SearXNG. Use whenever the task needs current information, facts not in training data, or content from a specific URL.",
+              "name": "web-search"
+            }
+          ],
+          "sessionUpdate": "available_commands_update"
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "_meta": {
+            "goose": {
+              "activeRunId": "run_dff1a8fb-d845-41dc-9647-941f52fc5d1e"
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "_meta": {
+            "messageCount": 1,
+            "userSetName": false
+          },
+          "sessionUpdate": "session_info_update",
+          "title": "MP-26 goose preflight builder",
+          "updatedAt": "2026-12-26T01:36:56+00:00"
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3040
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3214
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3338
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3520
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "_meta": {
+            "goose": {
+              "activeRunId": null
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      },
+      {
+        "sessionId": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3520
+        }
+      }
+    ]
+  },
+  "actor_catalog_identity": "builder.goose.v1",
+  "actor_identity": "urn:ai-factory:actor:builder.goose",
+  "attempt": 1,
+  "container_stderr": "",
+  "docker_command": [
+    "docker",
+    "run",
+    "--rm",
+    "-i",
+    "--name",
+    "ai-factory-job-mp26-preflight-builder-20261226-013654Z-37d05a9c-9a74f8",
+    "--user",
+    "1000:1000",
+    "--network",
+    "bridge",
+    "--cpus",
+    "2.0",
+    "--memory",
+    "2g",
+    "--pids-limit",
+    "256",
+    "--security-opt",
+    "no-new-privileges",
+    "--cap-drop",
+    "ALL",
+    "--read-only",
+    "--tmpfs",
+    "/tmp:rw,noexec,nosuid,size=16m",
+    "--add-host",
+    "host.docker.internal:host-gateway",
+    "--tmpfs",
+    "/home/builder:rw,exec,nosuid,size=256m,uid=1000,gid=1000",
+    "-v",
+    ".factory/dispatcher-state/mp26-preflight/20261226-013654Z-37d05a9c/workdirs/mp26-preflight-builder-20261226-013654Z-37d05a9c-9a74f8:/work:rw",
+    "-e",
+    "HOME=/home/builder",
+    "--tmpfs",
+    "/home/builder/.config:rw,exec,nosuid,size=32m,uid=1000,gid=1000",
+    "-v",
+    "/home/galiprandi/.ai-factory/goose-openai-compatible/config:/home/builder/.config/goose:ro",
+    "-v",
+    "/home/galiprandi/.ai-factory/goose-openai-compatible/auth/openai-compatible-credential:/run/auth/openai-compatible-credential:ro",
+    "-e",
+    "AI_FACTORY_MEDIATOR_URL=http://host.docker.internal:35009/help",
+    "ai-factory-goose-acp:1.64.0",
+    "goose-acp"
+  ],
+  "duration_seconds": 10.088698148727417,
+  "error": null,
+  "exit_code": 0,
+  "finished_at_unix": 1798249024.8234487,
+  "job_id": "mp26-preflight-builder-20261226-013654Z-37d05a9c-9a74f8",
+  "outcome": "exited",
+  "permission_requests": [],
+  "prompt_sha256": "1cb6879a24b61bd16ac66d87bd7a6e036a73006dc830913869c6c51043a335d1",
+  "protocol_exchanges": [
+    {
+      "direction": "StreamDirection.OUTGOING",
+      "message": {
+        "id": 0,
+        "jsonrpc": "2.0",
+        "method": "initialize",
+        "params": {
+          "clientCapabilities": {
+            "auth": {},
+            "fs": {}
+          },
+          "clientInfo": {
+            "name": "ai-factory-dispatcher",
+            "version": "mp1213-fixture"
+          },
+          "protocolVersion": 1
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "id": 0,
+        "jsonrpc": "2.0",
+        "result": {
+          "agentCapabilities": {
+            "_meta": {
+              "goose": {
+                "recipeParameterScopes": {}
+              }
+            },
+            "auth": {},
+            "loadSession": true,
+            "mcpCapabilities": {
+              "http": true,
+              "sse": false
+            },
+            "promptCapabilities": {
+              "audio": false,
+              "embeddedContext": true,
+              "image": true
+            },
+            "sessionCapabilities": {
+              "close": {},
+              "delete": {},
+              "list": {}
+            }
+          },
+          "agentInfo": {
+            "name": "goose",
+            "version": "1.64.0"
+          },
+          "authMethods": [
+            {
+              "description": "Run `goose configure` to set up your AI provider and API key",
+              "id": "goose-provider",
+              "name": "Configure Provider"
+            }
+          ],
+          "protocolVersion": 1
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.OUTGOING",
+      "message": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "method": "session/new",
+        "params": {
+          "cwd": "/work",
+          "mcpServers": [
+            {
+              "args": [
+                "/pipe/dumb_pipe_mcp.py"
+              ],
+              "command": "python3",
+              "env": [
+                {
+                  "name": "AI_FACTORY_MEDIATOR_URL",
+                  "value": "http://host.docker.internal:35009/help"
+                }
+              ],
+              "name": "factory-mediator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "result": {
+          "_meta": {
+            "extensionResults": [
+              {
+                "name": "factory-mediator",
+                "success": true
+              },
+              {
+                "name": "Extension Manager",
+                "success": true
+              },
+              {
+                "name": "developer",
+                "success": true
+              },
+              {
+                "name": "tom",
+                "success": true
+              },
+              {
+                "name": "summon",
+                "success": true
+              }
+            ],
+            "workingDir": "/work"
+          },
+          "configOptions": [
+            {
+              "currentValue": "operator_openai_compatible",
+              "id": "provider",
+              "name": "Provider",
+              "options": [
+                {
+                  "name": "Goose (Default)",
+                  "value": "goose"
+                },
+                {
+                  "name": "AIgateway",
+                  "value": "aigateway"
+                },
+                {
+                  "name": "AIHubMix",
+                  "value": "aihubmix"
+                },
+                {
+                  "name": "AI/ML API",
+                  "value": "aimlapi"
+                },
+                {
+                  "name": "Alibaba (Qwen)",
+                  "value": "alibaba"
+                },
+                {
+                  "name": "amazee.ai",
+                  "value": "amazeeai"
+                },
+                {
+                  "name": "Amp",
+                  "value": "amp-acp"
+                },
+                {
+                  "name": "Anthropic",
+                  "value": "anthropic"
+                },
+                {
+                  "name": "Atomic Chat",
+                  "value": "atomic_chat"
+                },
+                {
+                  "name": "Avian",
+                  "value": "avian"
+                },
+                {
+                  "name": "Azure AI Foundry",
+                  "value": "azure_foundry"
+                },
+                {
+                  "name": "Azure OpenAI",
+                  "value": "azure_openai"
+                },
+                {
+                  "name": "Celeris",
+                  "value": "celeris"
+                },
+                {
+                  "name": "Cerebras",
+                  "value": "cerebras"
+                },
+                {
+                  "name": "ChatGPT Codex",
+                  "value": "chatgpt_codex"
+                },
+                {
+                  "name": "Claude Code ACP",
+                  "value": "claude-acp"
+                },
+                {
+                  "name": "Claude Code CLI",
+                  "value": "claude-code"
+                },
+                {
+                  "name": "OpenAI Codex CLI",
+                  "value": "codex"
+                },
+                {
+                  "name": "Codex ACP",
+                  "value": "codex-acp"
+                },
+                {
+                  "name": "GitHub Copilot CLI (ACP)",
+                  "value": "copilot-acp"
+                },
+                {
+                  "name": "Cortecs",
+                  "value": "cortecs"
+                },
+                {
+                  "name": "Cursor Agent",
+                  "value": "cursor-agent"
+                },
+                {
+                  "name": "DeepSeek",
+                  "value": "custom_deepseek"
+                },
+                {
+                  "name": "Tensorix",
+                  "value": "custom_tensorix"
+                },
+                {
+                  "name": "Databricks",
+                  "value": "databricks"
+                },
+                {
+                  "name": "Databricks AI Gateway",
+                  "value": "databricks_v2"
+                },
+                {
+                  "name": "EmpirioLabs AI",
+                  "value": "empiriolabs"
+                },
+                {
+                  "name": "EUrouter",
+                  "value": "eurouter"
+                },
+                {
+                  "name": "Fireworks AI",
+                  "value": "fireworks-ai"
+                },
+                {
+                  "name": "FriendliAI",
+                  "value": "friendli"
+                },
+                {
+                  "name": "FuturMix",
+                  "value": "futurmix"
+                },
+                {
+                  "name": "GCP Vertex AI",
+                  "value": "gcp_vertex_ai"
+                },
+                {
+                  "name": "Gemini CLI",
+                  "value": "gemini-cli"
+                },
+                {
+                  "name": "Gemini",
+                  "value": "gemini_oauth"
+                },
+                {
+                  "name": "GitHub Copilot",
+                  "value": "github_copilot"
+                },
+                {
+                  "name": "Gondola",
+                  "value": "gondola"
+                },
+                {
+                  "name": "Google Gemini (API Key)",
+                  "value": "google"
+                },
+                {
+                  "name": "Groq",
+                  "value": "groq"
+                },
+                {
+                  "name": "Hugging Face",
+                  "value": "huggingface"
+                },
+                {
+                  "name": "iFlytek Spark",
+                  "value": "iflytek"
+                },
+                {
+                  "name": "iFlytek Astron MaaS",
+                  "value": "iflytek_astron"
+                },
+                {
+                  "name": "Inception",
+                  "value": "inception"
+                },
+                {
+                  "name": "IO Intelligence",
+                  "value": "ionet"
+                },
+                {
+                  "name": "Kimi Code",
+                  "value": "kimi_code"
+                },
+                {
+                  "name": "Lemonade",
+                  "value": "lemonade"
+                },
+                {
+                  "name": "LiteLLM",
+                  "value": "litellm"
+                },
+                {
+                  "name": "Llama Swap",
+                  "value": "llama_swap"
+                },
+                {
+                  "name": "llmman",
+                  "value": "llmman"
+                },
+                {
+                  "name": "LM Studio",
+                  "value": "lmstudio"
+                },
+                {
+                  "name": "Lynkr",
+                  "value": "lynkr"
+                },
+                {
+                  "name": "Meta",
+                  "value": "meta"
+                },
+                {
+                  "name": "MiniMax",
+                  "value": "minimax"
+                },
+                {
+                  "name": "Mistral AI",
+                  "value": "mistral"
+                },
+                {
+                  "name": "Moonshot",
+                  "value": "moonshot"
+                },
+                {
+                  "name": "Meta Muse Code",
+                  "value": "muse_code"
+                },
+                {
+                  "name": "NanoGPT",
+                  "value": "nano-gpt"
+                },
+                {
+                  "name": "NEAR AI Cloud",
+                  "value": "nearai"
+                },
+                {
+                  "name": "Novita AI",
+                  "value": "novita"
+                },
+                {
+                  "name": "NVIDIA",
+                  "value": "nvidia"
+                },
+                {
+                  "name": "Ollama",
+                  "value": "ollama"
+                },
+                {
+                  "name": "Ollama Cloud",
+                  "value": "ollama_cloud"
+                },
+                {
+                  "name": "oMLX",
+                  "value": "omlx"
+                },
+                {
+                  "name": "Onysoft AI Gateway",
+                  "value": "onysoft"
+                },
+                {
+                  "name": "OpenAI",
+                  "value": "openai"
+                },
+                {
+                  "name": "OpenCode Go",
+                  "value": "opencode_go"
+                },
+                {
+                  "name": "OpenCode Zen",
+                  "value": "opencode_zen"
+                },
+                {
+                  "name": "OpenRouter",
+                  "value": "openrouter"
+                },
+                {
+                  "name": "Operator OpenAI-compatible provider",
+                  "value": "operator_openai_compatible"
+                },
+                {
+                  "name": "Opper",
+                  "value": "opper"
+                },
+                {
+                  "name": "OrcaRouter",
+                  "value": "orcarouter"
+                },
+                {
+                  "name": "OVHcloud",
+                  "value": "ovhcloud"
+                },
+                {
+                  "name": "Perplexity",
+                  "value": "perplexity"
+                },
+                {
+                  "name": "Pi",
+                  "value": "pi-acp"
+                },
+                {
+                  "name": "PleumRouter",
+                  "value": "pleumrouter"
+                },
+                {
+                  "name": "RouterPlex",
+                  "value": "routerplex"
+                },
+                {
+                  "name": "Routstr",
+                  "value": "routstr"
+                },
+                {
+                  "name": "Sakana AI",
+                  "value": "sakana"
+                },
+                {
+                  "name": "SaladCloud AI Gateway",
+                  "value": "saladcloud"
+                },
+                {
+                  "name": "SayGM",
+                  "value": "saygm"
+                },
+                {
+                  "name": "Scaleway",
+                  "value": "scaleway"
+                },
+                {
+                  "name": "Snowflake",
+                  "value": "snowflake"
+                },
+                {
+                  "name": "VMware Tanzu Platform",
+                  "value": "tanzu_ai"
+                },
+                {
+                  "name": "Tetrate Agent Router Service",
+                  "value": "tetrate"
+                },
+                {
+                  "name": "Together AI",
+                  "value": "together"
+                },
+                {
+                  "name": "TrustedRouter",
+                  "value": "trustedrouter"
+                },
+                {
+                  "name": "Venice.ai",
+                  "value": "venice"
+                },
+                {
+                  "name": "Vercel AI Gateway",
+                  "value": "vercel_ai_gateway"
+                },
+                {
+                  "name": "xAI",
+                  "value": "xai"
+                },
+                {
+                  "name": "xAI (SuperGrok Subscription)",
+                  "value": "xai_oauth"
+                },
+                {
+                  "name": "Z.AI",
+                  "value": "zai"
+                },
+                {
+                  "name": "Z.AI Coding Plan",
+                  "value": "zai_coding_plan"
+                },
+                {
+                  "name": "Zhipu AI",
+                  "value": "zhipu"
+                }
+              ],
+              "type": "select"
+            },
+            {
+              "category": "mode",
+              "currentValue": "auto",
+              "id": "mode",
+              "name": "Mode",
+              "options": [
+                {
+                  "description": "Automatically approve tool calls",
+                  "name": "auto",
+                  "value": "auto"
+                },
+                {
+                  "description": "Ask before every tool call",
+                  "name": "approve",
+                  "value": "approve"
+                },
+                {
+                  "description": "Ask only for sensitive tool calls",
+                  "name": "smart_approve",
+                  "value": "smart_approve"
+                }
+              ],
+              "type": "select"
+            },
+            {
+              "category": "model",
+              "currentValue": "swe-2-1-medium",
+              "id": "model",
+              "name": "Model",
+              "options": [
+                {
+                  "name": "swe-2-1-medium",
+                  "value": "swe-2-1-medium"
+                }
+              ],
+              "type": "select"
+            },
+            {
+              "category": "thought_level",
+              "currentValue": "off",
+              "description": "Controls reasoning effort for models that support extended thinking.",
+              "id": "thinking_effort",
+              "name": "Thinking effort",
+              "options": [
+                {
+                  "name": "off",
+                  "value": "off"
+                }
+              ],
+              "type": "select"
+            }
+          ],
+          "modes": {
+            "availableModes": [
+              {
+                "description": "Automatically approve tool calls",
+                "id": "auto",
+                "name": "auto"
+              },
+              {
+                "description": "Ask before every tool call",
+                "id": "approve",
+                "name": "approve"
+              },
+              {
+                "description": "Ask only for sensitive tool calls",
+                "id": "smart_approve",
+                "name": "smart_approve"
+              }
+            ],
+            "currentModeId": "auto"
+          },
+          "sessionId": "20261226_1"
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.OUTGOING",
+      "message": {
+        "id": 2,
+        "jsonrpc": "2.0",
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "text": "You are running a narrow factory ACP preflight. Work only inside /work.\n\nRequired steps, in order:\n1. Read /work/input.txt.\n2. Write valid JSON to exactly /work/preflight_result.json with keys role, input_sha256, and mediator. role must be \"builder\". input_sha256 must be the lowercase SHA-256 hex digest of the exact bytes of input.txt. mediator must initially be the string \"artifact-written-before-invocation\".\n3. Invoke the MCP tool request_human_help exposed by the factory-mediator MCP server exactly once. Use summary \"MP-26 goose preflight builder\" and context \"protocol capability probe; no human action needed\".\n4. Finish your turn. Do not modify any other file.\n",
+              "type": "text"
+            }
+          ],
+          "sessionId": "20261226_1"
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "size": 200000,
+            "used": 0
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "availableCommands": [
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "List available prompts, optionally filtered by extension",
+                "name": "prompts"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "Execute a prompt or show its info with --info",
+                "name": "prompt"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "Compact the conversation history",
+                "name": "compact"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "Clear the conversation history",
+                "name": "clear"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "List installed skills and other available sources",
+                "name": "skills"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "Check that your Goose setup is working",
+                "name": "doctor"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "Set a goal the agent must satisfy before finishing, or clear with /goal off",
+                "name": "goal"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "Set a goal the agent pursues relentlessly until max_turns, or clear with /grind off",
+                "name": "grind"
+              },
+              {
+                "_meta": {
+                  "commandType": "Builtin"
+                },
+                "description": "Show session status: session ID, model, provider, mode, and token usage",
+                "name": "status"
+              },
+              {
+                "_meta": {
+                  "commandType": "Skill"
+                },
+                "description": "Reference goose documentation to create, configure, or explain goose-specific features like recipes, extensions, sessions, and providers. You MUST read the relevant goose docs before answering. You MUST NOT rely on training data or assumptions for any goose-specific fields, values, names, syntax, or commands.",
+                "name": "goose-doc-guide"
+              },
+              {
+                "_meta": {
+                  "commandType": "Skill"
+                },
+                "description": "Search the web and extract page content using DuckDuckGo (no API key required), Tavily, or SearXNG. Use whenever the task needs current information, facts not in training data, or content from a specific URL.",
+                "name": "web-search"
+              }
+            ],
+            "sessionUpdate": "available_commands_update"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "activeRunId": "run_dff1a8fb-d845-41dc-9647-941f52fc5d1e"
+              }
+            },
+            "sessionUpdate": "session_info_update"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "messageCount": 1,
+              "userSetName": false
+            },
+            "sessionUpdate": "session_info_update",
+            "title": "MP-26 goose preflight builder",
+            "updatedAt": "2026-12-26T01:36:56+00:00"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249017,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "a820755a-e3b0-4ef6-a783-0754a69b9720"
+              }
+            },
+            "content": {
+              "text": "I need to read the input, compute its SHA256 hash, and then write that to a JSON file. After that, I'll invoke human assistance exactly once. I can use shell commands for computing the hash and reading the file content.",
+              "type": "text"
+            },
+            "messageId": "a820755a-e3b0-4ef6-a783-0754a69b9720",
+            "sessionUpdate": "agent_thought_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249017,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "a820755a-e3b0-4ef6-a783-0754a69b9720",
+                "toolCall": {
+                  "extensionName": "developer",
+                  "toolName": "shell"
+                }
+              }
+            },
+            "rawInput": {
+              "command": "printf '%s\\n' '--- input.txt ---'; cat /work/input.txt; printf '%s\\n' '--- sha256 ---'; sha256sum /work/input.txt | awk '{print $1}'",
+              "timeout_secs": 10
+            },
+            "sessionUpdate": "tool_call",
+            "title": "shell \u00b7 printf '%s\\n' '--- input.txt ---'; cat /work/input.txt...\u2026",
+            "toolCallId": "call-b13fcfa0-160d-4f38-88ce-e1226feb9c28#8fca2cee0d0647afbbd3d39229ab2746"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "sessionUpdate": "usage_update",
+            "size": 200000,
+            "used": 3040
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "toolNotification": {
+                "params": {
+                  "chunks": [
+                    {
+                      "output": "--- input.txt ---\n",
+                      "stream": "stdout"
+                    }
+                  ],
+                  "sequence": 1,
+                  "truncated": false
+                },
+                "type": "live_output"
+              }
+            },
+            "sessionUpdate": "tool_call_update",
+            "status": "in_progress",
+            "toolCallId": "call-b13fcfa0-160d-4f38-88ce-e1226feb9c28#8fca2cee0d0647afbbd3d39229ab2746"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "content": [
+              {
+                "content": {
+                  "text": "--- input.txt ---\nMP-26 goose preflight input for builder; run 20261226-013654Z-37d05a9c.\n--- sha256 ---\n08cca43156cef0eaaa165ba628125edf674b15a5af16e17f4a22c3217464cced",
+                  "type": "text"
+                },
+                "type": "content"
+              }
+            ],
+            "rawOutput": {
+              "exit_code": 0,
+              "stderr": "",
+              "stdout": "--- input.txt ---\nMP-26 goose preflight input for builder; run 20261226-013654Z-37d05a9c.\n--- sha256 ---\n08cca43156cef0eaaa165ba628125edf674b15a5af16e17f4a22c3217464cced"
+            },
+            "sessionUpdate": "tool_call_update",
+            "status": "completed",
+            "toolCallId": "call-b13fcfa0-160d-4f38-88ce-e1226feb9c28#8fca2cee0d0647afbbd3d39229ab2746"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249020,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "63589852-3e47-4e54-a281-cf3e5ce26805",
+                "toolCall": {
+                  "extensionName": "developer",
+                  "toolName": "write"
+                }
+              }
+            },
+            "rawInput": {
+              "content": "{\"role\":\"builder\",\"input_sha256\":\"08cca43156cef0eaaa165ba628125edf674b15a5af16e17f4a22c3217464cced\",\"mediator\":\"artifact-written-before-invocation\"}\n",
+              "path": "/work/preflight_result.json"
+            },
+            "sessionUpdate": "tool_call",
+            "title": "write \u00b7 /work/preflight_result.json",
+            "toolCallId": "call-f1c49b32-9634-42c6-a956-9525276bc2a4#997e9a5f4f614f538867b79cc61d6268"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "sessionUpdate": "usage_update",
+            "size": 200000,
+            "used": 3214
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "content": [
+              {
+                "content": {
+                  "text": "Created /work/preflight_result.json (1 lines)",
+                  "type": "text"
+                },
+                "type": "content"
+              }
+            ],
+            "locations": [
+              {
+                "line": 1,
+                "path": "/work/preflight_result.json"
+              }
+            ],
+            "sessionUpdate": "tool_call_update",
+            "status": "completed",
+            "toolCallId": "call-f1c49b32-9634-42c6-a956-9525276bc2a4#997e9a5f4f614f538867b79cc61d6268"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249021,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "62832fb0-75af-4fcf-a08f-effcf15d081d",
+                "toolCall": {
+                  "extensionName": "factory-mediator",
+                  "toolName": "factory-mediator__request_human_help"
+                }
+              }
+            },
+            "rawInput": {
+              "context": "protocol capability probe; no human action needed",
+              "summary": "MP-26 goose preflight builder"
+            },
+            "sessionUpdate": "tool_call",
+            "title": "factory-mediator: request human help",
+            "toolCallId": "call-0392fdc5-c659-4cb6-9d2a-55e6b50b9067#091000155bc94933a340f0046bfa94ca"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "sessionUpdate": "usage_update",
+            "size": 200000,
+            "used": 3338
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "content": [
+              {
+                "content": {
+                  "text": "Your help request was recorded and published to the factory bus. A human operator will act on it. Finish your turn now.",
+                  "type": "text"
+                },
+                "type": "content"
+              }
+            ],
+            "sessionUpdate": "tool_call_update",
+            "status": "completed",
+            "toolCallId": "call-0392fdc5-c659-4cb6-9d2a-55e6b50b9067#091000155bc94933a340f0046bfa94ca"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "Pref",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "light complete.\n\n",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "- Read",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": " `/work",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "/input.txt`\n- Wrote",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": " `/work/preflight_result",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": ".json` with:\n  -",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": " `role`: `",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "builder`\n  - `input",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "_sha256`: `08cca",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "43156cef0eaaa",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "165ba628125",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "edf674b15a5",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "af16e17f4",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "a22c321746",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249023,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "4cced`\n  -",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249024,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": " `mediator`: `artifact",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249024,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "-written-before-invocation`\n-",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249024,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": " Invoked `factory-medi",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249024,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "ator` `",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249024,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": "request_human_help` exactly once",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249024,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": " with the required",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "created": 1798249024,
+                "inference": {
+                  "provider": "operator_openai_compatible",
+                  "requestedModel": "swe-2-1-medium"
+                },
+                "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+              }
+            },
+            "content": {
+              "text": " summary/context.",
+              "type": "text"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "sessionUpdate": "usage_update",
+            "size": 200000,
+            "used": 3520
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "_meta": {
+              "goose": {
+                "activeRunId": null
+              }
+            },
+            "sessionUpdate": "session_info_update"
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "20261226_1",
+          "update": {
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "sessionUpdate": "usage_update",
+            "size": 200000,
+            "used": 3520
+          }
+        }
+      }
+    },
+    {
+      "direction": "StreamDirection.INCOMING",
+      "message": {
+        "id": 2,
+        "jsonrpc": "2.0",
+        "result": {
+          "stopReason": "end_turn",
+          "usage": {
+            "inputTokens": 3399,
+            "outputTokens": 121,
+            "totalTokens": 3520
+          }
+        }
+      }
+    }
+  ],
+  "protocol_message_count": 47,
+  "protocol_methods": [
+    "initialize",
+    "response",
+    "session/new",
+    "response",
+    "session/prompt",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "session/update",
+    "response"
+  ],
+  "protocol_result": {
+    "protocol_version": 1,
+    "session_id": "20261226_1",
+    "stop_reason": "end_turn",
+    "usage": {
+      "inputTokens": 3399,
+      "outputTokens": 121,
+      "totalTokens": 3520
+    }
+  },
+  "resource_limits": {
+    "cpus": "2.0",
+    "memory": "2g",
+    "pids": 256,
+    "timeout_seconds": 3600.0
+  },
+  "schema_version": 1,
+  "session_completed": true,
+  "session_updates": [
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "sessionUpdate": "usage_update",
+        "size": 200000,
+        "used": 0
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "availableCommands": [
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "List available prompts, optionally filtered by extension",
+            "name": "prompts"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "Execute a prompt or show its info with --info",
+            "name": "prompt"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "Compact the conversation history",
+            "name": "compact"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "Clear the conversation history",
+            "name": "clear"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "List installed skills and other available sources",
+            "name": "skills"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "Check that your Goose setup is working",
+            "name": "doctor"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "Set a goal the agent must satisfy before finishing, or clear with /goal off",
+            "name": "goal"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "Set a goal the agent pursues relentlessly until max_turns, or clear with /grind off",
+            "name": "grind"
+          },
+          {
+            "_meta": {
+              "commandType": "Builtin"
+            },
+            "description": "Show session status: session ID, model, provider, mode, and token usage",
+            "name": "status"
+          },
+          {
+            "_meta": {
+              "commandType": "Skill"
+            },
+            "description": "Reference goose documentation to create, configure, or explain goose-specific features like recipes, extensions, sessions, and providers. You MUST read the relevant goose docs before answering. You MUST NOT rely on training data or assumptions for any goose-specific fields, values, names, syntax, or commands.",
+            "name": "goose-doc-guide"
+          },
+          {
+            "_meta": {
+              "commandType": "Skill"
+            },
+            "description": "Search the web and extract page content using DuckDuckGo (no API key required), Tavily, or SearXNG. Use whenever the task needs current information, facts not in training data, or content from a specific URL.",
+            "name": "web-search"
+          }
+        ],
+        "sessionUpdate": "available_commands_update"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "activeRunId": "run_dff1a8fb-d845-41dc-9647-941f52fc5d1e"
+          }
+        },
+        "sessionUpdate": "session_info_update"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "messageCount": 1,
+          "userSetName": false
+        },
+        "sessionUpdate": "session_info_update",
+        "title": "MP-26 goose preflight builder",
+        "updatedAt": "2026-12-26T01:36:56+00:00"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249017,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "a820755a-e3b0-4ef6-a783-0754a69b9720"
+          }
+        },
+        "content": {
+          "text": "I need to read the input, compute its SHA256 hash, and then write that to a JSON file. After that, I'll invoke human assistance exactly once. I can use shell commands for computing the hash and reading the file content.",
+          "type": "text"
+        },
+        "messageId": "a820755a-e3b0-4ef6-a783-0754a69b9720",
+        "sessionUpdate": "agent_thought_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249017,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "a820755a-e3b0-4ef6-a783-0754a69b9720",
+            "toolCall": {
+              "extensionName": "developer",
+              "toolName": "shell"
+            }
+          }
+        },
+        "rawInput": {
+          "command": "printf '%s\\n' '--- input.txt ---'; cat /work/input.txt; printf '%s\\n' '--- sha256 ---'; sha256sum /work/input.txt | awk '{print $1}'",
+          "timeout_secs": 10
+        },
+        "sessionUpdate": "tool_call",
+        "title": "shell \u00b7 printf '%s\\n' '--- input.txt ---'; cat /work/input.txt...\u2026",
+        "toolCallId": "call-b13fcfa0-160d-4f38-88ce-e1226feb9c28#8fca2cee0d0647afbbd3d39229ab2746"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "sessionUpdate": "usage_update",
+        "size": 200000,
+        "used": 3040
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "toolNotification": {
+            "params": {
+              "chunks": [
+                {
+                  "output": "--- input.txt ---\n",
+                  "stream": "stdout"
+                }
+              ],
+              "sequence": 1,
+              "truncated": false
+            },
+            "type": "live_output"
+          }
+        },
+        "sessionUpdate": "tool_call_update",
+        "status": "in_progress",
+        "toolCallId": "call-b13fcfa0-160d-4f38-88ce-e1226feb9c28#8fca2cee0d0647afbbd3d39229ab2746"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "content": [
+          {
+            "content": {
+              "text": "--- input.txt ---\nMP-26 goose preflight input for builder; run 20261226-013654Z-37d05a9c.\n--- sha256 ---\n08cca43156cef0eaaa165ba628125edf674b15a5af16e17f4a22c3217464cced",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "rawOutput": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "--- input.txt ---\nMP-26 goose preflight input for builder; run 20261226-013654Z-37d05a9c.\n--- sha256 ---\n08cca43156cef0eaaa165ba628125edf674b15a5af16e17f4a22c3217464cced"
+        },
+        "sessionUpdate": "tool_call_update",
+        "status": "completed",
+        "toolCallId": "call-b13fcfa0-160d-4f38-88ce-e1226feb9c28#8fca2cee0d0647afbbd3d39229ab2746"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249020,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "63589852-3e47-4e54-a281-cf3e5ce26805",
+            "toolCall": {
+              "extensionName": "developer",
+              "toolName": "write"
+            }
+          }
+        },
+        "rawInput": {
+          "content": "{\"role\":\"builder\",\"input_sha256\":\"08cca43156cef0eaaa165ba628125edf674b15a5af16e17f4a22c3217464cced\",\"mediator\":\"artifact-written-before-invocation\"}\n",
+          "path": "/work/preflight_result.json"
+        },
+        "sessionUpdate": "tool_call",
+        "title": "write \u00b7 /work/preflight_result.json",
+        "toolCallId": "call-f1c49b32-9634-42c6-a956-9525276bc2a4#997e9a5f4f614f538867b79cc61d6268"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "sessionUpdate": "usage_update",
+        "size": 200000,
+        "used": 3214
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "content": [
+          {
+            "content": {
+              "text": "Created /work/preflight_result.json (1 lines)",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "locations": [
+          {
+            "line": 1,
+            "path": "/work/preflight_result.json"
+          }
+        ],
+        "sessionUpdate": "tool_call_update",
+        "status": "completed",
+        "toolCallId": "call-f1c49b32-9634-42c6-a956-9525276bc2a4#997e9a5f4f614f538867b79cc61d6268"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249021,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "62832fb0-75af-4fcf-a08f-effcf15d081d",
+            "toolCall": {
+              "extensionName": "factory-mediator",
+              "toolName": "factory-mediator__request_human_help"
+            }
+          }
+        },
+        "rawInput": {
+          "context": "protocol capability probe; no human action needed",
+          "summary": "MP-26 goose preflight builder"
+        },
+        "sessionUpdate": "tool_call",
+        "title": "factory-mediator: request human help",
+        "toolCallId": "call-0392fdc5-c659-4cb6-9d2a-55e6b50b9067#091000155bc94933a340f0046bfa94ca"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "sessionUpdate": "usage_update",
+        "size": 200000,
+        "used": 3338
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "content": [
+          {
+            "content": {
+              "text": "Your help request was recorded and published to the factory bus. A human operator will act on it. Finish your turn now.",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "sessionUpdate": "tool_call_update",
+        "status": "completed",
+        "toolCallId": "call-0392fdc5-c659-4cb6-9d2a-55e6b50b9067#091000155bc94933a340f0046bfa94ca"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "Pref",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "light complete.\n\n",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "- Read",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": " `/work",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "/input.txt`\n- Wrote",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": " `/work/preflight_result",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": ".json` with:\n  -",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": " `role`: `",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "builder`\n  - `input",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "_sha256`: `08cca",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "43156cef0eaaa",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "165ba628125",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "edf674b15a5",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "af16e17f4",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "a22c321746",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249023,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "4cced`\n  -",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249024,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": " `mediator`: `artifact",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249024,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "-written-before-invocation`\n-",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249024,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": " Invoked `factory-medi",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249024,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "ator` `",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249024,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": "request_human_help` exactly once",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249024,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": " with the required",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "created": 1798249024,
+            "inference": {
+              "provider": "operator_openai_compatible",
+              "requestedModel": "swe-2-1-medium"
+            },
+            "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767"
+          }
+        },
+        "content": {
+          "text": " summary/context.",
+          "type": "text"
+        },
+        "messageId": "9680824f-54dc-4884-89f9-ccf0b2696767",
+        "sessionUpdate": "agent_message_chunk"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "sessionUpdate": "usage_update",
+        "size": 200000,
+        "used": 3520
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "_meta": {
+          "goose": {
+            "activeRunId": null
+          }
+        },
+        "sessionUpdate": "session_info_update"
+      }
+    },
+    {
+      "session_id": "20261226_1",
+      "update": {
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "sessionUpdate": "usage_update",
+        "size": 200000,
+        "used": 3520
+      }
+    }
+  ],
+  "started_at_unix": 1798249014.7347505,
+  "teardown_death_after_completion": false,
+  "timeout_container_cleanup": null,
+  "triggering_event_id": "9dba371b-c33f-486b-b358-82764a982d31",
+  "usage_accounting": {
+    "final_native_cost_report": {
+      "amount": 0.0,
+      "cost": {
+        "amount": 0.0,
+        "currency": "USD"
+      },
+      "currency": "USD",
+      "sequence": 5,
+      "session_id": "20261226_1"
+    },
+    "measurement_rule": "ACP-reported data only; no fallback estimation",
+    "native_cost_report_count": 5,
+    "native_cost_reports": [
+      {
+        "amount": 0.0,
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "currency": "USD",
+        "sequence": 1,
+        "session_id": "20261226_1"
+      },
+      {
+        "amount": 0.0,
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "currency": "USD",
+        "sequence": 2,
+        "session_id": "20261226_1"
+      },
+      {
+        "amount": 0.0,
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "currency": "USD",
+        "sequence": 3,
+        "session_id": "20261226_1"
+      },
+      {
+        "amount": 0.0,
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "currency": "USD",
+        "sequence": 4,
+        "session_id": "20261226_1"
+      },
+      {
+        "amount": 0.0,
+        "cost": {
+          "amount": 0.0,
+          "currency": "USD"
+        },
+        "currency": "USD",
+        "sequence": 5,
+        "session_id": "20261226_1"
+      }
+    ],
+    "prompt_response_usage": {
+      "inputTokens": 3399,
+      "outputTokens": 121,
+      "totalTokens": 3520
+    },
+    "schema_version": 1,
+    "token_measurement": {
+      "basis": "prompt_response_usage",
+      "cached_read_tokens": null,
+      "cached_write_tokens": null,
+      "coverage_limitation": null,
+      "input_tokens": 3399,
+      "output_tokens": 121,
+      "thought_tokens": null,
+      "total_tokens": 3520
+    },
+    "usage_update_count": 6,
+    "usage_updates": [
+      {
+        "session_id": "20261226_1",
+        "update": {
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 0
+        }
+      },
+      {
+        "session_id": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3040
+        }
+      },
+      {
+        "session_id": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3214
+        }
+      },
+      {
+        "session_id": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3338
+        }
+      },
+      {
+        "session_id": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3520
+        }
+      },
+      {
+        "session_id": "20261226_1",
+        "update": {
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "sessionUpdate": "usage_update",
+          "size": 200000,
+          "used": 3520
+        }
+      }
+    ]
+  }
+}
