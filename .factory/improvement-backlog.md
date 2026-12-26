@@ -14,9 +14,10 @@ Status meanings:
 
 | Priority | Item | Status | Evidence / pitch | Notes |
 |---|---|---|---|---|
-| 1 | Tactical Sudoku PWA cache/deploy repair | in-flight | `.factory/pitches/sudoku-pwa-cache-tactical-correction.pitch.md`; intake `13113ddf-abaf-43e8-88fd-a3c3850db461` | Original workflow-editing correction was impossible under deterministic workflow denylist; tactical pitch must repair production without workflow edits. |
-| 2 | MP-29 merge-conflict correction loop | shaped, user-approved for submission after MP-28 | `.factory/pitches/mp29-merge-conflict-correction-loop.pitch.md` | Must let the factory correct stale/conflicted branches on the same branch instead of manual re-entry. |
-| 3 | Sudoku modular architecture restructure | shaped, not submitted | `.factory/pitches/sudoku-modular-architecture-restructure.pitch.md` | Reduce routine product/validation merge conflicts through module boundaries and scalable validation. |
+| 1 | Tactical Sudoku PWA cache/deploy repair | done | `.factory/pitches/sudoku-pwa-cache-tactical-correction.pitch.md`; PR #43 merge `cb298dad1b72eb26b71d4c68f1e330d007858bab` | Production deploy and cache semantics corrected; normal clients should acquire updates through ordinary reload/navigation. |
+| 2 | Sudoku Impeccable minimalist UI redesign | in-flight | `.factory/pitches/sudoku-impeccable-minimalist-ui.pitch.md`; intake `8d8fcda5-0383-4d03-87d2-d137557dcb4e` | User prioritized this ahead of MP-29; uses project-local Impeccable passes for recurrent-user minimalist design. |
+| 3 | MP-29 merge-conflict correction loop | shaped, user-approved; next after UI | `.factory/pitches/mp29-merge-conflict-correction-loop.pitch.md` | Must let the factory correct stale/conflicted branches on the same branch instead of manual re-entry. |
+| 4 | Sudoku modular architecture restructure | shaped, not submitted | `.factory/pitches/sudoku-modular-architecture-restructure.pitch.md` | Reduce routine product/validation merge conflicts through module boundaries and scalable validation. |
 
 ## Registered frictions and defects
 
@@ -29,7 +30,7 @@ Status meanings:
 | Service worker cache-first behavior can serve stale application code indefinitely | in-flight | `.factory/pitches/sudoku-pwa-update-deployment-correction.pitch.md` | PWA update correction. |
 | Deployment artifact uses a manual copy list and omitted `generator.js` from production | in-flight | same pitch; live `/sudoku/generator.js` returned 404 before correction | PWA update correction with mechanical artifact validation. |
 | LiteLLM free-tier rate limits create retry cascades and escalations | registered | multiple intervention requests around MP-28/Sudoku audits | Improvement session on controlled re-dispatch/pacing or provider capacity; do not fire multiple expensive chains at once. |
-| Dispatcher process can die unnoticed; manual restart is required | registered | repeated operational restarts during this round | Improvement session for supervision/health alerting; no silent self-healing. |
+| Dispatcher process can die unnoticed; manual restart is required | contained | repeated operational restarts; temporary watcher at `.factory/dispatcher-state/stress-mobile/watch-dispatcher.sh` | Improvement session for supervision/health alerting and root-cause diagnosis; watcher is scaffolding, not validated factory design. |
 | Stress pacer idle detection mistook a dead dispatcher for an idle factory and enqueued a batch | contained | `.factory/journal/20261226-081346Z-evidence-stress-abandon-redispatch-containment.md` | Replace operator pacer with MP-28 Reactor or fix pacing signals. |
 | Local running machinery diverges from advancing remote main; fast-forward sync is impossible once local journal commits exist | registered | MP-19 sync model vs current `penguin` branch divergence | Improvement session for operator sync/deployment model; provisioner/control-plane vision may subsume it. |
 | MP-28 builder had container/network friction reaching the real broker harness | registered | MP-28 build logs around `lenovo.local` / Tailscale resolution | Improvement session for harness networking or documented broker access seam. |
