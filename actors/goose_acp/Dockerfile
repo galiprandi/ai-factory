@@ -17,11 +17,14 @@ RUN apt-get update \
         jq \
         less \
         procps \
+        chromium \
+        fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
 # Local operational scaffold: several target repositories (including Sudoku)
-# require Node for validation, and project-local skill installation can require
-# npx. Keep the runtime pinned and checksum-verified. npm/npx are wrapped so
+# require Node for validation, project-local skill installation can require
+# npx, and UI work can require browser evidence. Keep Node pinned and
+# checksum-verified. npm/npx are wrapped so
 # their temporary files default to the larger ephemeral home filesystem instead
 # of the intentionally small /tmp tmpfs used by actor jobs.
 ARG NODE_VERSION=22.24.0
