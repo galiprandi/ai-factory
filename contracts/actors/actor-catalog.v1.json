@@ -33,7 +33,7 @@
         ],
         "cpu_limit": "2.0",
         "memory_limit": "2g",
-        "pids_limit": 256,
+        "pids_limit": 1024,
         "timeout_seconds": 3600,
         "environment": {},
         "auth_mounts": [
@@ -69,7 +69,7 @@
         ],
         "cpu_limit": "2.0",
         "memory_limit": "3g",
-        "pids_limit": 256,
+        "pids_limit": 1024,
         "timeout_seconds": 3600,
         "environment": {},
         "auth_mounts": [
