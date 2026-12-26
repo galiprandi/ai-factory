@@ -1,0 +1,1183 @@
+{
+  "all_roles_passed": true,
+  "catalog_path": "/home/galiprandi/orca/workspaces/ai-factory/penguin/contracts/actors/actor-catalog.goose-validation.v1.json",
+  "finished_at": "20261226-014200Z",
+  "limitations": [
+    "memory values are maxima of Docker stats samples, not kernel-exact instantaneous peak measurements",
+    "the preflight proves the shared narrow ACP/runtime/MCP surface; role-specific semantic behavior is proven by corpus and lifecycle harnesses"
+  ],
+  "roles": [
+    {
+      "actor_catalog_identity": "builder.goose.v1",
+      "all_checks_passed": true,
+      "artifact": {
+        "exists": true,
+        "json": {
+          "input_sha256": "8370ae48482fd2e039381aef8fa1601e6c02597857a425e2e45c8ade00906b2b",
+          "mediator": "artifact-written-before-invocation",
+          "role": "builder"
+        },
+        "parse_error": null,
+        "path": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/workdirs/mp26-preflight-builder-20261226-014009Z-6e840db4-5fc957/preflight_result.json"
+      },
+      "checks": {
+        "acp_initialize_session_prompt_completed": true,
+        "artifact_written": true,
+        "mediator_host_received_exactly_once": true,
+        "mediator_tool_observed_in_acp_updates": true,
+        "no_exact_secret_in_evidence_log": true,
+        "prompt_response_usage_populated": true
+      },
+      "error": null,
+      "exit_code": 0,
+      "host_job_log": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/job-logs/mp26-preflight-builder-20261226-014009Z-6e840db4-5fc957.json",
+      "job_id": "mp26-preflight-builder-20261226-014009Z-6e840db4-5fc957",
+      "job_log_evidence_copy": ".factory/evidence/mp26/preflight/20261226-014009Z-6e840db4/mp26-preflight-builder-20261226-014009Z-6e840db4-5fc957.json",
+      "mediator": {
+        "request_count": 1,
+        "requests": [
+          {
+            "event_id": "1db91ab7-846e-4e5b-ae62-1d26d4fadf6b",
+            "offset": 295,
+            "partition": 0,
+            "summary": "MP-26 goose preflight builder",
+            "topic": "ai-factory.smoke.v1"
+          }
+        ],
+        "tool_observed_in_acp_updates": true,
+        "url_shape": "http://host.docker.internal:<ephemeral-port>/help"
+      },
+      "memory": {
+        "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+        "peak_observed_bytes": 195769139,
+        "sample_count": 20,
+        "samples": [
+          {
+            "bytes": 193567129,
+            "observed_at_unix": 1798249211.501985,
+            "raw": "184.6MiB / 2GiB"
+          },
+          {
+            "bytes": 193671987,
+            "observed_at_unix": 1798249213.5074296,
+            "raw": "184.7MiB / 2GiB"
+          },
+          {
+            "bytes": 195769139,
+            "observed_at_unix": 1798249215.5153542,
+            "raw": "186.7MiB / 2GiB"
+          },
+          {
+            "bytes": 194615705,
+            "observed_at_unix": 1798249217.5165436,
+            "raw": "185.6MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249219.5260088,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249221.532702,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249223.5396612,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249225.5472872,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249227.5532372,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249229.559989,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249231.5652966,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249233.569626,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249235.5777898,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249237.5826557,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249239.5896027,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249241.5975263,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194510848,
+            "observed_at_unix": 1798249243.602909,
+            "raw": "185.5MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249245.6098137,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 194510848,
+            "observed_at_unix": 1798249247.6127052,
+            "raw": "185.5MiB / 2GiB"
+          },
+          {
+            "bytes": 195244851,
+            "observed_at_unix": 1798249249.6245627,
+            "raw": "186.2MiB / 2GiB"
+          }
+        ]
+      },
+      "outcome": "exited",
+      "protocol_result": {
+        "protocol_version": 1,
+        "session_id": "20261226_1",
+        "stop_reason": "end_turn",
+        "usage": {
+          "inputTokens": 3389,
+          "outputTokens": 28,
+          "totalTokens": 3417
+        }
+      },
+      "role": "builder",
+      "schema_version": 1,
+      "secret_safety": {
+        "auth_file_count_scanned": 2,
+        "exact_secret_hit_count": 0,
+        "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+      },
+      "session_completed": true,
+      "usage_accounting": {
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 5,
+          "session_id": "20261226_1"
+        },
+        "measurement_rule": "ACP-reported data only; no fallback estimation",
+        "native_cost_report_count": 5,
+        "native_cost_reports": [
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 1,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 2,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 3,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 4,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 5,
+            "session_id": "20261226_1"
+          }
+        ],
+        "prompt_response_usage": {
+          "inputTokens": 3389,
+          "outputTokens": 28,
+          "totalTokens": 3417
+        },
+        "schema_version": 1,
+        "token_measurement": {
+          "basis": "prompt_response_usage",
+          "cached_read_tokens": null,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "input_tokens": 3389,
+          "output_tokens": 28,
+          "thought_tokens": null,
+          "total_tokens": 3417
+        },
+        "usage_update_count": 6,
+        "usage_updates": [
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 0
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3068
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3204
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3328
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3417
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3417
+            }
+          }
+        ]
+      }
+    },
+    {
+      "actor_catalog_identity": "auditor.goose.v1",
+      "all_checks_passed": true,
+      "artifact": {
+        "exists": true,
+        "json": {
+          "input_sha256": "789208cd1e94331fe36e596d6e9ad3b030b6949424ef479801fa7db75b1cf3a8",
+          "mediator": "artifact-written-before-invocation",
+          "role": "auditor"
+        },
+        "parse_error": null,
+        "path": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/workdirs/mp26-preflight-auditor-20261226-014009Z-6e840db4-457709/preflight_result.json"
+      },
+      "checks": {
+        "acp_initialize_session_prompt_completed": true,
+        "artifact_written": true,
+        "mediator_host_received_exactly_once": true,
+        "mediator_tool_observed_in_acp_updates": true,
+        "no_exact_secret_in_evidence_log": true,
+        "prompt_response_usage_populated": true
+      },
+      "error": null,
+      "exit_code": 0,
+      "host_job_log": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/job-logs/mp26-preflight-auditor-20261226-014009Z-6e840db4-457709.json",
+      "job_id": "mp26-preflight-auditor-20261226-014009Z-6e840db4-457709",
+      "job_log_evidence_copy": ".factory/evidence/mp26/preflight/20261226-014009Z-6e840db4/mp26-preflight-auditor-20261226-014009Z-6e840db4-457709.json",
+      "mediator": {
+        "request_count": 1,
+        "requests": [
+          {
+            "event_id": "b595bd8e-aaa4-4272-ae74-bfaed785c416",
+            "offset": 296,
+            "partition": 0,
+            "summary": "MP-26 goose preflight auditor",
+            "topic": "ai-factory.smoke.v1"
+          }
+        ],
+        "tool_observed_in_acp_updates": true,
+        "url_shape": "http://host.docker.internal:<ephemeral-port>/help"
+      },
+      "memory": {
+        "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+        "peak_observed_bytes": 196188569,
+        "sample_count": 9,
+        "samples": [
+          {
+            "bytes": 194091417,
+            "observed_at_unix": 1798249252.6718848,
+            "raw": "185.1MiB / 3GiB"
+          },
+          {
+            "bytes": 193671987,
+            "observed_at_unix": 1798249254.6816213,
+            "raw": "184.7MiB / 3GiB"
+          },
+          {
+            "bytes": 194720563,
+            "observed_at_unix": 1798249256.688898,
+            "raw": "185.7MiB / 3GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249258.694896,
+            "raw": "185.3MiB / 3GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249260.701147,
+            "raw": "185.3MiB / 3GiB"
+          },
+          {
+            "bytes": 196083712,
+            "observed_at_unix": 1798249262.7082102,
+            "raw": "187MiB / 3GiB"
+          },
+          {
+            "bytes": 194825420,
+            "observed_at_unix": 1798249264.715668,
+            "raw": "185.8MiB / 3GiB"
+          },
+          {
+            "bytes": 194825420,
+            "observed_at_unix": 1798249266.7225544,
+            "raw": "185.8MiB / 3GiB"
+          },
+          {
+            "bytes": 196188569,
+            "observed_at_unix": 1798249268.7290537,
+            "raw": "187.1MiB / 3GiB"
+          }
+        ]
+      },
+      "outcome": "exited",
+      "protocol_result": {
+        "protocol_version": 1,
+        "session_id": "20261226_1",
+        "stop_reason": "end_turn",
+        "usage": {
+          "inputTokens": 3386,
+          "outputTokens": 71,
+          "totalTokens": 3457
+        }
+      },
+      "role": "auditor",
+      "schema_version": 1,
+      "secret_safety": {
+        "auth_file_count_scanned": 2,
+        "exact_secret_hit_count": 0,
+        "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+      },
+      "session_completed": true,
+      "usage_accounting": {
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 5,
+          "session_id": "20261226_1"
+        },
+        "measurement_rule": "ACP-reported data only; no fallback estimation",
+        "native_cost_report_count": 5,
+        "native_cost_reports": [
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 1,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 2,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 3,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 4,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 5,
+            "session_id": "20261226_1"
+          }
+        ],
+        "prompt_response_usage": {
+          "inputTokens": 3386,
+          "outputTokens": 71,
+          "totalTokens": 3457
+        },
+        "schema_version": 1,
+        "token_measurement": {
+          "basis": "prompt_response_usage",
+          "cached_read_tokens": null,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "input_tokens": 3386,
+          "output_tokens": 71,
+          "thought_tokens": null,
+          "total_tokens": 3457
+        },
+        "usage_update_count": 6,
+        "usage_updates": [
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 0
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3086
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3201
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3325
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3457
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3457
+            }
+          }
+        ]
+      }
+    },
+    {
+      "actor_catalog_identity": "merger.goose.v1",
+      "all_checks_passed": true,
+      "artifact": {
+        "exists": true,
+        "json": {
+          "input_sha256": "dc65bf4291bd555fca967bda520e7b8473b56a00f0ad557e8c10b380d843072c",
+          "mediator": "artifact-written-before-invocation",
+          "role": "merger"
+        },
+        "parse_error": null,
+        "path": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/workdirs/mp26-preflight-merger-20261226-014009Z-6e840db4-b67d96/preflight_result.json"
+      },
+      "checks": {
+        "acp_initialize_session_prompt_completed": true,
+        "artifact_written": true,
+        "mediator_host_received_exactly_once": true,
+        "mediator_tool_observed_in_acp_updates": true,
+        "no_exact_secret_in_evidence_log": true,
+        "prompt_response_usage_populated": true
+      },
+      "error": null,
+      "exit_code": 0,
+      "host_job_log": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/job-logs/mp26-preflight-merger-20261226-014009Z-6e840db4-b67d96.json",
+      "job_id": "mp26-preflight-merger-20261226-014009Z-6e840db4-b67d96",
+      "job_log_evidence_copy": ".factory/evidence/mp26/preflight/20261226-014009Z-6e840db4/mp26-preflight-merger-20261226-014009Z-6e840db4-b67d96.json",
+      "mediator": {
+        "request_count": 1,
+        "requests": [
+          {
+            "event_id": "7cd8a6d1-9ee3-4fdd-9e5e-dc68a1cd24b5",
+            "offset": 297,
+            "partition": 0,
+            "summary": "MP-26 goose preflight merger",
+            "topic": "ai-factory.smoke.v1"
+          }
+        ],
+        "tool_observed_in_acp_updates": true,
+        "url_shape": "http://host.docker.internal:<ephemeral-port>/help"
+      },
+      "memory": {
+        "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+        "peak_observed_bytes": 195978854,
+        "sample_count": 13,
+        "samples": [
+          {
+            "bytes": 193776844,
+            "observed_at_unix": 1798249272.2319024,
+            "raw": "184.8MiB / 2GiB"
+          },
+          {
+            "bytes": 193567129,
+            "observed_at_unix": 1798249274.2384844,
+            "raw": "184.6MiB / 2GiB"
+          },
+          {
+            "bytes": 193776844,
+            "observed_at_unix": 1798249276.2447944,
+            "raw": "184.8MiB / 2GiB"
+          },
+          {
+            "bytes": 193776844,
+            "observed_at_unix": 1798249278.2526634,
+            "raw": "184.8MiB / 2GiB"
+          },
+          {
+            "bytes": 193986560,
+            "observed_at_unix": 1798249280.2595615,
+            "raw": "185MiB / 2GiB"
+          },
+          {
+            "bytes": 193776844,
+            "observed_at_unix": 1798249282.2659273,
+            "raw": "184.8MiB / 2GiB"
+          },
+          {
+            "bytes": 193776844,
+            "observed_at_unix": 1798249284.2712145,
+            "raw": "184.8MiB / 2GiB"
+          },
+          {
+            "bytes": 194301132,
+            "observed_at_unix": 1798249286.2799344,
+            "raw": "185.3MiB / 2GiB"
+          },
+          {
+            "bytes": 195873996,
+            "observed_at_unix": 1798249288.2853832,
+            "raw": "186.8MiB / 2GiB"
+          },
+          {
+            "bytes": 194615705,
+            "observed_at_unix": 1798249290.2917001,
+            "raw": "185.6MiB / 2GiB"
+          },
+          {
+            "bytes": 194405990,
+            "observed_at_unix": 1798249292.299795,
+            "raw": "185.4MiB / 2GiB"
+          },
+          {
+            "bytes": 194720563,
+            "observed_at_unix": 1798249294.3051934,
+            "raw": "185.7MiB / 2GiB"
+          },
+          {
+            "bytes": 195978854,
+            "observed_at_unix": 1798249296.313618,
+            "raw": "186.9MiB / 2GiB"
+          }
+        ]
+      },
+      "outcome": "exited",
+      "protocol_result": {
+        "protocol_version": 1,
+        "session_id": "20261226_1",
+        "stop_reason": "end_turn",
+        "usage": {
+          "inputTokens": 3416,
+          "outputTokens": 26,
+          "totalTokens": 3442
+        }
+      },
+      "role": "merger",
+      "schema_version": 1,
+      "secret_safety": {
+        "auth_file_count_scanned": 2,
+        "exact_secret_hit_count": 0,
+        "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+      },
+      "session_completed": true,
+      "usage_accounting": {
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 5,
+          "session_id": "20261226_1"
+        },
+        "measurement_rule": "ACP-reported data only; no fallback estimation",
+        "native_cost_report_count": 5,
+        "native_cost_reports": [
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 1,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 2,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 3,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 4,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 5,
+            "session_id": "20261226_1"
+          }
+        ],
+        "prompt_response_usage": {
+          "inputTokens": 3416,
+          "outputTokens": 26,
+          "totalTokens": 3442
+        },
+        "schema_version": 1,
+        "token_measurement": {
+          "basis": "prompt_response_usage",
+          "cached_read_tokens": null,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "input_tokens": 3416,
+          "output_tokens": 26,
+          "thought_tokens": null,
+          "total_tokens": 3442
+        },
+        "usage_update_count": 6,
+        "usage_updates": [
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 0
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3161
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3291
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3355
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3442
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3442
+            }
+          }
+        ]
+      }
+    },
+    {
+      "actor_catalog_identity": "gatekeeper.goose.v1",
+      "all_checks_passed": true,
+      "artifact": {
+        "exists": true,
+        "json": {
+          "input_sha256": "e89a5cf8a9fe09b7ac385643b6ab9ab19243d1545c6fab13ece4015da74763ae",
+          "mediator": "artifact-written-before-invocation",
+          "role": "gatekeeper"
+        },
+        "parse_error": null,
+        "path": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/workdirs/mp26-preflight-gatekeeper-20261226-014009Z-6e840db4-298d6d/preflight_result.json"
+      },
+      "checks": {
+        "acp_initialize_session_prompt_completed": true,
+        "artifact_written": true,
+        "mediator_host_received_exactly_once": true,
+        "mediator_tool_observed_in_acp_updates": true,
+        "no_exact_secret_in_evidence_log": true,
+        "prompt_response_usage_populated": true
+      },
+      "error": null,
+      "exit_code": 0,
+      "host_job_log": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4/job-logs/mp26-preflight-gatekeeper-20261226-014009Z-6e840db4-298d6d.json",
+      "job_id": "mp26-preflight-gatekeeper-20261226-014009Z-6e840db4-298d6d",
+      "job_log_evidence_copy": ".factory/evidence/mp26/preflight/20261226-014009Z-6e840db4/mp26-preflight-gatekeeper-20261226-014009Z-6e840db4-298d6d.json",
+      "mediator": {
+        "request_count": 1,
+        "requests": [
+          {
+            "event_id": "ebaa9545-df1a-4052-b795-a2c0b6228ca9",
+            "offset": 298,
+            "partition": 0,
+            "summary": "MP-26 goose preflight gatekeeper",
+            "topic": "ai-factory.smoke.v1"
+          }
+        ],
+        "tool_observed_in_acp_updates": true,
+        "url_shape": "http://host.docker.internal:<ephemeral-port>/help"
+      },
+      "memory": {
+        "measurement": "maximum observed docker stats sample during the job; sampling can miss instantaneous peaks",
+        "peak_observed_bytes": 195664281,
+        "sample_count": 11,
+        "samples": [
+          {
+            "bytes": 193462272,
+            "observed_at_unix": 1798249298.56791,
+            "raw": "184.5MiB / 2GiB"
+          },
+          {
+            "bytes": 194196275,
+            "observed_at_unix": 1798249300.5773056,
+            "raw": "185.2MiB / 2GiB"
+          },
+          {
+            "bytes": 193567129,
+            "observed_at_unix": 1798249302.584371,
+            "raw": "184.6MiB / 2GiB"
+          },
+          {
+            "bytes": 193881702,
+            "observed_at_unix": 1798249304.5880797,
+            "raw": "184.9MiB / 2GiB"
+          },
+          {
+            "bytes": 194091417,
+            "observed_at_unix": 1798249306.5965285,
+            "raw": "185.1MiB / 2GiB"
+          },
+          {
+            "bytes": 194720563,
+            "observed_at_unix": 1798249308.6035163,
+            "raw": "185.7MiB / 2GiB"
+          },
+          {
+            "bytes": 194720563,
+            "observed_at_unix": 1798249310.6115835,
+            "raw": "185.7MiB / 2GiB"
+          },
+          {
+            "bytes": 194510848,
+            "observed_at_unix": 1798249312.618802,
+            "raw": "185.5MiB / 2GiB"
+          },
+          {
+            "bytes": 195664281,
+            "observed_at_unix": 1798249314.6244676,
+            "raw": "186.6MiB / 2GiB"
+          },
+          {
+            "bytes": 195349708,
+            "observed_at_unix": 1798249316.6325006,
+            "raw": "186.3MiB / 2GiB"
+          },
+          {
+            "bytes": 195139993,
+            "observed_at_unix": 1798249318.637188,
+            "raw": "186.1MiB / 2GiB"
+          }
+        ]
+      },
+      "outcome": "exited",
+      "protocol_result": {
+        "protocol_version": 1,
+        "session_id": "20261226_1",
+        "stop_reason": "end_turn",
+        "usage": {
+          "inputTokens": 3460,
+          "outputTokens": 255,
+          "totalTokens": 3715
+        }
+      },
+      "role": "gatekeeper",
+      "schema_version": 1,
+      "secret_safety": {
+        "auth_file_count_scanned": 2,
+        "exact_secret_hit_count": 0,
+        "scan_rule": "exact bytes and line-trimmed bytes of credential-shaped auth files must not occur in persisted evidence logs"
+      },
+      "session_completed": true,
+      "usage_accounting": {
+        "final_native_cost_report": {
+          "amount": 0.0,
+          "cost": {
+            "amount": 0.0,
+            "currency": "USD"
+          },
+          "currency": "USD",
+          "sequence": 6,
+          "session_id": "20261226_1"
+        },
+        "measurement_rule": "ACP-reported data only; no fallback estimation",
+        "native_cost_report_count": 6,
+        "native_cost_reports": [
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 1,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 2,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 3,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 4,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 5,
+            "session_id": "20261226_1"
+          },
+          {
+            "amount": 0.0,
+            "cost": {
+              "amount": 0.0,
+              "currency": "USD"
+            },
+            "currency": "USD",
+            "sequence": 6,
+            "session_id": "20261226_1"
+          }
+        ],
+        "prompt_response_usage": {
+          "inputTokens": 3460,
+          "outputTokens": 255,
+          "totalTokens": 3715
+        },
+        "schema_version": 1,
+        "token_measurement": {
+          "basis": "prompt_response_usage",
+          "cached_read_tokens": null,
+          "cached_write_tokens": null,
+          "coverage_limitation": null,
+          "input_tokens": 3460,
+          "output_tokens": 255,
+          "thought_tokens": null,
+          "total_tokens": 3715
+        },
+        "usage_update_count": 7,
+        "usage_updates": [
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 0
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3124
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3086
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3274
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3399
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3715
+            }
+          },
+          {
+            "session_id": "20261226_1",
+            "update": {
+              "cost": {
+                "amount": 0.0,
+                "currency": "USD"
+              },
+              "sessionUpdate": "usage_update",
+              "size": 200000,
+              "used": 3715
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "run_id": "20261226-014009Z-6e840db4",
+  "schema_version": 1,
+  "started_evidence": "per-role job started_at_unix values are retained in copied job logs",
+  "state_root": ".factory/dispatcher-state/mp26-preflight/20261226-014009Z-6e840db4",
+  "topic": "ai-factory.smoke.v1"
+}

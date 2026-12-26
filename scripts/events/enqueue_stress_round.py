@@ -30,6 +30,7 @@ def main() -> int:
             event = construct_event(
                 type=INTAKE_TYPE,
                 source=SOURCE,
+                actor="urn:ai-factory:actor:human.stress-round-operator",
                 subject=f"stress-mobile/{path.stem}",
                 data={
                     "title": title,
