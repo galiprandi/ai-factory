@@ -14,7 +14,7 @@ Status meanings:
 
 | Priority | Item | Status | Evidence / pitch | Notes |
 |---|---|---|---|---|
-| 1 | Sudoku PWA update/deployment correctness | in-flight | `.factory/pitches/sudoku-pwa-update-deployment-correction.pitch.md`; intake `5013b075-4fb6-4514-8de6-8c16dab2bc3e` | User-visible stale-cache bug; also production `generator.js` 404 caused by manual artifact copy omission. |
+| 1 | Tactical Sudoku PWA cache/deploy repair | in-flight | `.factory/pitches/sudoku-pwa-cache-tactical-correction.pitch.md`; intake `13113ddf-abaf-43e8-88fd-a3c3850db461` | Original workflow-editing correction was impossible under deterministic workflow denylist; tactical pitch must repair production without workflow edits. |
 | 2 | MP-29 merge-conflict correction loop | shaped, user-approved for submission after MP-28 | `.factory/pitches/mp29-merge-conflict-correction-loop.pitch.md` | Must let the factory correct stale/conflicted branches on the same branch instead of manual re-entry. |
 | 3 | Sudoku modular architecture restructure | shaped, not submitted | `.factory/pitches/sudoku-modular-architecture-restructure.pitch.md` | Reduce routine product/validation merge conflicts through module boundaries and scalable validation. |
 
@@ -33,4 +33,6 @@ Status meanings:
 | Stress pacer idle detection mistook a dead dispatcher for an idle factory and enqueued a batch | contained | `.factory/journal/20261226-081346Z-evidence-stress-abandon-redispatch-containment.md` | Replace operator pacer with MP-28 Reactor or fix pacing signals. |
 | Local running machinery diverges from advancing remote main; fast-forward sync is impossible once local journal commits exist | registered | MP-19 sync model vs current `penguin` branch divergence | Improvement session for operator sync/deployment model; provisioner/control-plane vision may subsume it. |
 | MP-28 builder had container/network friction reaching the real broker harness | registered | MP-28 build logs around `lenovo.local` / Tailscale resolution | Improvement session for harness networking or documented broker access seam. |
+| Safe workflow-change capability for user-approved deployment corrections | registered | `.factory/journal/20261226-163108Z-evidence-mp28-merge-and-cache-policy-containment.md` | Shape MP/control-plane improvement after tactical production repair; requires explicit authorization model, not blanket denylist removal. |
+| Policy violations report only a count, not the exact rule/path | registered | same journal entry; delivery error omitted the violating rule | Improvement session for machine-readable policy failure details in dispatcher/job evidence. |
 | Operator journal heredoc once interpolated backticks and required a corrective commit | registered | commits `3208d40` and `2f3b422` | Operator discipline: quoted heredocs for journal entries. |
