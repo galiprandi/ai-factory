@@ -19,6 +19,23 @@ RUN apt-get update \
         procps \
     && rm -rf /var/lib/apt/lists/*
 
+# Local operational scaffold: several target repositories (including Sudoku)
+# require Node for validation, and project-local skill installation can require
+# npx. Keep the runtime pinned and checksum-verified. npm/npx are wrapped so
+# their temporary files default to the larger ephemeral home filesystem instead
+# of the intentionally small /tmp tmpfs used by actor jobs.
+ARG NODE_VERSION=22.24.0
+ARG NODE_SHA256=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
+RUN curl -fsSL --retry 2 -o /tmp/node.tar.gz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" \
+    && echo "${NODE_SHA256}  /tmp/node.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/node.tar.gz -C /opt \
+    && rm /tmp/node.tar.gz \
+    && ln -s "/opt/node-v${NODE_VERSION}-linux-x64" /opt/node-current \
+    && ln -s /opt/node-current/bin/node /usr/local/bin/node \
+    && printf '%s\n' '#!/bin/sh' 'export TMPDIR="${TMPDIR:-$HOME/.tmp}"' 'mkdir -p "$TMPDIR"' 'exec /opt/node-current/bin/npm "$@"' > /usr/local/bin/npm \
+    && printf '%s\n' '#!/bin/sh' 'export TMPDIR="${TMPDIR:-$HOME/.tmp}"' 'mkdir -p "$TMPDIR"' 'exec /opt/node-current/bin/npx "$@"' > /usr/local/bin/npx \
+    && chmod 0755 /usr/local/bin/npm /usr/local/bin/npx
+
 COPY goose-acp /usr/local/bin/goose-acp
 RUN chmod 0755 /usr/local/bin/goose-acp \
     && git config --system safe.directory '*' \
