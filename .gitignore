@@ -14,3 +14,6 @@ __pycache__/
 .factory/evidence/mp15/
 .factory/evidence/mp15-harness-console.log
 .factory/evidence/mp1617/
+.ziglang*
+.zigx/
+.shim/

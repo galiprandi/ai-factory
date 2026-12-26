@@ -1,0 +1,30 @@
+{
+  "bootstrap_servers": [
+    "host.docker.internal:9092"
+  ],
+  "failure": "AssertionError: B entered intake before its dependency merge — pitch violation",
+  "harness": "mp28-reactor",
+  "isolation": "isolated smoke topic only; no operational-topic publication; no dispatcher started; terminal merge chains fabricated inside the smoke topic so production construction can never be triggered",
+  "started_at": "20261226-092810Z",
+  "status": "fail",
+  "steps": [
+    {
+      "instance": "first",
+      "step": "reactor-started"
+    },
+    {
+      "a": "e27391e1-7b73-431d-bcde-197dd433f0c8",
+      "b": "a1bcb2ec-8632-4a26-bbe2-25eccb1409bf",
+      "step": "registered"
+    },
+    {
+      "step": "b-accepted"
+    },
+    {
+      "held": false,
+      "intake_submissions_for_b": 1,
+      "step": "b-held-before-merge"
+    }
+  ],
+  "topic": "ai-factory.smoke.v1"
+}

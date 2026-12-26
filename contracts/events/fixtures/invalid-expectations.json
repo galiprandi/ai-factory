@@ -524,6 +524,90 @@
       "required_codes": [
         "time-malformed"
       ]
+    },
+    "reactor-registered-dependency-not-uuid.json": {
+      "covers": "reactor registration dependency entry is not UUID-shaped",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-registered-dependency-wrong-type.json": {
+      "covers": "reactor registration dependency entry has non-string type",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-registered-dependencies-not-array.json": {
+      "covers": "reactor registration dependencies member is not an array",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-registered-duplicate-dependency.json": {
+      "covers": "reactor registration dependencies contain duplicate references",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-registered-missing-dependencies.json": {
+      "covers": "reactor registration missing required dependencies member",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-registered-unknown-field.json": {
+      "covers": "reactor registration must not carry unknown fields such as batch aliases",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "reactor-registered-empty-title.json": {
+      "covers": "reactor registration empty title",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-accepted-invalid-semantics.json": {
+      "covers": "reactor acceptance dependency semantics outside the all_of_terminal_merge constant",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-accepted-missing-registration-id.json": {
+      "covers": "reactor acceptance missing registration id",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-rejected-invalid-reason.json": {
+      "covers": "reactor rejection reason outside the closed enum",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-rejected-unknown-field.json": {
+      "covers": "reactor rejection must not carry unknown fields",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "reactor-released-missing-trigger-evidence.json": {
+      "covers": "reactor release missing satisfying trigger event id evidence",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-released-malformed-trigger-id.json": {
+      "covers": "reactor release satisfying trigger id not UUID-shaped",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "reactor-released-unknown-field.json": {
+      "covers": "reactor release must not carry unknown fields such as direct notifications",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
     }
   }
 }

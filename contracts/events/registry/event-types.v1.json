@@ -98,6 +98,38 @@
       "operational": true,
       "status": "operational",
       "purpose": "Record the integration of a verified implementation chain into the target repository base branch by the Merger as a self-contained immutable factory fact, with optional verbatim ACP protocol-level session metadata."
+    },
+    {
+      "type": "ai_factory.reactor.work_registered.v1",
+      "dataschema": "urn:ai-factory:schema:reactor.work_registered.v1",
+      "payload_schema_file": "schemas/payloads/reactor.work_registered.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record operator registration of work with the deterministic Reactor before intake, including zero or more dependency registration IDs."
+    },
+    {
+      "type": "ai_factory.reactor.registration_accepted.v1",
+      "dataschema": "urn:ai-factory:schema:reactor.registration_accepted.v1",
+      "payload_schema_file": "schemas/payloads/reactor.registration_accepted.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record deterministic Reactor acceptance of a work registration."
+    },
+    {
+      "type": "ai_factory.reactor.registration_rejected.v1",
+      "dataschema": "urn:ai-factory:schema:reactor.registration_rejected.v1",
+      "payload_schema_file": "schemas/payloads/reactor.registration_rejected.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record loud deterministic Reactor rejection of an invalid work registration."
+    },
+    {
+      "type": "ai_factory.reactor.work_released.v1",
+      "dataschema": "urn:ai-factory:schema:reactor.work_released.v1",
+      "payload_schema_file": "schemas/payloads/reactor.work_released.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record deterministic Reactor release of registered work after conjunctive dependency satisfaction."
     }
   ]
 }

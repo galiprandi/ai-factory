@@ -1,0 +1,7 @@
+{
+  "registration_id": "11111111-2222-4333-8444-555555555555",
+  "dependency_work_ids": [
+    "66666666-7777-4888-8999-000000000000"
+  ],
+  "dependency_semantics": "all_of_terminal_merge"
+}

@@ -1,0 +1,6 @@
+{
+  "title": "Fixture work submission",
+  "work_text": "Add a small deterministic fixture behavior to the existing CLI.",
+  "target_repository": "example/repository",
+  "base_branch": "main"
+}

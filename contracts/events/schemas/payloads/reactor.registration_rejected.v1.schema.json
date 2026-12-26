@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:reactor.registration_rejected.v1",
+  "title": "reactor.registration_rejected v1 payload",
+  "description": "Strict payload contract recording loud deterministic rejection of a work registration. Invalid references never become silent eternal holds. The fact is caused by the registration it rejects.",
+  "type": "object",
+  "required": [
+    "registration_id",
+    "rejection_reason",
+    "detail",
+    "invalid_dependency_ids"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "registration_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "rejection_reason": {
+      "type": "string",
+      "enum": [
+        "unknown-dependency",
+        "self-dependency",
+        "dependency-cycle"
+      ]
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1
+    },
+    "invalid_dependency_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": false
+    }
+  }
+}

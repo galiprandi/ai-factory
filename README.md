@@ -32,6 +32,86 @@ MP-24 makes the factory observable in flight: every actor completion fact born a
 
 MP-26 migrates the operational default ACP harness for builder, auditor, merger, and intake gatekeeper to pinned goose-acp after lifecycle validation. Harness selection remains deploy-time catalog/image data, provider configuration remains operator-selected OpenAI-compatible deployment material, the fixture echo actor is unchanged, and the prior Devin catalog is preserved as fallback/control evidence. Runtime core still contains no harness-named branching.
 
+MP-28 adds the deterministic event-driven Reactor: a persistent control-plane service that holds submitted work outside the intake path until declared dependencies reach terminal merge completion, then releases that work as a contract-valid `intake.submitted` fact into the unchanged gatekeeper → builder → auditor → merger chain. Dependency release is the first exposed use case of a deliberately general deterministic automation core (declarative triggers, typed actions); it contains no LLM, no stochastic judgment, no timeouts or rescue policies, and no arbitrary external side effects. Kafka remains truth; the Reactor's state is a rebuildable projection, and restart/replay reconciliation scans the bus before any publication so ordinary restarts cannot duplicate releases or intake submissions.
+
+## MP-28 event-driven Reactor
+
+### What the Reactor is (and is not)
+
+The Reactor is persistent mechanical infrastructure — a deterministic rules engine, not an agent. Work is registered before intake through the additive `ai_factory.reactor.work_registered.v1` contract, whose payload mirrors `intake.submitted` (`title`, `work_text`, `target_repository`, `base_branch`) plus a strict `dependencies` array of zero or more **registration event UUIDs**. Registration IDs are the dependency currency in v1; batch aliases are future convenience and do not exist.
+
+Internally the engine is general: registrations compile into `AutomationRule` values built from declarative `TriggerSpec` (currently exactly one trigger type, `terminal_merge_completed`) and typed `ActionSpec` values (currently exactly one action, `publish_intake_submission`). There is no custom rule authoring surface and no arbitrary event emission in v1.
+
+### Dependency semantics
+
+- `all_of` conjunctive semantics: every declared dependency must be satisfied.
+- Satisfied means exactly one thing: **the referenced registration's causal chain has reached a terminal `merge.completed` fact** (v1 or v2), determined purely by walking bus causation — never by repository state guesses.
+- Historical plus live satisfaction: a dependency already merged when the dependent work registers is born satisfied; otherwise the Reactor waits for future merge facts.
+- Eternal holds are legal, visible states. There are no timeouts, no rescue policies, no cascading abandonment. If the satisfying event never happens, the work waits forever — that is a PM problem, not factory policy.
+- Zero-dependency registrations release immediately after acceptance in the same deterministic evaluation pass.
+
+### Loud validation, never silent eternal holds
+
+At registration evaluation the Reactor rejects loudly with a `reactor.registration_rejected` fact caused by the registration:
+
+- `unknown-dependency` — referenced registration not visible in prior bus order (forward references are invalid, not deferred);
+- `self-dependency` — a registration depending on itself;
+- `dependency-cycle` — the dependency edges visible in bus order form a cycle.
+
+Accepted registrations get a `reactor.registration_accepted` fact. Both facts are caused by the registration itself and queryable from the bus.
+
+### Causal identity of released work
+
+When all triggers are satisfied the Reactor publishes, in order:
+
+1. `reactor.work_released` — caused by the dependent work **registration**, carrying `satisfying_trigger_event_ids` as explicit payload evidence. Because CloudEvents causation has exactly one direct cause and a conjunctive join can be triggered by several merge facts, the trigger evidence is payload data rather than multiple causation IDs.
+2. `intake.submitted` — caused by the release fact, carrying exactly the registered `title`/`work_text`/`target_repository`/`base_branch`.
+
+The released work's correlation therefore stays rooted in **its own registration**; it can never accidentally adopt a dependency merge's correlation chain. Downstream gatekeeper → builder → auditor → merger semantics are completely unchanged: `intake.submitted` still means work ready for immediate gatekeeper judgment.
+
+### Idempotence and the singleton constraint
+
+Local state is a rebuildable cache; the bus is truth. Before every publication decision the Reactor reconciles by replaying bus reality, so:
+
+- a bus-visible acceptance/rejection/release suppresses duplicate publication;
+- a bus-visible release whose intake submission is missing (the ambiguous broker-acknowledgment crash window) causes exactly one compensating intake publication;
+- ordinary restart, crash, or consumer-group replay cannot duplicate a release or an intake submission.
+
+Because scan-then-publish is not atomic across independent processes, **exactly one active Reactor instance may run against a given topic**. Running two instances is an operator error that can duplicate release publication; the service does not implement distributed locking.
+
+### Operating the Reactor
+
+```sh
+# run the singleton service (operational topic)
+python3 scripts/events/reactor_cli.py run \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
+
+# register work with zero or more dependencies
+python3 scripts/events/reactor_cli.py register \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
+  --actor operator.alice \
+  --title "My dependent work" \
+  --work-text-file work.md \
+  --target-repository galiprandi/ai-factory \
+  --base-branch main \
+  --dependency 11111111-2222-4333-8444-555555555555   # repeatable
+
+# inspect bus-derived held/released/rejected state
+python3 scripts/events/reactor_cli.py status \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
+python3 scripts/events/reactor_cli.py status --registration-id <uuid>
+```
+
+`status` is read-only replay plus the bus-derived projection: it shows every registration's status (`held` / `released` / `rejected`), declared dependencies, satisfied dependencies, what it is still waiting on, acceptance/rejection/release fact IDs, since-when timestamps, and satisfying trigger evidence. All of it is reconstructible from bus facts alone; no local Reactor memory is ever truth.
+
+### Isolation and evidence
+
+The Reactor operates against the operational topic (`ai-factory.events.v1`) or the isolated smoke topic (`ai-factory.smoke.v1`) selected at startup. The real-broker harness [`scripts/events/mp28_reactor_harness.py`](scripts/events/mp28_reactor_harness.py) proves the full lifecycle exclusively on the smoke topic without triggering production construction; its passing evidence artifact lives under `.factory/evidence/mp28/`.
+
+### Explicitly not implemented in MP-28
+
+Webhooks, notifications, dynamic actor manifests, dashboards/graph visualization, actor galleries, batch aliases, dependency timeouts, arbitrary custom automation-rule authoring, and arbitrary external side effects are future increments. The v1 public surface is dependency-generated rules only.
+
 ## MP-26 goose operational harness
 
 The operational default catalog `contracts/actors/actor-catalog.v1.json` selects `builder.goose.v1`, `auditor.goose.v1`, `merger.goose.v1`, and `gatekeeper.goose.v1`. All four share the pinned image `ai-factory-goose-acp:1.64.0` and one deploy-selected model; there is no per-role model matrix. `contracts/actors/actor-catalog.devin-fallback.v1.json` preserves the pre-migration Devin selection, and the older OpenCode/agy/pi validation assets remain available as experimental controls.
