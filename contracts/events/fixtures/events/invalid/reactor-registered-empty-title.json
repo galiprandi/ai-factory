@@ -1,0 +1,21 @@
+{
+  "specversion": "1.0",
+  "id": "3f4a5b6c-7d8e-4f90-a1b2-c3d4e5f60718",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "type": "ai_factory.reactor.work_registered.v1",
+  "dataschema": "urn:ai-factory:schema:reactor.work_registered.v1",
+  "data": {
+    "title": "",
+    "work_text": "Implement fixture work.",
+    "target_repository": "example/repository",
+    "base_branch": "main",
+    "dependencies": [
+      "11111111-2222-4333-8444-555555555555",
+      "66666666-7777-4888-8999-000000000000"
+    ]
+  },
+  "correlationid": "3f4a5b6c-7d8e-4f90-a1b2-c3d4e5f60718"
+}
