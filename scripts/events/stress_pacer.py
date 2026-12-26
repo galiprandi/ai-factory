@@ -38,11 +38,12 @@ def sh(cmd):
 
 
 def factory_idle():
-    open_prs = sh("gh pr list -R galiprandi/sudoku --state open --json number --jq length")
+    # Ancient experiment PRs stay open forever, so total open-PR count is
+    # useless as an idle signal. Idle = no active actor containers plus
+    # dispatcher log silent for 4 minutes (covers inter-job gaps).
     containers = sh("docker ps --format '{{.Names}}' | grep -c 'ai-factory-job' || true")
-    # no dispatcher activity for 4 minutes covers inter-job gaps with no container
     log_idle = sh("find .factory/dispatcher-state/stress-mobile/dispatcher.log -mmin +4 | wc -l")
-    return open_prs == "0" and containers in ("0", "") and log_idle.strip() == "1"
+    return containers in ("0", "") and log_idle.strip() == "1"
 
 
 def load_state():
