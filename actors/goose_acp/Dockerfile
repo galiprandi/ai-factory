@@ -5,7 +5,9 @@
 # provider secret, host auth state, or provider-specific configuration is
 # baked into the image. Runtime authentication and provider configuration are
 # injected as read-only catalog-declared mounts at job time.
-FROM debian:bookworm-slim
+# Base pinned by digest (mirrors the upstream goose image practice) so the
+# same Dockerfile always reproduces the same base layers.
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
