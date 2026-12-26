@@ -19,6 +19,9 @@ RUN apt-get update \
         procps \
         chromium \
         fonts-liberation \
+        ripgrep \
+        unzip \
+        libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Local operational scaffold: several target repositories (including Sudoku)
@@ -27,8 +30,11 @@ RUN apt-get update \
 # checksum-verified. npm/npx are wrapped so
 # their temporary files default to the larger ephemeral home filesystem instead
 # of the intentionally small /tmp tmpfs used by actor jobs.
-ARG NODE_VERSION=22.24.0
-ARG NODE_SHA256=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
+# Operator decision 2026-12-26: baseline Node LTS bumped from 22.24.0 to the
+# current 26.x LTS line (v26.15.1, checksum-verified) per explicit user request;
+# ripgrep and unzip added to the shared dev baseline.
+ARG NODE_VERSION=26.15.1
+ARG NODE_SHA256=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd
 RUN curl -fsSL --retry 2 -o /tmp/node.tar.gz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" \
     && echo "${NODE_SHA256}  /tmp/node.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/node.tar.gz -C /opt \
