@@ -271,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
         evidence["steps"].append({"step": name, **fields})
         print(f"harness: {name}: {json.dumps(fields, sort_keys=True)[:200]}", flush=True)
 
+    run_label = uuid.uuid4().hex[:8]
+    evidence["run_label"] = run_label
     publisher = EventPublisher(topic=topic)
     reactor1 = ReactorThread(tuple(servers), topic, "first")
     reactor1.start()
@@ -282,8 +284,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         # --- Step 1: register A (zero deps) and B depending on A. -------------
-        reg_a = register_work(publisher, "mp28-A", [])
-        reg_b = register_work(publisher, "mp28-B", [reg_a["id"]])
+        reg_a = register_work(publisher, f"mp28-A-{run_label}", [])
+        reg_b = register_work(publisher, f"mp28-B-{run_label}", [reg_a["id"]])
         step("registered", a=reg_a["id"], b=reg_b["id"])
 
         # Wait until the reactor processed both registrations.
@@ -302,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         docs = bus_documents(servers, topic)
         intakes_b = [
             d for d in docs
-            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == "mp28-B"
+            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == f"mp28-B-{run_label}"
             and d.get("source") == "urn:ai-factory:producer:reactor"
         ]
         step(
@@ -322,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
             docs = bus_documents(servers, topic)
             intakes = [
                 d for d in docs
-                if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == "mp28-B"
+                if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == f"mp28-B-{run_label}"
                 and d.get("source") == "urn:ai-factory:producer:reactor"
             ]
             return intakes if intakes else False
@@ -334,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         reactor_releases_b = [r for r in releases_b if r.get("source") == "urn:ai-factory:producer:reactor"]
         reactor_intakes_b = [
             d for d in docs
-            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == "mp28-B"
+            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == f"mp28-B-{run_label}"
             and d.get("source") == "urn:ai-factory:producer:reactor"
         ]
         step(
@@ -360,12 +362,12 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         # --- Step 4: registration depending on already-merged work releases ---
-        reg_c = register_work(publisher, "mp28-C", [reg_a["id"]])
+        reg_c = register_work(publisher, f"mp28-C-{run_label}", [reg_a["id"]])
 
         def c_released() -> bool:
             docs = bus_documents(servers, topic)
             return any(
-                d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == "mp28-C"
+                d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == f"mp28-C-{run_label}"
                 and d.get("source") == "urn:ai-factory:producer:reactor"
                 for d in docs
             )
@@ -375,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
 
         # --- Step 5: invalid registration visibly rejected. -------------------
         unknown_id = str(uuid.uuid4())
-        reg_bad = register_work(publisher, "mp28-BAD", [unknown_id])
+        reg_bad = register_work(publisher, f"mp28-BAD-{run_label}", [unknown_id])
 
         def bad_rejected() -> bool:
             docs = bus_documents(servers, topic)
@@ -405,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         before = bus_documents(servers, topic)
         intakes_b_before = len([
             d for d in before
-            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == "mp28-B"
+            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == f"mp28-B-{run_label}"
             and d.get("source") == "urn:ai-factory:producer:reactor"
         ])
 
@@ -413,12 +415,12 @@ def main(argv: list[str] | None = None) -> int:
         reactor2.start()
         time.sleep(5.0)  # allow full replay + reconciliation pass
         # Feed a fresh empty registration to force evaluation cycles, then check.
-        reg_d = register_work(publisher, "mp28-D", [])
+        reg_d = register_work(publisher, f"mp28-D-{run_label}", [])
 
         def d_released() -> bool:
             docs = bus_documents(servers, topic)
             return any(
-                d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == "mp28-D"
+                d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == f"mp28-D-{run_label}"
                 and d.get("source") == "urn:ai-factory:producer:reactor"
                 for d in docs
             )
@@ -427,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
         after = bus_documents(servers, topic)
         intakes_b_after = len([
             d for d in after
-            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == "mp28-B"
+            if d.get("type") == INTAKE_SUBMITTED and d.get("data", {}).get("title") == f"mp28-B-{run_label}"
             and d.get("source") == "urn:ai-factory:producer:reactor"
         ])
         releases_b_after = len([
@@ -449,7 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         # --- Operator visibility projection. ----------------------------------
         rows = operator_projection_rows(after)
         evidence["projection_rows"] = [
-            row for row in rows if str(row.get("title", "")).startswith("mp28-")
+            row for row in rows if str(row.get("title", "")).endswith(run_label)
         ]
         evidence["status"] = "pass"
         step("harness-pass")

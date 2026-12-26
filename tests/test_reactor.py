@@ -78,6 +78,11 @@ def caused_event(
     )
 
 
+def acceptance_for(reg: dict[str, Any]) -> dict[str, Any]:
+    deps = list(reg["data"].get("dependencies", []))
+    return acceptance(reg, deps)
+
+
 def acceptance(reg: dict[str, Any], dependencies: list[str]) -> dict[str, Any]:
     return caused_event(
         REACTOR_REGISTRATION_ACCEPTED,
@@ -264,7 +269,7 @@ class ContractValidationOfNewTypesTest(unittest.TestCase):
 class ProjectionTest(unittest.TestCase):
     def test_zero_dependency_registration_is_immediately_releasable(self):
         reg = registration("zero-deps")
-        states = build_projection([reg])
+        states = build_projection([reg, acceptance_for(reg)])
         state = states[str(uuid.UUID(reg["id"]))]
         self.assertTrue(state.evaluation.accepted)
         plans = select_release_plans(states)
@@ -287,7 +292,7 @@ class ProjectionTest(unittest.TestCase):
         reg_a = registration("A")
         chain_a, merge_a = direct_chain_documents(reg_a)
         reg_b = registration("B", dependencies=[reg_a["id"]])
-        states = build_projection([reg_a, *chain_a, reg_b])
+        states = build_projection([reg_a, acceptance_for(reg_a), *chain_a, reg_b, acceptance_for(reg_b)])
         key_b = str(uuid.UUID(reg_b["id"]))
         state_b = states[key_b]
         self.assertIn(str(uuid.UUID(reg_a["id"])), state_b.satisfied_triggers)
@@ -301,12 +306,12 @@ class ProjectionTest(unittest.TestCase):
         reg_c = registration("C", dependencies=[reg_a["id"], reg_b["id"]])
         chain_a, merge_a = direct_chain_documents(reg_a)
         # Only A merged: C must not release.
-        states = build_projection([reg_a, reg_b, reg_c, *chain_a])
+        states = build_projection([reg_a, acceptance_for(reg_a), reg_b, acceptance_for(reg_b), reg_c, acceptance_for(reg_c), *chain_a])
         key_c = str(uuid.UUID(reg_c["id"]))
         plans_c = [p for p in select_release_plans(states) if p.state.registration_id == key_c]
         self.assertEqual([], plans_c)
         chain_b, merge_b = direct_chain_documents(reg_b)
-        states = build_projection([reg_a, reg_b, reg_c, *chain_a, *chain_b])
+        states = build_projection([reg_a, acceptance_for(reg_a), reg_b, acceptance_for(reg_b), reg_c, acceptance_for(reg_c), *chain_a, *chain_b])
         state_c = states[key_c]
         self.assertEqual(
             frozenset({str(uuid.UUID(reg_a["id"])), str(uuid.UUID(reg_b["id"]))}),

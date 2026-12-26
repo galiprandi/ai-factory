@@ -519,6 +519,14 @@ def select_release_plans(states: dict[str, RegistrationState]) -> list[ReleasePl
             continue
         if state.release_event is not None:
             continue
+        if state.accepted_event is None:
+            # Bus-order invariant: acceptance precedes release. A registration
+            # can become visible to release evaluation before its acceptance
+            # fact exists when a merge/reactor-fact event triggers evaluation
+            # while the registration itself is still behind the consumer
+            # position. Holding here keeps the deterministic order
+            # acceptance -> release -> intake without any special casing.
+            continue
         triggers = state.evaluation.rule.triggers
         if all(trigger.dependency_work_id in state.satisfied_triggers for trigger in triggers):
             plans.append(
