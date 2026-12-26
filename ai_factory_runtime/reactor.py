@@ -268,6 +268,13 @@ def validate_rule_visibility(
     batch aliases or atomic batch registration. Cycle detection over visible
     registrations uses dependency edges exactly as declared. A cycle including
     the new registration is a loud rejection, not an eternal hold.
+
+    Note: with strict prior-visibility validation, a pure registration cycle is
+    structurally unreachable in v1 — A depending on B requires B registered
+    first, so B cannot later come to depend on A. Cycle detection is therefore
+    defensive depth for future batch/alias semantics and for hand-constructed
+    bus orderings, and is honestly documented as such rather than claimed as a
+    live v1 hazard.
     """
 
     initial = validate_registration_rule(registration)
@@ -1049,6 +1056,18 @@ def operator_projection_rows(documents: list[dict[str, Any]]) -> list[dict[str, 
             dependencies = [trigger.dependency_work_id for trigger in state.evaluation.rule.triggers]
         waiting_on = [dependency for dependency in dependencies if dependency not in state.satisfied_triggers]
         release = state.release_event
+        intake_event_id = None
+        if release is not None:
+            release_id = str(release.get("id"))
+            for document in documents:
+                if (
+                    isinstance(document, dict)
+                    and document.get("type") == INTAKE_SUBMITTED
+                    and isinstance(document.get("causationid"), str)
+                    and same_event_id(document["causationid"], release_id)
+                ):
+                    intake_event_id = str(document.get("id"))
+                    break
         rows.append(
             {
                 "registration_id": state.registration_id,
@@ -1071,7 +1090,7 @@ def operator_projection_rows(documents: list[dict[str, Any]]) -> list[dict[str, 
                     if release and isinstance(release.get("data"), dict)
                     else None
                 ),
-                "intake_submission_caused_by_release": release.get("id") if release else None,
+                "intake_submission_event_id": intake_event_id,
             }
         )
     return rows

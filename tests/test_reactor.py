@@ -350,6 +350,26 @@ class ProjectionTest(unittest.TestCase):
         cycle = detect_dependency_cycle(str(uuid.UUID(id_a)), (str(uuid.UUID(id_b)),), edges)
         self.assertNotEqual((), cycle)
 
+    def test_cycle_detection_rejects_when_edges_would_close_loop(self):
+        """Defensive cycle validation: even though strict prior-visibility makes
+        pure registration cycles structurally unreachable in v1, the validator
+        must reject loudly if bus-order edges ever close a loop (future batch
+        semantics or hand-constructed orderings)."""
+        id_x = str(uuid.uuid4())
+        id_y = str(uuid.uuid4())
+        # Hand-construct a bus ordering where both registrations exist and edges
+        # would form a loop: x->y and y->x. The first in bus order is rejected
+        # as unknown (prior visibility), which itself prevents the loop; the
+        # detection function must additionally identify loops in edge sets.
+        reg_x = registration("x", dependencies=[id_y], event_id=id_x)
+        reg_y = registration("y", dependencies=[id_x], event_id=id_y)
+        states = build_projection([reg_x, reg_y])
+        # x is first: its dependency y is unknown in prior bus order → loud rejection.
+        self.assertEqual("unknown-dependency", states[str(uuid.UUID(id_x))].evaluation.rejection_reason)
+        # The defensive detector still identifies the loop in the hand-built edge set.
+        edges = {str(uuid.UUID(id_x)): (str(uuid.UUID(id_y)),), str(uuid.UUID(id_y)): (str(uuid.UUID(id_x)),)}
+        self.assertNotEqual((), detect_dependency_cycle(str(uuid.UUID(id_x)), (str(uuid.UUID(id_y)),), edges))
+
     def test_forward_reference_rejected_as_unknown(self):
         id_x = str(uuid.uuid4())
         reg_early = registration("early", dependencies=[id_x])
