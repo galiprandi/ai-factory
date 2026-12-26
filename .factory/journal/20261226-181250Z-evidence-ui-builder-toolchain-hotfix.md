@@ -56,3 +56,7 @@ As a reversible operational rescue, only the already-running container `ai-facto
 ## Catalog PID scaffold
 
 Follow-on evaluation confirmed that future builder and auditor launches would hit the same ceiling even with the browser-capable image, because the dispatcher reconstructs containers from the catalog and cannot inherit the one-off `docker update`. As a minimal reversible local scaffold, `contracts/actors/actor-catalog.v1.json` now raises only `builder.goose.v1` and `auditor.goose.v1` from `pids_limit: 256` to `1024`; merger, gatekeeper, and fixture limits are unchanged. This is not the formal resource-class design. It exists so already-approved UI work can be built and independently audited without repeating a known infrastructure saturation failure.
+
+## Dispatcher reload limitation
+
+The catalog scaffold is not hot-reloaded by the already-running dispatcher: `ActorDispatcher` loads `self.catalog` once at process construction. Therefore future launches from the current process may still use the old 256 PID ceiling even though the catalog file is corrected. The operational plan is not to restart the dispatcher while it owns the in-flight builder; if the next auditor/builder container launches under the old ceiling, rescue it with the same reversible `docker update --pids-limit 1024` until the dispatcher is naturally restarted or the formal provisioning/config-reload improvement lands.
