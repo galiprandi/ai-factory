@@ -52,6 +52,11 @@ Clear violations inside an approved pitch return to the Builder for correction a
 - Do not consume, modify, delete, or write unrelated project topics.
 - Do not store secrets in this repository.
 
+## Improvement backlog
+
+- Curated friction and improvement backlog: `.factory/improvement-backlog.md`.
+- Record frictions and errors there with evidence links, then attack them one at a time in explicit improvement sessions. Do not batch unrelated fixes merely because they were discovered together.
+
 ## Layer 1 status
 
 - `README.md` exists and is maintained when runtime or usage commands change.
