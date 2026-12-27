@@ -1,4 +1,4 @@
-# Pitch: expert-oriented chrome simplification — endgame overlay, on-demand configuration, quiet notes
+# Pitch: expert-oriented chrome simplification — endgame overlay, on-demand configuration, quiet notes, offline guarantee, endgame sharing
 
 ## 1. Validated final objective
 
@@ -16,6 +16,8 @@ Additional user refinements:
 
 6. During active play there is NO new-game control at all: the only way to start a new game is through end-of-game surfaces. Mid-game abandonment by button is deliberately sacrificed (memory-app philosophy: the product does not offer escape affordances mid-session).
 7. A minimal passive difficulty text during play is acceptable (but never a control).
+8. The game must be fully playable offline, guaranteed and validated.
+9. End-of-game surfaces carry sharing affordances: share your result and share the app. Sharing never exists during active play.
 
 ## 2. Problem and evidence
 
@@ -36,6 +38,8 @@ Exactly these observable behaviors:
 3. **Loss floating decision surface**: when a game is LOST, a floating overlay/card presents the outcome with two actions: restart the same puzzle and start a new game. It replaces the inline endgame message plus hidden restart button pattern for the loss state. The overlay must be operable with keyboard and touch, must not trap the user, and the board may remain visible behind it. **Win stays subtle**: when a game is won, the outcome surface is quiet and non-floating (inline or similarly subdued treatment, builder freedom) — but it must still offer a path to start a new game, because no new-game control exists during play and the user must never be trapped in a finished puzzle. Difficulty selection for the next game is reachable from end-of-game surfaces (win or loss), since that is where new games begin. Non-terminal transient feedback during play may remain inline.
 4. **Notes demoted**: the notes control is visually subdued and compact — clearly secondary to the digit keys — while remaining reachable and operable. Exact form is builder freedom within the quiet system (icon-weight control, reduced emphasis treatment, or relocation within the pad zone), but it must not change size/layout when toggled (stable geometry principle preserved) and must keep accessible state semantics.
 5. **Medium default plus persistence**: a first-time user starts at Medium difficulty. The difficulty chosen for a new game is persisted in localStorage and preselected the next time the picker opens. Corrupted/unavailable storage degrades gracefully to the Medium default with no errors.
+6. **Offline playability guaranteed**: after one online load, the complete game works with no network — reload, full gameplay, puzzle generation, notes, mistakes, timer, endgame surfaces. Every runtime asset must be covered by the service worker cache strategy; no gameplay or interface code path may depend on network availability.
+7. **Endgame sharing**: end-of-game surfaces (both the loss overlay and the win surface) offer quiet share affordances for two distinct payloads: the player's result (difficulty, time, outcome — a compact copyable/shareable text) and the app itself (its URL). Web Share API where available with clipboard fallback; share failure or unavailable APIs degrade gracefully with no errors and no dead buttons. Sharing affordances exist only on end-of-game surfaces, never during active play.
 
 ## 4. High-level conceptual solution
 
@@ -58,6 +62,8 @@ Subtractive and structural iteration on the existing quiet system, not a redesig
 - No multi-pass Impeccable method execution; this is a focused iteration.
 - No actionable controls of any kind in play-time chrome beyond the instruments of play itself — no new-game button, no difficulty control, nothing that offers escape or reconfiguration mid-session. A passive non-interactive difficulty text is the only tolerated exception.
 - No overlay usage for non-terminal states, and no overlay on win.
+- No sharing UI of any kind during active play; no social-button chrome, no share icons in the play-time interface.
+- No network dependency introduced anywhere: sharing must work offline too (clipboard fallback is inherently offline-capable; the app must never require connectivity to copy result text).
 - No new dependencies, no build step.
 
 ## 7. Critical constraints
@@ -84,6 +90,8 @@ Reject if any of these occur:
 - the notes control visually competes with digit keys or changes layout when toggled;
 - any actionable control (new game, difficulty picker trigger) is reachable during active play before the game ends;
 - winning leaves the user without a reachable path to start a new game;
+- any share affordance appears during active play, or sharing produces errors/dead controls when the Web Share API is unavailable;
+- gameplay, reload, or any interface surface fails without network after a first online load;
 - losing does not produce the floating overlay with both restart-same-puzzle and new-game actions;
 - a first-time user does not start at Medium, or a returning user's difficulty is not preselected;
 - the overlay traps keyboard/touch users, blocks starting a new game, or appears spuriously;
@@ -95,7 +103,9 @@ Reject if any of these occur:
 2. During an active game the visible chrome is only: in-game instruments plus the new-game entry.
 3. Triggering a loss shows the floating overlay with both actions working; triggering a win shows a subtle outcome surface with a reachable new-game path.
 4. First visit starts at Medium; choosing another difficulty persists across reload.
-5. `validate.sh` green.
+5. Offline evidence: after one online load, network-disabled reload and full gameplay through an end state works; the verification method is builder freedom but must be mechanically demonstrated in evidence.
+6. Endgame surfaces expose working result-share and app-share with clipboard fallback.
+7. `validate.sh` green.
 
 ## 11. Shaper recommendation: BET
 
