@@ -707,6 +707,7 @@ The merger (`merger.devin.v1`, image `ai-factory-merger-devin:local`, same Devin
 1. The audit verdict must be `pass` — rejects belong to the semantic correction loop and the merger never fires for them.
 2. Same-commit same-chain correlation: the audit fact's causation must be exactly an `implementation.completed` fact carrying the SAME commit the audit certifies; the causal walk must reach the upstream pitch. Cross-chain or stale-commit correlation closes the chain unmerged — a defect, never a merge.
 3. Repository check state for that exact commit must be `pass`, read live through the API.
+4. Machine mergeability of the open pull request for that same audited commit (MP-29): `mergeable=false` is a merge conflict and feeds the bounded correction loop before arbitration ever runs; `mergeable=null` means GitHub has not computed it yet and degrades to bounded re-verification; only `mergeable=true` proceeds. A conflict is not a risk question and not a transient retry — retrying the same unchanged merge can never succeed.
 
 Only then does the stochastic risk arbiter run. It receives the pitch text, the delivered diff, the repository state at the verified commit, and the machine-readable check report — the same credential-free acquisition discipline as the audit input — and writes a strict verdict artifact to `/work/merge_verdict.json`:
 
@@ -725,6 +726,35 @@ For a validated `escalate-human` verdict, exactly one `human_intervention.reques
 ### Check-fail correction loop and the shared budget
 
 When repository validation fails for a delivered commit whose semantic audit passed, the failure output is fetched through the API (Actions job-list/job-log output, redacted, truncated deterministically at 8000 characters) and composed into a Builder correction dispatch on the SAME branch/PR — the CI correction prompt instructs fixing the root cause, never weakening or gaming the validation. The correction budget is **shared** with semantic audit rejects: at most 2 correction cycles (3 builder runs) per implementation chain in total, counted by the same causation walk regardless of whether rejects were semantic or mechanical — interleavings cannot stretch the budget. Exhaustion publishes exactly one escalation with full context. The merger record itself transforms into the correction dispatch (same causal key), keeping correction completions causally chained: pitch → implementation₁ → audit₁(pass) → [CI fail] → implementation₂ → audit₂ → …
+
+## MP-29 merge-conflict correction loop on the same audited branch
+
+MP-29 closes the missing lifecycle cell the sudoku stress round exposed: a delivery that passed its semantic audit and repository validation can still be unmergeable because the base branch moved on. Before MP-29 the merger treated GitHub's HTTP 405 "Pull Request has merge conflicts" as a generic job failure and retried the same unchanged merge — a doomed loop that ended in operator manual resolution or abandoning an otherwise valid implementation.
+
+### What is classified, and what each state means
+
+The merger reads the open pull request's machine `mergeable` field for the exact audited commit before the stochastic risk arbiter runs:
+
+- **`mergeable=true`** — the branch integrates; the existing risk-arbitration path proceeds unchanged.
+- **`mergeable=false`** — a merge conflict. This is mechanical feedback that the delivery branch no longer integrates with the base branch, and it feeds the bounded Builder correction loop on the SAME branch/PR. The merger never resolves conflicts and never arbitrates them: conflict resolution is Builder work, and the semantic audit pass never authorizes merging a later corrected commit.
+- **`mergeable=null`** — GitHub computes mergeability asynchronously. Unknown state degrades to bounded re-verification (the same 12-recheck/5-minute bound as pending checks): never a merge, never a correction, never an unbounded wait.
+- **no open PR / PR head not the audited commit** — there is no machine state that can speak for the audited commit. These keep their pre-existing loud behavior (the pinned merge refuses) rather than inventing a state; the classification is logged so the drift is observable.
+
+A conflict classification is always evidence-based. At merge time — after a clean gate and an `auto-merge` verdict — a refusal with conflict evidence (HTTP 405/409/422 whose body names the conflict, for example "Pull Request has merge conflicts", or a live `mergeable=false` read for the pinned head) is classified as a merge conflict and takes the same correction path instead of a generic retryable failure. Generic network/API failures are never conflicts: a 500 stays a merge failure, and an unreadable PR state degrades to bounded re-verification. The merge request itself stays pinned to the verified commit sha.
+
+### The correction, the re-audit, and the budget
+
+A classified conflict becomes a Builder correction dispatch with integration-specific feedback: the original pitch, the audited commit, the branch, the current base branch, and the precise machine evidence. The correction prompt is distinct from the semantic-audit and CI prompts — the work was accepted, only the branch is stale. The builder integrates the locally available current base branch into the existing delivery branch (`git merge origin/<base_branch>`), resolves the conflicts coherently preserving BOTH the pitch's delivered behavior AND the already-merged baseline behavior, and commits ordinary corrective work on the same branch: no push, no fetch, no rebase, no new pull request, no history rewriting.
+
+The correction produces a new `implementation.completed` in the same causal chain (pitch → implementation₁ → audit₁(pass) → conflict → implementation₂ → audit₂ → merge), so the new head commit must pass its own independent audit and repository validation before the merger re-runs its deterministic gates, risk arbitration, and pinned merge. If the base branch advances again while a correction is in flight, the same rules apply recursively to the newer corrected commit. Conflict corrections share the bounded correction budget with semantic and CI corrections (at most 3 builder runs per implementation chain); exhaustion publishes exactly one rich intervention and terminates — there is no unbounded conflict retry.
+
+### Diff-base finalization: already-upstream commits are not actor work
+
+Correction delivery anchors its diff base before the builder runs, but the builder integrates the base branch afterwards — so the deterministic diff policy is re-derived at finalization time from the CURRENT merge-base with the target base branch. Commits that are already upstream leave the actor diff range and are never misclassified as actor-authored new work merely because the branch integrated main; the actor-introduced diff remains fully subject to exact authorship, denylist, empty-diff, and secret-pattern policy. If a merge-base cannot be determined, delivery fails closed rather than guessing a base.
+
+### Observability
+
+Dispatcher logs and retained state distinguish the states explicitly: `merger-mergeability-classified` (with the machine state), `merger-merge-conflict-classified` (gate or merge-time refusal source), `merger-conflict-correction-dispatch` and `correction-dispatch-created` with `feedback_kind=merge-conflict` (versus `ci-failure` and `audit-reject`), `merger-recheck-scheduled` with reason `mergeability-pending-recomputation` (versus check-state reasons), `merger-conflict-budget-exhausted` for the terminal escalation, and the unchanged `merge-failed` job outcome for generic merge failures. The retained merge-window receipt records a `merge-conflict-classified` stage, the store record carries the structured `conflict_evidence`, and the delivery receipt records the diff-base refresh (`pre_agent_base_sha` → `final_base_sha`).
 
 ### Validation bootstrap for the sudoku experiment (disclosed setup)
 

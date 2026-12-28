@@ -214,6 +214,19 @@ class MergerPostCaptureRecoveryTest(unittest.TestCase):
             unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_merger_input"),
             unittest.mock.patch("ai_factory_runtime.dispatcher.read_check_states", return_value=green_report()),
             unittest.mock.patch(
+                "ai_factory_runtime.dispatcher.read_open_pr_state",
+                return_value={
+                    "number": 7,
+                    "url": "https://x/7",
+                    "head_sha": COMMIT,
+                    "head_ref": "ai-factory/x",
+                    "base_ref": "main",
+                    "state": "open",
+                    "merged": False,
+                    "mergeable": True,
+                },
+            ),
+            unittest.mock.patch(
                 "ai_factory_runtime.dispatcher.find_open_pr",
                 return_value={"number": 7, "url": "https://x/7", "head_sha": COMMIT},
             ),

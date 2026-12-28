@@ -51,6 +51,22 @@ PITCH_APPROVED = "ai_factory.pitch.approved.v1"
 MERGER_MAX_RECHECKS = 12
 MERGER_RECHECK_BACKOFF_SECONDS = 300.0
 
+# MP-29 deterministic integration-state classification of the open pull
+# request for the audited commit. Machine mergeability is a mechanical
+# precondition, never a stochastic risk question and never a transient retry:
+# a conflicted branch can never merge, so retrying the same unchanged merge is
+# doomed by construction. GitHub computes ``mergeable`` asynchronously, so
+# ``None`` is a legitimate machine answer ("not yet computed") that degrades
+# to bounded re-verification — never to a merge and never to a correction.
+MERGEABILITY_CLEAN = "clean"
+MERGEABILITY_CONFLICT = "conflict"
+MERGEABILITY_UNKNOWN = "unknown"
+# The open PR thread exists but its head is not the audited commit: the
+# machine state read cannot speak for the audited commit at all.
+MERGEABILITY_FOREIGN_HEAD = "foreign-head"
+# No open pull request exists for the delivery branch.
+MERGEABILITY_ABSENT_PR = "absent-pr"
+
 
 class MergerError(RuntimeError):
     """A mechanical merger-lifecycle failure. Always pre-redacted, never semantic."""
@@ -469,6 +485,162 @@ def build_ci_correction_prompt(*, pitch_text: str, failure_output: str, cycle: i
     return CI_CORRECTION_PROMPT_TEMPLATE.format(
         pitch_text=pitch_text,
         findings=failure_output,
+        cycle=cycle,
+        workdir="/work",
+    )
+
+
+def classify_open_pr_mergeability(*, pr_state: dict[str, Any] | None, expected_commit: str) -> dict[str, Any]:
+    """Classify the open PR's machine integration state for the audited commit.
+
+    MP-29 deterministic mergeability gate. The classification is mechanical:
+    it reads GitHub's ``mergeable`` answer for the open pull request whose
+    head is exactly the audited commit. It never arbitrates risk, never
+    resolves a conflict, and never invents a state: an unreadable or foreign
+    PR is reported as such and the caller keeps its existing behavior.
+
+    Returns a machine-readable classification document:
+    ``{"mergeability": <state>, "pr_number": ..., "pr_head_sha": ...,
+    "mergeable": <raw machine answer>, "base_ref": ...}``.
+    """
+
+    if not expected_commit:
+        raise MergerError("mergeability classification requires the audited commit; failing closed")
+    if pr_state is None:
+        return {"mergeability": MERGEABILITY_ABSENT_PR}
+    head = str(pr_state.get("head_sha", "") or "")
+    if head != expected_commit:
+        return {
+            "mergeability": MERGEABILITY_FOREIGN_HEAD,
+            "pr_number": pr_state.get("number"),
+            "pr_head_sha": head,
+            "mergeable": pr_state.get("mergeable"),
+            "base_ref": pr_state.get("base_ref"),
+        }
+    mergeable = pr_state.get("mergeable")
+    if mergeable is None:
+        return {
+            "mergeability": MERGEABILITY_UNKNOWN,
+            "pr_number": pr_state.get("number"),
+            "pr_head_sha": head,
+            "mergeable": None,
+            "base_ref": pr_state.get("base_ref"),
+        }
+    if mergeable is False:
+        return {
+            "mergeability": MERGEABILITY_CONFLICT,
+            "pr_number": pr_state.get("number"),
+            "pr_head_sha": head,
+            "mergeable": False,
+            "base_ref": pr_state.get("base_ref"),
+        }
+    if mergeable is True:
+        return {
+            "mergeability": MERGEABILITY_CLEAN,
+            "pr_number": pr_state.get("number"),
+            "pr_head_sha": head,
+            "mergeable": True,
+            "base_ref": pr_state.get("base_ref"),
+        }
+    # Anything else (a future/unknown machine value) is ambiguity: never clean,
+    # never a conflict. The caller reschedules bounded re-verification.
+    return {
+        "mergeability": MERGEABILITY_UNKNOWN,
+        "pr_number": pr_state.get("number"),
+        "pr_head_sha": head,
+        "mergeable": mergeable,
+        "base_ref": pr_state.get("base_ref"),
+    }
+
+
+def render_merge_conflict_findings(
+    *,
+    repository: str,
+    branch: str,
+    base_branch: str,
+    commit: str,
+    pr_number: int | None,
+    pr_head_sha: str | None,
+    machine_mergeable: Any,
+    http_status: int | None,
+    detail: str,
+) -> str:
+    """Render the precise conflict evidence the correction context carries.
+
+    The builder sees machine-readable facts only: which repository, which
+    delivery branch, which base branch, which audited commit, and exactly what
+    GitHub said. No semantic conflict-resolution judgment is embedded here —
+    the merger never resolves conflicts, the builder does.
+    """
+
+    lines = [
+        "GitHub reports the delivery branch no longer integrates with the current base branch.",
+        f"repository: {repository}",
+        f"delivery branch: {branch}",
+        f"target base branch: {base_branch}",
+        f"audited commit on the branch: {commit}",
+    ]
+    if pr_number is not None:
+        lines.append(f"pull request: #{pr_number}")
+    if pr_head_sha is not None:
+        lines.append(f"pull request head reported by GitHub: {pr_head_sha}")
+    if machine_mergeable is not None:
+        lines.append(f"machine mergeable state: {machine_mergeable!r}")
+    if http_status is not None:
+        lines.append(f"merge API HTTP status: {http_status}")
+    if detail:
+        lines.append(f"machine evidence: {detail}")
+    return "\n".join(lines)
+
+
+MERGE_CONFLICT_CORRECTION_PROMPT_TEMPLATE = """You are the AI factory builder agent. You are implementing a CORRECTION cycle for a pitch you (or a prior builder run) already delivered once. The delivered work PASSED its independent semantic audit, and this is NOT an audit rejection and NOT a continuous-validation failure: the delivered work itself was judged correct. The delivery branch has fallen behind the current base branch and GitHub now reports the pull request as having merge conflicts. Your job is to integrate the current base branch into the existing delivery branch, resolving the conflicts coherently so that BOTH the approved pitch's delivered behavior AND the already-merged baseline behavior on the base branch are preserved.
+
+# Approved pitch (original, still binding)
+
+{pitch_text}
+
+# Merge-conflict evidence from GitHub (correction cycle {cycle})
+
+{findings}
+
+# Working instructions (binding)
+
+- Your working copy of the target repository is at {workdir}. It is already cloned and checked out on the EXISTING delivery branch `{branch}`, which carries the previously delivered (audited) work. Work only inside {workdir}.
+- Integrate the locally available current base branch into this delivery branch: run `git -C {workdir} merge origin/{base_branch}` (the clone already carries the base branch locally; that local tip IS the current base branch for this correction). Resolve the reported conflicts coherently and commit the integration. If the merge is already up to date, verify the branch state and finish your turn without inventing changes.
+- Resolve every conflict coherently: the resolution must preserve BOTH the pitch's delivered behavior AND the already-merged baseline behavior that came in from the base branch. Never resolve a conflict by discarding baseline functionality, and never resolve it by undoing the pitch's delivered work. Where the two genuinely collide, preserve the intent of both.
+- After integrating, the original pitch remains the full specification: the integrated result must still satisfy it entirely.
+- Continue on this same branch: your integration and any corrective work are ordinary additional commits on this existing branch. Do not rewrite or undo existing history, do not rebase, do not amend existing commits, do not create a new branch, and never force anything. The pull request thread is shared — your commits become additional commits on it.
+- Git identity is already configured locally in the repository. Commit your work locally with `git -C {workdir}` commands. Make small, coherent commits.
+- You have NO credentials and no network access to the remote git host. Do not attempt to push, fetch, pull, or configure remotes or credential helpers. Delivery is not your job: the factory delivers your committed work mechanically after you finish.
+- Do not look for or use any credentials, tokens, or secrets. The credential file mounted for your own agent runtime authentication is outside {workdir} and must never be read, copied, printed, or committed.
+- If the conflicts cannot be resolved coherently while preserving both the pitch and the baseline behavior — for example the base branch removed or fundamentally changed something the pitch depends on — do NOT improvise a product decision. Use the request_human_help tool with a precise summary, then finish your turn.
+- When the integration is complete and committed locally, finish your turn.
+"""
+
+
+def build_merge_conflict_correction_prompt(
+    *,
+    pitch_text: str,
+    findings: str,
+    branch: str,
+    base_branch: str,
+    cycle: int,
+) -> str:
+    """Compose the merge-conflict correction prompt.
+
+    MP-29: integration-specific feedback. This prompt is deliberately distinct
+    from the semantic-audit correction prompt (rejected work) and the CI
+    correction prompt (failing validation): here the work was accepted, the
+    branch is merely stale against the base branch, and the required action is
+    an ordinary integration commit on the same branch — never a push, never a
+    fetch, never history rewriting, never a new pull request.
+    """
+
+    return MERGE_CONFLICT_CORRECTION_PROMPT_TEMPLATE.format(
+        pitch_text=pitch_text,
+        findings=findings,
+        branch=branch,
+        base_branch=base_branch,
         cycle=cycle,
         workdir="/work",
     )
