@@ -31,6 +31,7 @@ from ai_factory_github import (
     AdapterError,
     PatSecret,
     count_commits,
+    current_merge_base,
     inspect_diff,
     open_pr,
     prepare_workdir,
@@ -73,6 +74,12 @@ class DeliveryContext:
     causation_event: dict[str, Any] | None = None
     pre_agent_head: str | None = None
     correction_cycle: int = 0
+    # MP-29 diff-base finalization: on correction cycles the deterministic
+    # diff policy must be evaluated against the CURRENT merge-base with the
+    # target base branch at finalization time, not the stale pre-agent base.
+    # This is the local ref (``origin/<base_branch>``) the finalizer
+    # re-derives the merge-base from; None keeps initial-delivery semantics.
+    diff_base_ref: str | None = None
 
 
 def branch_for_event(branch_prefix: str, event_id: str) -> str:
@@ -148,8 +155,23 @@ def prepare_delivery(
         prepare_receipt=receipt,
         pitch_title=str(triggering_event.get("data", {}).get("title", "approved pitch")),
     )
+    context.diff_base_ref = f"origin/{routing.base_branch}" if correction is not None else None
     if correction is not None:
-        if correction.get("feedback_kind") == "ci-failure":
+        if correction.get("feedback_kind") == "merge-conflict":
+            # MP-29: integration-stale feedback composes its own correction
+            # prompt (integrate the current base branch, resolve coherently);
+            # the bounded correction budget accounting is shared with the
+            # semantic and CI feedback kinds.
+            from ai_factory_runtime.merger import build_merge_conflict_correction_prompt
+
+            context.prompt = build_merge_conflict_correction_prompt(
+                pitch_text=pitch_text,
+                findings=str(correction["findings"]),
+                branch=branch,
+                base_branch=routing.base_branch,
+                cycle=int(correction["cycle"]),
+            )
+        elif correction.get("feedback_kind") == "ci-failure":
             # MP-16/17: mechanical CI failure feedback composes a different
             # correction prompt than semantic audit findings; the bounded
             # correction budget accounting is shared either way.
@@ -200,6 +222,7 @@ def delivery_context_checkpoint(context: DeliveryContext) -> dict[str, Any]:
         "causation_event": context.causation_event,
         "pre_agent_head": context.pre_agent_head,
         "correction_cycle": context.correction_cycle,
+        "diff_base_ref": context.diff_base_ref,
     }
 
 
@@ -229,6 +252,7 @@ def delivery_context_from_checkpoint(document: dict[str, Any]) -> DeliveryContex
         causation_event=document.get("causation_event"),
         pre_agent_head=document.get("pre_agent_head"),
         correction_cycle=int(document.get("correction_cycle", 0)),
+        diff_base_ref=document.get("diff_base_ref"),
     )
 
 
@@ -241,11 +265,21 @@ def finalize_delivery(
     """Verify and deliver agent work mechanically. Pure delivery, no semantics.
 
     Order: credential re-scan (fail closed, destroys nothing but refuses
-    delivery) -> inspect diff (empty delivery is non-delivery failure) ->
-    push branch (policy re-evaluated inside the adapter) -> open PR.
-    Returns a machine-readable delivery receipt. ``checkpoint`` is an optional
-    callback invoked immediately before and after externally visible delivery
-    operations so violent death leaves an exact uncertainty window.
+    delivery) -> diff-base finalization -> inspect diff (empty delivery is
+    non-delivery failure) -> push branch (policy re-evaluated inside the
+    adapter) -> open PR. Returns a machine-readable delivery receipt.
+    ``checkpoint`` is an optional callback invoked immediately before and
+    after externally visible delivery operations so violent death leaves an
+    exact uncertainty window.
+
+    MP-29 diff-base finalization: on correction cycles the diff policy base is
+    re-derived from the CURRENT merge-base with the target base branch. If the
+    builder integrated the base branch into the delivery branch, the
+    merge-base has moved forward past the commits that are already upstream,
+    so those commits leave the actor diff range and are no longer
+    misclassified as actor-authored new work. The actor-introduced diff stays
+    fully subject to authorship, denylist, empty-diff, and secret-pattern
+    policy. A merge-base that cannot be determined fails closed.
     """
 
     def mark(stage: str, **fields: Any) -> None:
@@ -260,9 +294,27 @@ def finalize_delivery(
             "refusing delivery, failing closed"
         )
     mark("delivery-credential-rescan-passed")
+    diff_base_sha = str(context.base_sha)
+    diff_base_refresh: dict[str, Any] | None = None
+    if context.diff_base_ref is not None:
+        mark("delivery-diff-base-refresh-started", base_ref=context.diff_base_ref)
+        refreshed = current_merge_base(workdir=context.workdir, base_ref=context.diff_base_ref)
+        if refreshed is None:
+            raise DeliveryError(
+                "cannot determine the current merge-base with "
+                f"{context.diff_base_ref} for delivery finalization; failing closed rather than "
+                "guessing a diff base"
+            )
+        diff_base_refresh = {
+            "base_ref": context.diff_base_ref,
+            "pre_agent_base_sha": str(context.base_sha),
+            "final_base_sha": refreshed,
+        }
+        diff_base_sha = refreshed
+        mark("delivery-diff-base-refreshed", **diff_base_refresh)
     report = inspect_diff(
         workdir=context.workdir,
-        base_sha=context.base_sha,
+        base_sha=diff_base_sha,
         actor_name=context.actor_name,
         actor_email=context.actor_email,
     )
@@ -288,7 +340,7 @@ def finalize_delivery(
     push = push_branch(
         workdir=context.workdir,
         branch=context.branch,
-        base_sha=context.base_sha,
+        base_sha=diff_base_sha,
         actor_name=context.actor_name,
         actor_email=context.actor_email,
         secret=secret,
@@ -317,6 +369,7 @@ def finalize_delivery(
         "repository": context.routing.target_repository,
         "head_sha": push["head_sha"],
         "credential_rescan": {"token_occurrences": 0, "scanned": True},
+        "diff_base_refresh": diff_base_refresh,
     }
     mark("delivery-finalized", delivery=receipt)
     return receipt

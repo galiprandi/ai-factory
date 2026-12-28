@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import urllib.error
@@ -51,6 +52,25 @@ class PolicyViolationError(AdapterError):
             "push refused: deterministic diff policy did not pass "
             f"({len(report['policy']['violations'])} violation(s))"
         )
+
+
+class MergeConflictError(AdapterError):
+    """GitHub refused a merge with machine evidence of a merge conflict.
+
+    MP-29: a merge refusal is a conflict ONLY when the evidence is
+    conflict-shaped — GitHub's machine mergeability read reports the pinned
+    head as not mergeable, or the merge API refuses with an HTTP status and
+    body text that carry merge-conflict evidence. Generic network/API
+    failures raise plain ``AdapterError`` and are never classified as
+    conflicts. The structured, pre-redacted evidence document is carried in
+    ``evidence`` so correction dispatch, receipts, and escalation context can
+    cite exactly what GitHub said.
+    """
+
+    def __init__(self, evidence: dict) -> None:
+        self.evidence = dict(evidence)
+        summary = str(self.evidence.get("detail", "merge refused with conflict evidence"))
+        super().__init__(f"merge refused with merge-conflict evidence: {summary}")
 
 
 def _run_git(
@@ -255,6 +275,32 @@ def diff_patch(*, workdir: Path, base_sha: str, head_ref: str = "HEAD") -> str:
     if result.returncode != 0:
         raise AdapterError(f"git diff {base_sha}..{head_ref} failed (exit {result.returncode}): {result.stderr.strip()}")
     return result.stdout
+
+
+def current_merge_base(*, workdir: Path, base_ref: str) -> str | None:
+    """Read the current merge-base of HEAD with ``base_ref``, or None.
+
+    MP-29 correction-delivery diff-base finalization: the deterministic diff
+    policy must be evaluated against the merge-base that exists at delivery
+    finalization time, not the one anchored before the agent ran. If the
+    builder integrated the base branch into the delivery branch, the current
+    merge-base moves forward past the commits that are already upstream, so
+    those commits leave the actor diff range instead of being misclassified
+    as actor-authored new work. Returns ``None`` whenever a merge-base cannot
+    be determined (missing ref, no common history, git failure) — the caller
+    fails closed on that, it never guesses a base.
+    """
+
+    workdir = Path(workdir)
+    if not (workdir / ".git").exists():
+        raise AdapterError(f"{workdir} is not a git workdir")
+    ref_probe = _run_git(["rev-parse", "--verify", f"{base_ref}^{{commit}}"], cwd=workdir, check=False)
+    if ref_probe.returncode != 0 or not ref_probe.stdout.strip():
+        return None
+    result = _run_git(["merge-base", base_ref, "HEAD"], cwd=workdir, check=False)
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    return result.stdout.strip()
 
 
 def count_commits(*, workdir: Path, base_sha: str, head_ref: str = "HEAD") -> int:
@@ -938,6 +984,39 @@ def get_pr(
     }
 
 
+# MP-29 conflict-evidence classification. A merge refusal is a conflict only
+# when BOTH halves of the evidence are present: an HTTP status GitHub uses for
+# merge refusals AND body text that names the conflict. A generic network/API
+# failure never satisfies this, and an ambiguous refusal is never upgraded to
+# a conflict.
+_CONFLICT_REFUSAL_STATUSES = frozenset({405, 409, 422})
+_CONFLICT_EVIDENCE_MARKERS = (
+    "merge conflict",
+    "merge conflicts",
+    "not mergeable",
+    "cannot be merged",
+    "diverged fork",
+)
+
+
+def _http_status_from_message(message: str) -> int | None:
+    match = re.search(r"HTTP (\d{3})(?::|\s)", message)
+    return int(match.group(1)) if match else None
+
+
+def _refusal_evidence_is_merge_conflict(message: str) -> tuple[bool, str | None]:
+    """Classify a pre-redacted API refusal message as conflict-shaped or not."""
+
+    lowered = str(message).lower()
+    status = _http_status_from_message(lowered)
+    if status is None or status not in _CONFLICT_REFUSAL_STATUSES:
+        return False, None
+    for marker in _CONFLICT_EVIDENCE_MARKERS:
+        if marker in lowered:
+            return True, marker
+    return False, None
+
+
 def merge_pr(
     *,
     repo: str,
@@ -957,6 +1036,14 @@ def merge_pr(
     Squash strategy: the increment lands on the base branch as one commit,
     keeping the integration history linear and the merge commit
     machine-attributable. No force operations exist anywhere in this adapter.
+
+    MP-29: a refusal that carries merge-conflict evidence raises
+    ``MergeConflictError`` instead of a generic ``AdapterError``, so the
+    merger can route the branch into the bounded correction loop instead of
+    retrying a merge that can never succeed. ``mergeable=None`` (GitHub has
+    not computed mergeability yet) is NOT conflict evidence: the merge
+    attempt itself is the re-verification, and an ambiguous refusal stays a
+    generic failure.
     """
 
     if not expected_head_sha or not isinstance(expected_head_sha, str):
@@ -990,19 +1077,76 @@ def merge_pr(
             f"PR #{pr_number} head {pr['head_sha']} does not match the verified commit "
             f"{expected_head_sha}; the signals do not cover the current head — refusing to merge"
         )
+    if pr.get("mergeable") is False:
+        # Deterministic machine evidence for this exact pinned head: GitHub
+        # computed the PR as not mergeable. This is a merge conflict, not a
+        # transient failure. (``None`` means "not yet computed" and is not
+        # conflict evidence.)
+        raise MergeConflictError(
+            {
+                "repository": repo,
+                "pr_number": pr_number,
+                "pr_url": pr.get("url"),
+                "branch": pr.get("head_ref"),
+                "base_ref": pr.get("base_ref"),
+                "commit": expected_head_sha,
+                "http_status": None,
+                "machine_mergeable": False,
+                "detail": (
+                    f"GitHub reports pull request #{pr_number} (head {expected_head_sha[:12]}) "
+                    "as mergeable=false: the delivery branch no longer integrates with the base branch"
+                ),
+            }
+        )
     payload = {
         "merge_method": "squash",
         "sha": expected_head_sha,
     }
-    status, result = api.request(
-        "PUT", f"/repos/{owner}/{repo_name}/pulls/{pr_number}/merge", payload
-    )
-    if not isinstance(result, dict) or not result.get("merged"):
-        raise AdapterError(
-            secret.redact(
-                f"GitHub API refused the merge of PR #{pr_number} (HTTP {status}): {result}"
-            )
+    try:
+        status, result = api.request(
+            "PUT", f"/repos/{owner}/{repo_name}/pulls/{pr_number}/merge", payload
         )
+    except AdapterError as error:
+        # The API seam surfaces HTTP refusals as pre-redacted AdapterError
+        # messages of the shape "GitHub API <method> <path> returned HTTP
+        # <code>: <body>". Classify only refusals whose status AND body text
+        # carry merge-conflict evidence; everything else stays a generic
+        # failure (never a conflict, never silently retried as one).
+        refusal = str(error)
+        is_conflict, marker = _refusal_evidence_is_merge_conflict(refusal)
+        if is_conflict:
+            raise MergeConflictError(
+                {
+                    "repository": repo,
+                    "pr_number": pr_number,
+                    "pr_url": pr.get("url"),
+                    "branch": pr.get("head_ref"),
+                    "base_ref": pr.get("base_ref"),
+                    "commit": expected_head_sha,
+                    "http_status": _http_status_from_message(refusal),
+                    "machine_mergeable": pr.get("mergeable"),
+                    "detail": f"merge API refusal carries conflict evidence ({marker}): {refusal}",
+                }
+            ) from error
+        raise
+    if not isinstance(result, dict) or not result.get("merged"):
+        refusal = f"GitHub API refused the merge of PR #{pr_number} (HTTP {status}): {result}"
+        is_conflict, marker = _refusal_evidence_is_merge_conflict(refusal)
+        if is_conflict:
+            raise MergeConflictError(
+                {
+                    "repository": repo,
+                    "pr_number": pr_number,
+                    "pr_url": pr.get("url"),
+                    "branch": pr.get("head_ref"),
+                    "base_ref": pr.get("base_ref"),
+                    "commit": expected_head_sha,
+                    "http_status": int(status) if isinstance(status, int) else None,
+                    "machine_mergeable": pr.get("mergeable"),
+                    "detail": f"merge API refusal carries conflict evidence ({marker}): {refusal}",
+                }
+            )
+        raise AdapterError(secret.redact(refusal))
     return {
         "merged": True,
         "merge_commit": result.get("sha"),
@@ -1047,6 +1191,34 @@ def find_pr_for_branch(
     detailed = get_pr(repo=repo, pr_number=int(pr["number"]), secret=secret, api=api)
     detailed["url"] = detailed.get("url") or pr.get("html_url")
     return detailed
+
+def read_open_pr_state(
+    *,
+    repo: str,
+    branch: str,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict | None:
+    """Read the open PR for a delivery branch including machine mergeability.
+
+    MP-29 merger precondition read: the list lookup locates the open pull
+    request thread for the branch, then the single-PR read hydrates the
+    machine ``mergeable`` field for its exact head. GitHub computes
+    mergeability asynchronously, so ``None`` is a legitimate machine answer
+    meaning "not yet computed" — the caller treats it as bounded
+    re-verification, never as clean and never as a conflict. Returns ``None``
+    when no open PR exists for the branch.
+    """
+
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+    open_pr = find_open_pr(repo=repo, branch=branch, secret=secret, api=api)
+    if open_pr is None:
+        return None
+    detailed = get_pr(repo=repo, pr_number=int(open_pr["number"]), secret=secret, api=api)
+    detailed["url"] = detailed.get("url") or open_pr.get("url")
+    return detailed
+
 
 def find_open_pr(
     *,

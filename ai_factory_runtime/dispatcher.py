@@ -21,6 +21,7 @@ from ai_factory_github import (
     CHECK_STATE_FAIL,
     CHECK_STATE_PASS,
     AdapterError,
+    MergeConflictError,
     PolicyViolationError,
     SecretUnavailableError,
     fetch_check_failure_output,
@@ -29,6 +30,7 @@ from ai_factory_github import (
     load_pat_secret,
     merge_pr,
     read_check_states,
+    read_open_pr_state,
 )
 from ai_factory_runtime.audit import (
     MAX_IMPLEMENTATION_RUNS,
@@ -70,20 +72,27 @@ from ai_factory_runtime.gatekeeper import (
 )
 from ai_factory_runtime.mediator import HelpRequestMediator
 from ai_factory_runtime.merger import (
+    MERGEABILITY_ABSENT_PR,
+    MERGEABILITY_CLEAN,
+    MERGEABILITY_CONFLICT,
+    MERGEABILITY_FOREIGN_HEAD,
+    MERGEABILITY_UNKNOWN,
     MERGER_MAX_RECHECKS,
     MERGER_RECHECK_BACKOFF_SECONDS,
     MERGE_VERDICT_FILENAME,
     MergerError,
     cleanup_merger_input,
+    classify_open_pr_mergeability,
     find_already_integrated_merge,
     merger_context_checkpoint,
     merger_context_from_checkpoint,
     prepare_merger_input,
     read_merge_verdict_artifact,
+    render_merge_conflict_findings,
     validate_merge_verdict_artifact,
     verify_pass_correlation,
 )
-from ai_factory_runtime.routing import RoutingBlockError
+from ai_factory_runtime.routing import RoutingBlockError, parse_routing_block
 from ai_factory_runtime.runtime import AcpDockerRuntime, JobResult, check_docker_available, write_json_atomic
 from ai_factory_runtime.store import DispatcherStore, normalize_event_id, same_uuid
 
@@ -1439,29 +1448,26 @@ class Dispatcher:
                 finished_at=finished,
             ), None
 
-        def success_result() -> JobResult:
+        def success_result(extra_fields: dict[str, Any] | None = None) -> JobResult:
             finished = self._now()
             self.config.job_log_root.mkdir(parents=True, exist_ok=True)
             log_path = self.config.job_log_root / f"{job_id}.json"
+            document: dict[str, Any] = {
+                "schema_version": 1,
+                "job_id": job_id,
+                "outcome": "exited",
+                "exit_code": 0,
+                "error": None,
+                "actor_catalog_identity": actor.catalog_identity,
+                "actor_identity": actor.actor_urn,
+                "triggering_event_id": event_key,
+                "attempt": attempt,
+                "lifecycle_stage": "merger-preconditions",
+            }
+            if extra_fields:
+                document.update(extra_fields)
             log_path.write_text(
-                json.dumps(
-                    {
-                        "schema_version": 1,
-                        "job_id": job_id,
-                        "outcome": "exited",
-                        "exit_code": 0,
-                        "error": None,
-                        "actor_catalog_identity": actor.catalog_identity,
-                        "actor_identity": actor.actor_urn,
-                        "triggering_event_id": event_key,
-                        "attempt": attempt,
-                        "lifecycle_stage": "merger-preconditions",
-                    },
-                    ensure_ascii=True,
-                    indent=2,
-                    sort_keys=True,
-                )
-                + "\n",
+                json.dumps(document, ensure_ascii=True, indent=2, sort_keys=True) + "\n",
                 encoding="utf-8",
             )
             return JobResult(
@@ -1518,6 +1524,109 @@ class Dispatcher:
         commit = str(correlation["commit"])
         repository = str(implementation_event.get("data", {}).get("repository", "") or "")
         branch = str(implementation_event.get("data", {}).get("branch", "") or "")
+
+        def conflict_correction_outcome(
+            *,
+            result: JobResult | None,
+            findings: str,
+            evidence: dict[str, Any],
+            base_branch: str,
+            log_extra: dict[str, Any] | None = None,
+        ) -> tuple[JobResult, dict[str, Any] | None]:
+            """MP-29: a classified merge conflict feeds the bounded Builder correction loop.
+
+            The correction continues the SAME branch and pull request with
+            integration-specific feedback (original pitch, audited commit,
+            branch, current base branch, precise conflict evidence) and is
+            bounded by the shared implementation budget. A semantic audit
+            pass never authorizes merging the later corrected commit: the
+            correction produces a NEW implementation completion that needs its
+            own independent audit and repository validation, and the merger's
+            same-commit/same-chain gates stay authoritative. Budget exhaustion
+            publishes exactly one rich intervention and terminates — there is
+            no unbounded conflict retry loop.
+            """
+
+            if implementation_count < MAX_IMPLEMENTATION_RUNS:
+                correction = {
+                    "findings": findings,
+                    "feedback_kind": "merge-conflict",
+                    "audit_event_id": triggering_event["id"],
+                    "implementation_event_id": implementation_event["id"],
+                    "branch": branch,
+                    "base_branch": base_branch,
+                    "commit": commit,
+                    "cycle": implementation_count,
+                    "causation_event": triggering_event,
+                    "conflict_evidence": dict(evidence),
+                }
+                self.log(
+                    "merger-conflict-correction-dispatch",
+                    triggering_event_id=event_key,
+                    correction_cycle=implementation_count,
+                    continuation_branch=branch,
+                    base_branch=base_branch,
+                    commit=commit,
+                    conflict_source=str(evidence.get("source", "unknown")),
+                )
+                return (result if result is not None else success_result(extra_fields=log_extra)), {
+                    "merger_outcome": "correction",
+                    "correction": correction,
+                    "pitch_event": pitch_event,
+                }
+
+            # Shared budget exhausted: exactly one escalation, terminal.
+            request = construct_event(
+                type=INTERVENTION_REQUESTED,
+                source=DISPATCHER_SOURCE,
+                actor=DISPATCHER_ACTOR,
+                caused_by=triggering_event,
+                subject=f"merge-conflict-budget-exhausted/{implementation_event['id']}",
+                data={
+                    "summary": "Merge-conflict correction budget exhausted: branch still conflicted after maximum builder runs",
+                    "context": (
+                        f"Implementation chain rooted at pitch {pitch_event['id']} exhausted its shared correction budget: "
+                        f"{implementation_count} builder runs (maximum {MAX_IMPLEMENTATION_RUNS}) and the delivery branch "
+                        f"at commit {commit} still cannot integrate with the base branch {base_branch}. Both validation "
+                        f"signals passed for that commit; the failure is mechanical integration staleness, not a semantic "
+                        f"or validation defect. Conflict evidence: {findings[:2000]} "
+                        f"Branch: {branch}. Repository: {repository}. The conflict correction loop is bounded and shared "
+                        "with semantic audit rejects and CI failures; no further automated corrections will be attempted."
+                    ),
+                    "options": [
+                        "integrate the base branch into the delivery branch manually as a human decision, then re-enter the chain",
+                        "close the pull request as superseded and reshape the pitch for a fresh delivery",
+                        "abandon this work item",
+                    ],
+                },
+            )
+            request, metadata, created = self.publish_intervention_event_once(request)
+            log_fields = {
+                "triggering_event_id": event_key,
+                "implementation_count": implementation_count,
+                "intervention_request_id": request["id"],
+                "branch": branch,
+                "base_branch": base_branch,
+                "commit": commit,
+            }
+            if created:
+                log_fields.update({"topic": metadata.topic, "partition": metadata.partition, "offset": metadata.offset})
+            else:
+                log_fields["publication"] = "deduplicated-existing-causal-intervention"
+            self.log("merger-conflict-budget-exhausted", **log_fields)
+            extra: dict[str, Any] = {
+                "merger_outcome": "escalated",
+                "escalation_reason": "merge-conflict-budget-exhausted",
+                "intervention_request_id": request["id"],
+                "conflict_evidence": dict(evidence),
+            }
+            if log_extra:
+                extra.update(log_extra)
+            return (result if result is not None else success_result(extra_fields=extra)), {
+                "merger_outcome": "escalated",
+                "intervention_request": request,
+                "reason": "merge-conflict-budget-exhausted",
+            }
 
         # Gate 2: already-merged terminality. A merge.completed fact anywhere
         # in this same causal chain is terminal reality. Replayed or duplicated
@@ -1653,6 +1762,146 @@ class Dispatcher:
                 "reason": f"check-state-{state}",
                 "commit": commit,
             }
+
+        # MP-29 Gate 4: deterministic integration state of the open pull
+        # request for the same audited commit, read BEFORE the stochastic risk
+        # arbiter runs. A merge conflict is mechanical feedback that the
+        # delivery branch no longer integrates with the base branch — it is
+        # not a risk question and not a transient retry, so a conflicted
+        # branch never reaches arbitration and never re-attempts the same
+        # unchanged merge. GitHub computes ``mergeable`` asynchronously, so
+        # ``None`` degrades to bounded re-verification (never a merge, never a
+        # correction).
+        def current_base_branch(pr_state: dict[str, Any] | None) -> str:
+            """Current base branch for the conflict context. Never fatal here.
+
+            The pull request's own base ref is the current base branch of the
+            delivery thread; the pitch's routing block is the authoritative
+            declaration of the base branch the correction must integrate, and
+            that block is validated where it is actually consumed (merger
+            input acquisition and correction delivery both fail closed on a
+            malformed block). A gate-time read of it is best-effort context
+            only, so a routing defect surfaces in the existing loud paths
+            instead of being masked or duplicated here.
+            """
+
+            if isinstance(pr_state, dict):
+                base = str(pr_state.get("base_ref", "") or "")
+                if base:
+                    return base
+            try:
+                return str(
+                    parse_routing_block(str(pitch_event.get("data", {}).get("pitch_text", ""))).base_branch
+                )
+            except RoutingBlockError:
+                return "unknown"
+
+        try:
+            pr_state = read_open_pr_state(repo=repository, branch=branch, secret=secret)
+        except AdapterError as error:
+            self.log(
+                "merger-pr-state-read-transient-failure",
+                triggering_event_id=event_key,
+                error=str(error),
+            )
+            return success_result(), {
+                "merger_outcome": "recheck",
+                "reason": f"pr-state-read-transient-failure: {error}",
+                "commit": commit,
+            }
+        classification = classify_open_pr_mergeability(pr_state=pr_state, expected_commit=commit)
+        base_branch = current_base_branch(pr_state)
+        mergeability = str(classification["mergeability"])
+        self.log(
+            "merger-mergeability-classified",
+            triggering_event_id=event_key,
+            mergeability=mergeability,
+            pr_number=classification.get("pr_number"),
+            machine_mergeable=classification.get("mergeable"),
+            pr_head_sha=classification.get("pr_head_sha"),
+            commit=commit,
+            base_branch=base_branch,
+        )
+        if mergeability == MERGEABILITY_UNKNOWN:
+            # mergeable=null: GitHub has not computed the state yet. Bounded
+            # re-verification — never merged, never corrected.
+            return success_result(extra_fields={"mergeability": classification}), {
+                "merger_outcome": "recheck",
+                "reason": "mergeability-pending-recomputation",
+                "commit": commit,
+                "mergeability": classification,
+            }
+        if mergeability == MERGEABILITY_CONFLICT:
+            # mergeable=false for the audited commit: a merge conflict. Feed
+            # the existing bounded Builder correction loop on the same
+            # branch/PR with integration-specific feedback. The semantic audit
+            # pass never authorizes merging a later corrected commit: the
+            # correction produces a NEW implementation completion that needs
+            # its own independent audit and validation.
+            conflict_evidence = {
+                "source": "pre-arbitration-mergeability-gate",
+                "repository": repository,
+                "branch": branch,
+                "base_branch": base_branch,
+                "commit": commit,
+                "pr_number": classification.get("pr_number"),
+                "pr_head_sha": classification.get("pr_head_sha"),
+                "machine_mergeable": classification.get("mergeable"),
+                "http_status": None,
+                "detail": (
+                    "GitHub machine mergeability for the audited commit is mergeable=false: "
+                    "the delivery branch no longer integrates with the base branch"
+                ),
+            }
+            self.log(
+                "merger-merge-conflict-classified",
+                triggering_event_id=event_key,
+                conflict_source=conflict_evidence["source"],
+                commit=commit,
+                pr_number=conflict_evidence["pr_number"],
+                base_branch=base_branch,
+                implementation_count=implementation_count,
+            )
+            return conflict_correction_outcome(
+                result=None,
+                findings=render_merge_conflict_findings(
+                    repository=repository,
+                    branch=branch,
+                    base_branch=base_branch,
+                    commit=commit,
+                    pr_number=classification.get("pr_number"),
+                    pr_head_sha=classification.get("pr_head_sha"),
+                    machine_mergeable=classification.get("mergeable"),
+                    http_status=None,
+                    detail=str(conflict_evidence["detail"]),
+                ),
+                evidence=conflict_evidence,
+                base_branch=base_branch,
+                log_extra={"mergeability": classification},
+            )
+        if mergeability == MERGEABILITY_ABSENT_PR:
+            # No open PR thread for the delivery branch. The merge-time path
+            # already refuses loudly on this; the gate logs it for
+            # observability and invents no state.
+            self.log(
+                "merger-open-pr-absent",
+                triggering_event_id=event_key,
+                branch=branch,
+                commit=commit,
+            )
+        elif mergeability == MERGEABILITY_FOREIGN_HEAD:
+            # The open PR's head is not the audited commit, so the machine
+            # state cannot speak for the audited commit. The pinned merge
+            # refuses later exactly as before; the classification is logged
+            # here so the drift is observable before arbitration runs.
+            self.log(
+                "merger-open-pr-head-mismatch",
+                triggering_event_id=event_key,
+                branch=branch,
+                audited_commit=commit,
+                pr_head_sha=classification.get("pr_head_sha"),
+            )
+        # MERGEABILITY_CLEAN: proceed to risk arbitration below.
 
         # Green path: both witnesses agree on the same commit in the same
         # chain. Only now does the stochastic risk arbiter run — unless a
@@ -1957,6 +2206,51 @@ class Dispatcher:
                     expected_head_sha=commit,
                     secret=secret,
                 )
+            except MergeConflictError as error:
+                # MP-29 race fallback: mergeability was clean or unknown at
+                # gate time, yet the actual merge API call refused with
+                # conflict evidence (for example HTTP 405 with a
+                # merge-conflict message). That outcome is a merge conflict,
+                # not a retryable generic failure: the same unchanged merge can
+                # never succeed. Route into the bounded correction loop with
+                # the refusal evidence; the arbiter's verdict never authorizes
+                # merging the later corrected commit.
+                conflict_evidence = dict(error.evidence)
+                conflict_evidence["source"] = "merge-time-refusal"
+                merge_window.update(
+                    {
+                        "stage": "merge-conflict-classified",
+                        "conflict": conflict_evidence,
+                        "updated_at_unix": self._now(),
+                    }
+                )
+                write_json_atomic(merge_window_path, merge_window)
+                cleanup_merger_input(context)
+                self.log(
+                    "merger-merge-conflict-classified",
+                    triggering_event_id=event_key,
+                    conflict_source=conflict_evidence["source"],
+                    commit=commit,
+                    pr_number=conflict_evidence.get("pr_number"),
+                    base_branch=base_branch,
+                    implementation_count=implementation_count,
+                )
+                return conflict_correction_outcome(
+                    result=result,
+                    findings=render_merge_conflict_findings(
+                        repository=repository,
+                        branch=branch,
+                        base_branch=base_branch,
+                        commit=commit,
+                        pr_number=conflict_evidence.get("pr_number"),
+                        pr_head_sha=conflict_evidence.get("branch"),
+                        machine_mergeable=conflict_evidence.get("machine_mergeable"),
+                        http_status=conflict_evidence.get("http_status"),
+                        detail=str(error),
+                    ),
+                    evidence=conflict_evidence,
+                    base_branch=base_branch,
+                )
             except AdapterError as error:
                 merge_window.update({"stage": "merge-execution-failed-or-uncertain", "error": str(error), "updated_at_unix": self._now()})
                 write_json_atomic(merge_window_path, merge_window)
@@ -2147,7 +2441,7 @@ class Dispatcher:
                 audit_event_id=event_id,
                 correction_cycle=correction["cycle"],
                 continuation_branch=correction["branch"],
-                feedback_kind="ci-failure",
+                feedback_kind=str(correction.get("feedback_kind", "audit-reject")),
                 record_event_id=record["event_id"],
             )
             return "correction-dispatched"
