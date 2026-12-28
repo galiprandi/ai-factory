@@ -1000,7 +1000,7 @@ _CONFLICT_EVIDENCE_MARKERS = (
 
 
 def _http_status_from_message(message: str) -> int | None:
-    match = re.search(r"HTTP (\d{3})(?::|\s)", message)
+    match = re.search(r"HTTP (\d{3})(?::|\s)", message, flags=re.IGNORECASE)
     return int(match.group(1)) if match else None
 
 

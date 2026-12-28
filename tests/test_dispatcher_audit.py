@@ -357,6 +357,10 @@ class AuditLifecycleTest(unittest.TestCase):
             self.assertEqual(correction["branch"], "ai-factory/x")
             self.assertEqual(correction["cycle"], 1)
             self.assertEqual(correction["causation_event"]["id"], audit_fact["id"])
+            # MP-29: every correction dispatch carries an explicit feedback
+            # kind so retained state distinguishes semantic rejects from CI
+            # failures and merge conflicts.
+            self.assertEqual(correction["feedback_kind"], "audit-reject")
 
     def test_budget_exhaustion_escalates_exactly_once_with_context(self):
         with tempfile.TemporaryDirectory() as tmp:

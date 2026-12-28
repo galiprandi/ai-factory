@@ -75,7 +75,6 @@ from ai_factory_runtime.merger import (
     MERGEABILITY_ABSENT_PR,
     MERGEABILITY_CLEAN,
     MERGEABILITY_CONFLICT,
-    MERGEABILITY_FOREIGN_HEAD,
     MERGEABILITY_UNKNOWN,
     MERGER_MAX_RECHECKS,
     MERGER_RECHECK_BACKOFF_SECONDS,
@@ -1889,19 +1888,24 @@ class Dispatcher:
                 branch=branch,
                 commit=commit,
             )
-        elif mergeability == MERGEABILITY_FOREIGN_HEAD:
-            # The open PR's head is not the audited commit, so the machine
-            # state cannot speak for the audited commit. The pinned merge
-            # refuses later exactly as before; the classification is logged
-            # here so the drift is observable before arbitration runs.
+        elif mergeability != MERGEABILITY_CLEAN:
+            # Any other value — a PR head that is not the audited commit, or a
+            # future/unknown classification — is ambiguity about the audited
+            # commit's integration state, never a merge. The pre-existing loud
+            # paths keep owning these cases: the pinned merge refuses, and for
+            # a foreign head the newer commit's own causal chain gets its own
+            # merger pass. The classification is logged so the drift is
+            # observable before arbitration runs.
             self.log(
                 "merger-open-pr-head-mismatch",
                 triggering_event_id=event_key,
                 branch=branch,
+                mergeability=mergeability,
                 audited_commit=commit,
                 pr_head_sha=classification.get("pr_head_sha"),
             )
-        # MERGEABILITY_CLEAN: proceed to risk arbitration below.
+        # MERGEABILITY_CLEAN is the only remaining state: proceed to risk
+        # arbitration below.
 
         # Green path: both witnesses agree on the same commit in the same
         # chain. Only now does the stochastic risk arbiter run — unless a
@@ -3372,6 +3376,12 @@ class Dispatcher:
         if implementation_count < MAX_IMPLEMENTATION_RUNS:
             correction = {
                 "findings": findings,
+                # MP-29 observability: every correction dispatch carries an
+                # explicit feedback kind so retained state distinguishes
+                # semantic audit rejects from CI failures and merge conflicts.
+                # The delivery prompt router treats this kind as the semantic
+                # correction prompt.
+                "feedback_kind": "audit-reject",
                 "audit_event_id": audit_event["id"],
                 "implementation_event_id": implementation_event["id"],
                 "branch": branch,

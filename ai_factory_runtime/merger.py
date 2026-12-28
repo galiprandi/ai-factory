@@ -66,9 +66,6 @@ MERGEABILITY_UNKNOWN = "unknown"
 MERGEABILITY_FOREIGN_HEAD = "foreign-head"
 # No open pull request exists for the delivery branch.
 MERGEABILITY_ABSENT_PR = "absent-pr"
-# Machine mergeability states as GitHub reports them on the single-PR read.
-MERGEABLE_TRUE_STATES = frozenset({True})
-MERGEABLE_CONFLICT_STATES = frozenset({False})
 
 
 class MergerError(RuntimeError):
