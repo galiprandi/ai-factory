@@ -73,6 +73,17 @@ ai_factory.human_intervention.resolved.v1
 
 Their schema URNs are exactly `urn:ai-factory:schema:human_intervention.requested.v1` and `urn:ai-factory:schema:human_intervention.resolved.v1`.
 
+MP-28 registers four deterministic Reactor event types:
+
+```text
+ai_factory.reactor.work_registered.v1
+ai_factory.reactor.registration_accepted.v1
+ai_factory.reactor.registration_rejected.v1
+ai_factory.reactor.work_released.v1
+```
+
+Their schema URNs are exactly `urn:ai-factory:schema:reactor.work_registered.v1`, `urn:ai-factory:schema:reactor.registration_accepted.v1`, `urn:ai-factory:schema:reactor.registration_rejected.v1`, and `urn:ai-factory:schema:reactor.work_released.v1`.
+
 ## Required envelope attributes
 
 Every factory event must be a JSON object containing exactly these required top-level attributes in addition to any optional or valid extension attributes:
@@ -177,6 +188,16 @@ MP-12/13 adds two operational intervention payload schemas.
 [`schemas/payloads/human_intervention.requested.v1.schema.json`](schemas/payloads/human_intervention.requested.v1.schema.json): strict payload with required non-empty `summary` and `context`; optional `options` is an array of non-empty strings. No other fields are valid.
 
 [`schemas/payloads/human_intervention.resolved.v1.schema.json`](schemas/payloads/human_intervention.resolved.v1.schema.json): strict payload with required non-empty `resolution` and optional non-empty `chosen_option`. No other fields are valid.
+
+MP-28 adds four deterministic Reactor payload schemas.
+
+[`schemas/payloads/reactor.work_registered.v1.schema.json`](schemas/payloads/reactor.work_registered.v1.schema.json): strict payload with required non-empty `title`, `work_text`, `target_repository`, `base_branch` (the same work/routing fields as `intake.submitted` v1) plus required `dependencies`, an array of unique UUID-shaped strings naming prior registration event IDs. An empty array is valid and means immediate release eligibility. No other fields are valid.
+
+[`schemas/payloads/reactor.registration_accepted.v1.schema.json`](schemas/payloads/reactor.registration_accepted.v1.schema.json): strict payload recording deterministic acceptance, caused by the registration. Required: `registration_id` (UUID-shaped), `dependency_work_ids` (array of unique UUID-shaped strings), `dependency_semantics` (exactly the constant `all_of_terminal_merge`). No other fields are valid.
+
+[`schemas/payloads/reactor.registration_rejected.v1.schema.json`](schemas/payloads/reactor.registration_rejected.v1.schema.json): strict payload recording loud deterministic rejection, caused by the registration. Required: `registration_id`, `rejection_reason` (enum `unknown-dependency` | `self-dependency` | `dependency-cycle`), non-empty `detail`, and `invalid_dependency_ids` (array of non-empty strings). No other fields are valid.
+
+[`schemas/payloads/reactor.work_released.v1.schema.json`](schemas/payloads/reactor.work_released.v1.schema.json): strict payload recording deterministic release, caused by the dependent work registration. Required: `registration_id`, `dependency_work_ids`, `dependency_semantics` (constant `all_of_terminal_merge`), and `satisfying_trigger_event_ids` (array of unique UUID-shaped strings). Because CloudEvents causation has exactly one direct cause and a conjunctive dependency join can be triggered by several merge facts, the satisfying trigger evidence is explicit payload data rather than causation mechanics. No other fields are valid.
 
 ## Optional envelope attributes
 

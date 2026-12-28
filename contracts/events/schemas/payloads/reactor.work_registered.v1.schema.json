@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:reactor.work_registered.v1",
+  "title": "reactor.work_registered v1 payload",
+  "description": "Strict payload contract for registration of work with the deterministic Reactor before intake. Registration carries the same work and routing fields as intake.submitted plus a strict list of zero or more dependency work registration IDs. Registration event IDs are the dependency currency in v1.",
+  "type": "object",
+  "required": [
+    "title",
+    "work_text",
+    "target_repository",
+    "base_branch",
+    "dependencies"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "work_text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "registration_id": "11111111-2222-4333-8444-555555555555",
+  "rejection_reason": "unknown-dependency",
+  "detail": "dependency not visible in bus order",
+  "invalid_dependency_ids": [
+    "66666666-7777-4888-8999-000000000000"
+  ]
+}

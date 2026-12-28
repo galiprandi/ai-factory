@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:reactor.work_released.v1",
+  "title": "reactor.work_released v1 payload",
+  "description": "Strict payload contract recording deterministic release of registered work after all dependencies reached terminal merge completion. The fact is caused by the dependent work registration. Because a conjunctive dependency join can have several satisfying triggers and CloudEvents causation has only one direct cause, satisfying trigger event IDs are explicit payload evidence.",
+  "type": "object",
+  "required": [
+    "registration_id",
+    "dependency_work_ids",
+    "dependency_semantics",
+    "satisfying_trigger_event_ids"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "registration_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "dependency_work_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "uniqueItems": true
+    },
+    "dependency_semantics": {
+      "type": "string",
+      "const": "all_of_terminal_merge"
+    },
+    "satisfying_trigger_event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

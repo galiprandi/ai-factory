@@ -211,7 +211,8 @@ class MergerLifecycleTest(unittest.TestCase):
         dispatcher._replay_scanner = dynamic_scanner
         return dispatcher, pub, p, impl, audit, context, workdir
 
-    def _patches(self, context, check_state="pass", merge_result=None, pr=None):
+    def _patches(self, context, check_state="pass", merge_result=None, pr=None, pr_state=None,
+                 merge_pr_side_effect=None):
         report = green_report(check_state)
         if check_state != "pass":
             report["signals"] = []
@@ -221,15 +222,37 @@ class MergerLifecycleTest(unittest.TestCase):
             unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_merger_input"),
             unittest.mock.patch("ai_factory_runtime.dispatcher.read_check_states", return_value=report),
             unittest.mock.patch(
+                "ai_factory_runtime.dispatcher.read_open_pr_state",
+                return_value=pr_state
+                if pr_state is not None
+                else {
+                    "number": 7,
+                    "url": "https://x/7",
+                    "head_sha": COMMIT,
+                    "head_ref": "ai-factory/x",
+                    "base_ref": "main",
+                    "state": "open",
+                    "merged": False,
+                    "mergeable": True,
+                },
+            ),
+            unittest.mock.patch(
                 "ai_factory_runtime.dispatcher.find_open_pr",
                 return_value=pr if pr is not None else {"number": 7, "url": "https://x/7", "head_sha": COMMIT},
             ),
             unittest.mock.patch(
                 "ai_factory_runtime.dispatcher.merge_pr",
-                return_value=merge_result or {
-                    "merged": True, "merge_commit": "ef" * 20, "pr_number": 7,
-                    "pr_url": "https://x/7", "branch": "ai-factory/x", "merge_method": "squash",
-                },
+                **(
+                    {"side_effect": merge_pr_side_effect}
+                    if merge_pr_side_effect is not None
+                    else {
+                        "return_value": merge_result
+                        or {
+                            "merged": True, "merge_commit": "ef" * 20, "pr_number": 7,
+                            "pr_url": "https://x/7", "branch": "ai-factory/x", "merge_method": "squash",
+                        }
+                    }
+                ),
             ),
         ]
 
@@ -499,10 +522,9 @@ class MergerLifecycleTest(unittest.TestCase):
             dispatcher, pub, p, impl, audit, context, workdir = self._setup(tmp, runtime, verdict_doc)
             dispatcher.handle_event(audit)
             from ai_factory_github import AdapterError
-            patches = self._patches(context)
-            patches[5] = unittest.mock.patch(
-                "ai_factory_runtime.dispatcher.merge_pr",
-                side_effect=AdapterError("head does not match the verified commit"),
+            patches = self._patches(
+                context,
+                merge_pr_side_effect=AdapterError("head does not match the verified commit"),
             )
             outcome = self._run_with_patches(dispatcher, patches)
             self.assertEqual(outcome, "retry-scheduled")

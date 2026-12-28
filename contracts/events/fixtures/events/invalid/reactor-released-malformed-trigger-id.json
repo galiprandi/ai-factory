@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "3f4a5b6c-7d8e-4f90-a1b2-c3d4e5f60718",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "type": "ai_factory.reactor.work_released.v1",
+  "dataschema": "urn:ai-factory:schema:reactor.work_released.v1",
+  "data": {
+    "registration_id": "11111111-2222-4333-8444-555555555555",
+    "dependency_work_ids": [
+      "66666666-7777-4888-8999-000000000000"
+    ],
+    "dependency_semantics": "all_of_terminal_merge",
+    "satisfying_trigger_event_ids": [
+      "bogus"
+    ]
+  },
+  "correlationid": "9a8b7c6d-5e4f-4a3b-2c1d-0e9f8a7b6c5d",
+  "causationid": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+}
