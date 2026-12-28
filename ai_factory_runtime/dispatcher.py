@@ -2247,7 +2247,7 @@ class Dispatcher:
                         base_branch=base_branch,
                         commit=commit,
                         pr_number=conflict_evidence.get("pr_number"),
-                        pr_head_sha=conflict_evidence.get("branch"),
+                        pr_head_sha=conflict_evidence.get("commit"),
                         machine_mergeable=conflict_evidence.get("machine_mergeable"),
                         http_status=conflict_evidence.get("http_status"),
                         detail=str(error),

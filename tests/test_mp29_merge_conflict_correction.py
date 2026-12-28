@@ -595,6 +595,41 @@ class MergerConflictLifecycleTest(unittest.TestCase):
             merges = [e for e in pub.published if e["type"].startswith("ai_factory.merge.completed")]
             self.assertEqual(merges, [])
 
+    def test_base_advancing_again_recurses_into_the_next_correction_cycle(self):
+        """A second conflict after the first correction re-enters the same rules.
+
+        The chain is pitch -> implementation1 -> audit1(pass) -> conflict ->
+        implementation2 -> audit2(pass); the base branch advanced again while
+        the correction was in flight, so the corrected commit is conflicted
+        too. The shared budget still allows exactly one more correction cycle.
+        """
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            p = pitch_event()
+            i1 = implementation_event(3001, p)
+            a1 = audit_event(3002, i1, verdict="pass")
+            i2 = implementation_event(3003, a1)
+            a2 = audit_event(3004, i2, verdict="pass")
+            chain = {"audit": a2, "impl": i2, "seed": [p, i1, a1, i2]}
+            dispatcher, pub, p2, impl, audit, context, workdir = self._setup(tmp, runtime, chain=chain)
+            context.implementation_count = 2
+            dispatcher.handle_event(a2)
+            outcome = self._run(
+                dispatcher,
+                self._patches(context, pr_state=make_conflict_pr_state(mergeable=False, number=7)),
+            )
+            self.assertEqual(outcome, "correction-dispatched")
+            correction = dispatcher.store.records[a2["id"]]["correction"]
+            self.assertEqual(correction["feedback_kind"], "merge-conflict")
+            self.assertEqual(correction["cycle"], 2, "the cycle reflects total builder runs in the chain")
+            self.assertEqual(correction["audit_event_id"], a2["id"])
+            self.assertEqual(correction["implementation_event_id"], i2["id"])
+            self.assertEqual(correction["branch"], "ai-factory/x")
+            self.assertEqual(dispatcher.store.records[a2["id"]]["triggering_event"]["id"], p["id"])
+            merges = [e for e in pub.published if e["type"].startswith("ai_factory.merge.completed")]
+            self.assertEqual(merges, [])
+
     def test_conflict_budget_exhaustion_escalates_exactly_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             runtime = FakeRuntime([])
