@@ -72,6 +72,7 @@ Subtractive and structural iteration on the existing quiet system, not a redesig
 - Contrast and accessibility floors already established (focus handling, aria semantics, keyboard operability) apply to the overlay and the demoted notes control.
 - The endgame overlay must not appear before the game actually ends, must not appear on load, and must not reappear spuriously when a new game starts.
 - Persistence must not break incognito/private modes or storage-disabled browsers.
+- `validate.sh` mechanically requires specific ids, hooks and primitives at the base commit (verified by the gatekeeper at `bc83852`): in `index.html` the presence of `new-game-button`, `difficulty-label`, `difficulty-picker` with all four `data-difficulty` options, and `number-pad`; in `app.js` the named functions and a `confirm(` guard, with no `.style.` inline-style manipulation; in `service-worker.js` the network-first primitives. The implementation must therefore either (a) keep the required markup/hooks present but hidden or re-purposed into the endgame surfaces — driving all overlay/win/notes visibility through classes in `style.css`, never `.style.` — or (b) extend `validate.sh` in the same change to encode the new contract, keeping it green. Wholesale deletion that turns existing validation red without updating it is a rejection condition.
 
 ## 8. Builder freedoms
 
@@ -85,8 +86,8 @@ Subtractive and structural iteration on the existing quiet system, not a redesig
 Reject if any of these occur:
 
 - any help/rules content remains reachable in the product;
-- any difficulty indicator or control is visible during an active game;
-- end-of-game is still communicated inline or requires scanning below the pad;
+- any difficulty *control* (interactive affordance) is visible or reachable during an active game — a passive non-interactive difficulty text is explicitly permitted and is not a violation;
+- the LOSS state is still communicated inline or requires scanning below the pad (the win surface may be inline/subdued per builder freedom — this criterion scopes to loss only);
 - the notes control visually competes with digit keys or changes layout when toggled;
 - any actionable control (new game, difficulty picker trigger) is reachable during active play before the game ends;
 - winning leaves the user without a reachable path to start a new game;
@@ -100,7 +101,7 @@ Reject if any of these occur:
 ## 10. Empirical done criteria
 
 1. Production-bound markup contains no how-to-play surface.
-2. During an active game the visible chrome is only: in-game instruments plus the new-game entry.
+2. During an active game the visible chrome is only: in-game instruments (mistakes, timer) and optionally one passive non-interactive difficulty text. No actionable control of any kind is visible or reachable during active play.
 3. Triggering a loss shows the floating overlay with both actions working; triggering a win shows a subtle outcome surface with a reachable new-game path.
 4. First visit starts at Medium; choosing another difficulty persists across reload.
 5. Offline evidence: after one online load, network-disabled reload and full gameplay through an end state works; the verification method is builder freedom but must be mechanically demonstrated in evidence.
