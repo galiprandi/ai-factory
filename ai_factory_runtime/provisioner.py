@@ -536,6 +536,22 @@ class ContainerInfo:
     finished_at: str | None = None
 
 
+def docker_stderr_reports_missing(stderr: str) -> bool:
+    """True when Docker CLI stderr says the referenced object does not exist.
+
+    Docker CLI message casing is not stable across versions (``Error: No such
+    object:`` vs ``error: no such object:``), so the check is
+    case-insensitive. Absence is a normal reconciler observation, never a
+    control-plane failure.
+    """
+    lowered = stderr.lower()
+    return (
+        "no such object" in lowered
+        or "no such container" in lowered
+        or "no such image" in lowered
+    )
+
+
 def _parse_docker_time(value: Any) -> float | None:
     """Parse Docker's RFC3339-with-nanoseconds timestamps to unix seconds."""
     if not isinstance(value, str) or not value:
@@ -610,7 +626,10 @@ class SubprocessDockerClient:
         result = self._run(["inspect", identifier])
         if result.returncode != 0:
             stderr = result.stderr.strip()
-            if "No such object" in stderr or "No such container" in stderr:
+            if docker_stderr_reports_missing(stderr):
+                # Docker CLI casing for "object not found" varies across
+                # versions ("Error: No such object: …" vs
+                # "error: no such object: …"); absence is absence either way.
                 return None
             raise ProvisionerError(f"docker inspect {identifier!r} failed: {stderr}")
         try:
@@ -724,6 +743,7 @@ class SubprocessDockerClient:
                 )
             )
         return containers
+
 
 
 # ---------------------------------------------------------------------------
@@ -1851,6 +1871,7 @@ __all__ = [
     "derive_last_instance_fact",
     "derive_restart_attempts",
     "ContainerInfo",
+    "docker_stderr_reports_missing",
     "DockerClient",
     "SubprocessDockerClient",
     "ProvisionerConfig",
