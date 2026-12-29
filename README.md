@@ -192,7 +192,7 @@ python3 scripts/events/event_cli.py publish \
 The machinery-applied `work_cancellation.applied.v1` fact — caused by the cancellation and carrying the same `work_id` plus the boundary at which it was applied — is the queryable terminal evidence that the factory honored the withdrawal. Duplicate cancellation facts are harmless: exactly one applied fact is ever recorded per cancellation.
 ## MP-30 factory provisioner
 
-MP-30 adds the deterministic **Provisioner**: a desired-state control-plane service that keeps declared permanent actors running without operator custody. The architect declares desired permanent actors through additive bus events; the Provisioner reconciles that desired state against Docker reality — creating, starting, supervising, and removing managed containers — and publishes instance lifecycle facts back to the bus. The MP-28 Reactor, packaged as a container image (`actors/reactor/`), becomes the first managed permanent actor. A rich read-only inventory surface lets the operator observe desired state, live instances, health, and unmanaged factory components. It is a factory capability increment: it does not change ephemeral actor scheduling, does not modify the dispatcher, and introduces no stochastic judgment into infrastructure management.
+MP-30 adds the deterministic **Provisioner**: a desired-state control-plane service that keeps declared permanent actors running without operator custody. The architect declares desired permanent actors through additive bus events; the Provisioner reconciles that desired state against Docker reality — creating, starting, supervising, and removing managed containers — and publishes instance lifecycle facts back to the bus. The MP-28 Reactor, packaged as a container image (`actors/reactor/`), becomes the first managed permanent actor. A rich read-only inventory surface lets the operator observe desired state, live instances, health, and unmanaged factory components — containers and images. It is a factory capability increment: it does not change ephemeral actor scheduling, does not modify the dispatcher, and introduces no stochastic judgment into infrastructure management.
 
 ### Desired-topology bus contracts
 
@@ -232,7 +232,9 @@ python3 scripts/events/provisioner_cli.py retract \
 
 # rich read-only inventory: desired actors, live managed instances with
 # state/health/restarts/image/since-when, unmatched desired state, unmanaged
-# factory-relevant Docker containers, and recent reconciliation history
+# factory-relevant Docker containers AND images (ephemeral job containers,
+# the dispatcher's infrastructure footprint, superseded actor images), and
+# recent reconciliation history
 python3 scripts/events/provisioner_cli.py inventory \
   --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
 ```
@@ -241,7 +243,7 @@ The Provisioner is a separate core process from the dispatcher (shared fate woul
 
 ### Isolation and evidence
 
-The real-Docker harness [`scripts/events/mp30_provisioner_harness.py`](scripts/events/mp30_provisioner_harness.py) proves the full lifecycle exclusively on the isolated smoke topic: declare → exactly one running managed container with acceptance/creation/start/healthy facts in causal order; external kill → bounded restart with facts; retract → stop/remove with facts; Provisioner restart → no duplication and no repeated mutations; foreign container → `instance_blocked` with zero mutations; redeclaration with a new pinned version → replacement; invalid declarations → loud rejection facts with no Docker mutation; and inventory consistency with reality. Its evidence artifact lives under `.factory/evidence/mp30/`.
+The real-Docker harness [`scripts/events/mp30_provisioner_harness.py`](scripts/events/mp30_provisioner_harness.py) proves the full lifecycle exclusively on the isolated smoke topic: declare → exactly one running managed container with acceptance/creation/start/healthy facts in causal order; external kill → bounded restart with facts; retract → stop/remove with facts; Provisioner restart → no duplication and no repeated mutations; foreign container → `instance_blocked` with zero mutations; redeclaration with a new pinned version → replacement; invalid declarations → loud rejection facts with no Docker mutation; and inventory consistency with reality, including the unmanaged-image scan. Every run — passing or failing — writes its evidence artifact under `.factory/evidence/mp30/`, so a failed run is recorded honestly as defect evidence rather than silently discarded; the done-criteria proof is a run whose artifact records `status: pass` with all eight steps passed.
 
 ### Explicitly not implemented in MP-30
 
