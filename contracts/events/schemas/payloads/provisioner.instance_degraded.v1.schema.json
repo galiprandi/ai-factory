@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.instance_degraded.v1",
+  "title": "provisioner.instance_degraded v1 payload",
+  "description": "Strict payload contract recording visible degradation of a managed actor instance: bounded restart attempts exhausted or the actor is unstartable. Degradation is a loud bus fact, never silent eternal failure. The fact is caused by the reconciliation pass that observed the degradation.",
+  "type": "object",
+  "required": [
+    "actor_type",
+    "container_id",
+    "container_name",
+    "image_ref",
+    "detail",
+    "restart_count"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "actor_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "container_id": {
+      "type": "string",
+      "minLength": 12
+    },
+    "container_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "image_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1
+    },
+    "restart_count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

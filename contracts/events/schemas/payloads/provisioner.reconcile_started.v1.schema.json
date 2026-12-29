@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.reconcile_started.v1",
+  "title": "provisioner.reconcile_started v1 payload",
+  "description": "Strict payload contract recording the start of one deterministic reconciliation pass. The pass is caused by the triggering declaration, retraction, or reconciliation trigger; because CloudEvents causation is singular, reconciliation triggered by multiple inputs records join evidence in payload trigger_event_ids.",
+  "type": "object",
+  "required": [
+    "trigger",
+    "trigger_event_ids",
+    "desired_actor_types"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "declaration",
+        "retraction",
+        "scan",
+        "startup"
+      ]
+    },
+    "trigger_event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "uniqueItems": true
+    },
+    "desired_actor_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.declaration_rejected.v1",
+  "title": "provisioner.declaration_rejected v1 payload",
+  "description": "Strict payload contract recording loud deterministic Provisioner rejection of an invalid desired-actor declaration. Invalid declarations are visible facts, never silently ignored. The fact is caused by the declaration it rejects.",
+  "type": "object",
+  "required": [
+    "declaration_id",
+    "actor_type",
+    "rejection_reason",
+    "detail",
+    "issues"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "declaration_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "actor_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "rejection_reason": {
+      "type": "string",
+      "enum": [
+        "unknown-asset",
+        "invalid-config",
+        "contract-violation"
+      ]
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

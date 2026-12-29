@@ -1,0 +1,12 @@
+{
+  "specversion": "1.0",
+  "id": "7a8b9c0d-1e2f-4a3b-8c5d-6e7f8a9b0c1d",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "type": "ai_factory.provisioner.actor_retracted.v1",
+  "dataschema": "urn:ai-factory:schema:provisioner.actor_retracted.v1",
+  "data": {},
+  "correlationid": "7a8b9c0d-1e2f-4a3b-8c5d-6e7f8a9b0c1d"
+}

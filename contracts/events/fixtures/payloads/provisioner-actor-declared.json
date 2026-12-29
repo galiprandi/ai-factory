@@ -1,0 +1,8 @@
+{
+  "actor_type": "reactor",
+  "image_ref": "ai-factory-reactor:v1.0.0",
+  "config": {
+    "topic": "ai-factory.events.v1",
+    "bootstrap_servers": "localhost:9092"
+  }
+}

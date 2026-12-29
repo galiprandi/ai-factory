@@ -130,6 +130,110 @@
       "operational": true,
       "status": "operational",
       "purpose": "Record deterministic Reactor release of registered work after conjunctive dependency satisfaction."
+    },
+    {
+      "type": "ai_factory.provisioner.actor_declared.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.actor_declared.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.actor_declared.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record architect declaration of a desired permanent actor referencing a repository-registered asset by identity and pinned image version with the required non-secret runtime configuration."
+    },
+    {
+      "type": "ai_factory.provisioner.actor_retracted.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.actor_retracted.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.actor_retracted.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record architect retraction of a previously declared permanent actor; desired state is the replay-derived latest-declaration-wins projection and retraction is a fact, not a deletion."
+    },
+    {
+      "type": "ai_factory.provisioner.declaration_accepted.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.declaration_accepted.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.declaration_accepted.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record deterministic Provisioner acceptance of a valid desired-actor declaration."
+    },
+    {
+      "type": "ai_factory.provisioner.declaration_rejected.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.declaration_rejected.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.declaration_rejected.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record loud deterministic Provisioner rejection of an invalid desired-actor declaration (unknown asset, invalid configuration, or asset-contract violation)."
+    },
+    {
+      "type": "ai_factory.provisioner.reconcile_started.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.reconcile_started.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.reconcile_started.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the start of one deterministic Provisioner reconciliation pass caused by the triggering declaration, retraction, or reconciliation trigger."
+    },
+    {
+      "type": "ai_factory.provisioner.reconcile_completed.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.reconcile_completed.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.reconcile_completed.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the completion of one deterministic Provisioner reconciliation pass and its corrective action set."
+    },
+    {
+      "type": "ai_factory.provisioner.instance_created.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.instance_created.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.instance_created.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the Provisioner creation of one managed actor-instance container for a declared permanent actor."
+    },
+    {
+      "type": "ai_factory.provisioner.instance_started.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.instance_started.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.instance_started.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the Provisioner start or bounded restart of one managed actor-instance container."
+    },
+    {
+      "type": "ai_factory.provisioner.instance_healthy.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.instance_healthy.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.instance_healthy.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record reconciliation confirmation that a managed actor-instance container is running and healthy."
+    },
+    {
+      "type": "ai_factory.provisioner.instance_degraded.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.instance_degraded.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.instance_degraded.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record visible degradation of a managed actor instance after bounded restart attempts are exhausted or the actor is unstartable."
+    },
+    {
+      "type": "ai_factory.provisioner.instance_stopped.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.instance_stopped.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.instance_stopped.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the Provisioner stop of one managed actor-instance container during retraction or replacement reconciliation."
+    },
+    {
+      "type": "ai_factory.provisioner.instance_removed.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.instance_removed.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.instance_removed.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record the Provisioner removal of one managed actor-instance container during retraction or replacement reconciliation."
+    },
+    {
+      "type": "ai_factory.provisioner.instance_blocked.v1",
+      "dataschema": "urn:ai-factory:schema:provisioner.instance_blocked.v1",
+      "payload_schema_file": "schemas/payloads/provisioner.instance_blocked.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record that a conflicting unmanaged container occupies the managed actor identity; the Provisioner mutates nothing."
     }
   ]
 }
