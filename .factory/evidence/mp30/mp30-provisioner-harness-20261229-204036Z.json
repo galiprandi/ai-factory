@@ -1,0 +1,30 @@
+{
+  "bootstrap_servers": [
+    "lenovo.local:9092"
+  ],
+  "failure": "TimeoutError: timed out waiting for managed reactor container running",
+  "harness": "mp30-provisioner",
+  "isolation": "isolated smoke topic only; no operational-topic publication; no Redpanda/Coolify mutation; the only non-harness container touched is the explicitly constructed foreign-conflict fixture, removed by the harness itself",
+  "run_label": "534faadb",
+  "started_at": "20261229-203834Z",
+  "status": "fail",
+  "steps": [
+    {
+      "step": "docker-available"
+    },
+    {
+      "step": "preflight-no-conflicting-container"
+    },
+    {
+      "instance": "first",
+      "step": "provisioner-started"
+    },
+    {
+      "declaration_id": "184e8e62-eabd-4066-9634-97c34a3fc51f",
+      "image_ref": "ai-factory-reactor:v1.0.0",
+      "step": "declaration-published"
+    }
+  ],
+  "steps_passed": [],
+  "topic": "ai-factory.smoke.v1"
+}
