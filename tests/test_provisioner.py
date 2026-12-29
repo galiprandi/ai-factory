@@ -1,0 +1,910 @@
+"""Offline deterministic evidence for the MP-30 Provisioner.
+
+These tests never touch a broker or the Docker daemon. They drive the asset
+registry, declaration validation, desired-state projection, and the full
+reconciliation/supervision lifecycle through pure document lists plus
+in-memory publisher/replay/docker doubles. Real-Docker lifecycle proof
+belongs to the isolated harness in ``scripts/events/mp30_provisioner_harness.py``.
+"""
+
+from __future__ import annotations
+
+import unittest
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from ai_factory_events import Contract, construct_event, validate_event
+from ai_factory_runtime.provisioner import (
+    MANAGED_LABEL,
+    PROVISIONER_ACTOR_DECLARED,
+    PROVISIONER_ACTOR_RETRACTED,
+    PROVISIONER_DECLARATION_ACCEPTED,
+    PROVISIONER_DECLARATION_REJECTED,
+    PROVISIONER_INSTANCE_BLOCKED,
+    PROVISIONER_INSTANCE_CREATED,
+    PROVISIONER_INSTANCE_DEGRADED,
+    PROVISIONER_INSTANCE_HEALTHY,
+    PROVISIONER_INSTANCE_REMOVED,
+    PROVISIONER_INSTANCE_STARTED,
+    PROVISIONER_INSTANCE_STOPPED,
+    PROVISIONER_RECONCILE_COMPLETED,
+    PROVISIONER_RECONCILE_STARTED,
+    AssetRegistry,
+    ContainerInfo,
+    DesiredActor,
+    Provisioner,
+    ProvisionerConfig,
+    ProvisionerError,
+    build_desired_state,
+    derive_restart_attempts,
+    evaluate_declaration,
+    image_ref_is_pinned,
+    known_actor_types,
+    managed_container_name,
+    operator_inventory,
+    default_asset_registry_path,
+)
+
+SOURCE = "urn:ai-factory:producer:test-provisioner"
+ACTOR = "urn:ai-factory:actor:test.operator"
+
+REACTOR_IMAGE = "ai-factory-reactor:v1.0.0"
+REACTOR_CONFIG = {"topic": "ai-factory.events.v1", "bootstrap_servers": "localhost:9092"}
+
+
+def fixed_time() -> str:
+    return "2026-12-29T00:00:00Z"
+
+
+def declaration(
+    actor_type: str = "reactor",
+    image_ref: str = REACTOR_IMAGE,
+    config: dict[str, str] | None = None,
+    *,
+    event_id: str | None = None,
+) -> dict[str, Any]:
+    return construct_event(
+        type=PROVISIONER_ACTOR_DECLARED,
+        source=SOURCE,
+        actor=ACTOR,
+        id=event_id or str(uuid.uuid4()),
+        time=fixed_time(),
+        data={
+            "actor_type": actor_type,
+            "image_ref": image_ref,
+            "config": dict(config if config is not None else REACTOR_CONFIG),
+        },
+    )
+
+
+def retraction(actor_type: str = "reactor") -> dict[str, Any]:
+    return construct_event(
+        type=PROVISIONER_ACTOR_RETRACTED,
+        source=SOURCE,
+        actor=ACTOR,
+        time=fixed_time(),
+        data={"actor_type": actor_type},
+    )
+
+
+def docker_time(unix: float) -> str:
+    return datetime.fromtimestamp(unix, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000000000Z")
+
+
+class FakeClock:
+    def __init__(self, start: float = 1_800_000_000.0):
+        self.value = start
+
+    def __call__(self) -> float:
+        return self.value
+
+    def advance(self, seconds: float) -> None:
+        self.value += seconds
+
+
+@dataclass
+class FakeContainer:
+    container_id: str
+    name: str
+    image_ref: str
+    labels: dict[str, str]
+    state: str
+    started_at: str | None = None
+    finished_at: str | None = None
+
+    def info(self) -> ContainerInfo:
+        return ContainerInfo(
+            container_id=self.container_id,
+            name=self.name,
+            image_ref=self.image_ref,
+            state=self.state,
+            labels=dict(self.labels),
+            started_at=self.started_at,
+            finished_at=self.finished_at,
+        )
+
+
+class FakeDockerClient:
+    """In-memory Docker double recording every mutation for assertions."""
+
+    def __init__(self, clock: FakeClock):
+        self.clock = clock
+        self.by_name: dict[str, FakeContainer] = {}
+        self.by_id: dict[str, FakeContainer] = {}
+        self.create_calls: list[dict[str, Any]] = []
+        self.start_calls: list[str] = []
+        self.stop_calls: list[str] = []
+        self.remove_calls: list[str] = []
+        self.foreign_mutations: list[str] = []
+
+    def check_available(self) -> None:
+        pass
+
+    def inspect(self, identifier: str) -> ContainerInfo | None:
+        container = self.by_name.get(identifier) or self.by_id.get(identifier)
+        return container.info() if container else None
+
+    def create_container(
+        self,
+        *,
+        name: str,
+        image_ref: str,
+        labels: dict[str, str],
+        environment: dict[str, str],
+        memory_mb: int | None,
+        cpu_shares: int | None,
+    ) -> str:
+        if name in self.by_name:
+            raise ProvisionerError(f"container name {name!r} already in use")
+        if image_ref.endswith(":missing"):
+            raise ProvisionerError(f"docker create failed: image {image_ref!r} not found")
+        container = FakeContainer(
+            container_id="fake" + uuid.uuid4().hex[:16] + "0" * 43,
+            name=name,
+            image_ref=image_ref,
+            labels=dict(labels),
+            state="created",
+        )
+        self.by_name[name] = container
+        self.by_id[container.container_id] = container
+        self.create_calls.append(
+            {
+                "name": name,
+                "image_ref": image_ref,
+                "labels": dict(labels),
+                "environment": dict(environment),
+            }
+        )
+        return container.container_id
+
+    def start_container(self, container_id: str) -> None:
+        container = self.by_id.get(container_id)
+        if container is None:
+            raise ProvisionerError(f"no such container {container_id!r}")
+        if container.labels.get(MANAGED_LABEL) != "true" and container.name.startswith("ai-factory-actor-"):
+            self.foreign_mutations.append(f"start:{container_id}")
+        container.state = "running"
+        container.started_at = docker_time(self.clock())
+        self.start_calls.append(container_id)
+
+    def stop_container(self, container_id: str, timeout_seconds: int) -> None:
+        container = self.by_id.get(container_id)
+        if container is None:
+            raise ProvisionerError(f"no such container {container_id!r}")
+        if container.labels.get(MANAGED_LABEL) != "true":
+            self.foreign_mutations.append(f"stop:{container_id}")
+        container.state = "exited"
+        container.finished_at = docker_time(self.clock())
+        self.stop_calls.append(container_id)
+
+    def remove_container(self, container_id: str, *, force: bool) -> None:
+        container = self.by_id.get(container_id)
+        if container is None:
+            raise ProvisionerError(f"no such container {container_id!r}")
+        if container.labels.get(MANAGED_LABEL) != "true":
+            self.foreign_mutations.append(f"remove:{container_id}")
+        del self.by_name[container.name]
+        del self.by_id[container_id]
+        self.remove_calls.append(container_id)
+
+    def list_containers(self) -> list[ContainerInfo]:
+        return [container.info() for container in self.by_name.values()]
+
+    # -- test helpers --------------------------------------------------------
+
+    def kill(self, name: str) -> None:
+        """Simulate external container death (the done-criteria kill probe)."""
+        container = self.by_name[name]
+        container.state = "exited"
+        container.finished_at = docker_time(self.clock())
+
+    def add_foreign(self, name: str, image_ref: str = "foreign-image:v9") -> FakeContainer:
+        """Simulate a manually created container occupying the managed identity."""
+        container = FakeContainer(
+            container_id="foreign" + uuid.uuid4().hex[:15] + "0" * 42,
+            name=name,
+            image_ref=image_ref,
+            labels={},
+            state="running",
+            started_at=docker_time(self.clock()),
+        )
+        self.by_name[name] = container
+        self.by_id[container.container_id] = container
+        return container
+
+
+class FakeDelivery:
+    def __init__(self, offset: int):
+        self.topic = "test"
+        self.partition = 0
+        self.offset = offset
+
+
+class FakePublisher:
+    """In-memory publisher double recording and validating every publication."""
+
+    def __init__(self, bus: list[dict[str, Any]]):
+        self.bus = bus
+        self.published: list[dict[str, Any]] = []
+        self.contract = Contract.load()
+
+    def publish(self, event: dict[str, Any]) -> FakeDelivery:
+        issues = validate_event(event, contract=self.contract)
+        if issues:
+            raise AssertionError(
+                f"fake publisher received invalid event: {[(i.code, i.message[:100]) for i in issues]}"
+            )
+        self.published.append(event)
+        self.bus.append(event)
+        return FakeDelivery(len(self.bus))
+
+    def close(self) -> None:
+        pass
+
+    def of_type(self, event_type: str) -> list[dict[str, Any]]:
+        return [event for event in self.published if event.get("type") == event_type]
+
+
+class ProvisionerHarness:
+    """One provisioner wired to in-memory bus, docker, and clock doubles."""
+
+    def __init__(self, *, max_restart_attempts: int = 3, stable_run_seconds: float = 3600.0):
+        self.bus: list[dict[str, Any]] = []
+        self.clock = FakeClock()
+        self.docker = FakeDockerClient(self.clock)
+        self.publisher = FakePublisher(self.bus)
+        self.registry = AssetRegistry.load()
+        self.config = ProvisionerConfig(
+            topic="ai-factory.smoke.v1",
+            bootstrap_servers=("fake:9092",),
+            max_restart_attempts=max_restart_attempts,
+            backoff_base_seconds=1.0,
+            stable_run_seconds=stable_run_seconds,
+        )
+        self.provisioner = Provisioner(
+            self.config,
+            registry=self.registry,
+            docker_client=self.docker,
+            publisher=self.publisher,
+            replay_scanner=lambda: list(self.bus),
+            now=self.clock,
+        )
+
+    def handle(self, event: dict[str, Any]) -> str:
+        self.bus.append(event)
+        return self.provisioner.handle_event(event)
+
+    def scan(self) -> list[dict[str, Any]]:
+        return self.provisioner.reconcile("scan")
+
+    def declared_and_running(self, actor_type: str = "reactor") -> dict[str, Any]:
+        """Convenience: declare, process, and scan until healthy."""
+        decl = declaration(actor_type)
+        outcome = self.handle(decl)
+        assert outcome == "accepted", outcome
+        self.scan()
+        return decl
+
+
+# ---------------------------------------------------------------------------
+# Asset registry
+# ---------------------------------------------------------------------------
+
+
+class AssetRegistryTest(unittest.TestCase):
+    def test_repository_registry_loads_and_contains_reactor(self):
+        registry = AssetRegistry.load()
+        self.assertIn("reactor", registry.identities())
+        asset = registry.get("reactor")
+        self.assertIsNotNone(asset)
+        self.assertEqual("permanent", asset.lifecycle_class)
+        self.assertEqual("ai-factory-reactor", asset.image_name)
+        self.assertEqual(("topic", "bootstrap_servers"), asset.required_config)
+        self.assertEqual(
+            {"topic": "AI_FACTORY_REACTOR_TOPIC", "bootstrap_servers": "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"},
+            asset.config_env_mapping,
+        )
+
+    def test_registry_rejects_missing_artifact(self):
+        with self.assertRaises(ProvisionerError):
+            AssetRegistry.load(path="/nonexistent/assets.json")
+
+    def test_registry_rejects_invalid_document(self):
+        import json
+
+        with self.assertRaises(ProvisionerError):
+            AssetRegistry.load(path=Path(__file__).parent / "no-such-registry.json")
+        # a malformed JSON artifact fails loudly
+        bad = Path("/tmp/bad-assets.json")
+        bad.write_text("{not json", encoding="utf-8")
+        try:
+            with self.assertRaises(ProvisionerError):
+                AssetRegistry.load(path=bad)
+        finally:
+            bad.unlink()
+
+
+# ---------------------------------------------------------------------------
+# Declaration validation
+# ---------------------------------------------------------------------------
+
+
+class ImagePinningTest(unittest.TestCase):
+    def test_digest_pinned(self):
+        pinned, detail = image_ref_is_pinned("ai-factory-reactor@sha256:" + "a" * 64)
+        self.assertTrue(pinned)
+
+    def test_tag_pinned(self):
+        pinned, _ = image_ref_is_pinned("ai-factory-reactor:v1.0.0")
+        self.assertTrue(pinned)
+
+    def test_latest_tag_rejected(self):
+        pinned, detail = image_ref_is_pinned("ai-factory-reactor:latest")
+        self.assertFalse(pinned)
+        self.assertIn("floating", detail)
+
+    def test_no_tag_rejected(self):
+        pinned, detail = image_ref_is_pinned("ai-factory-reactor")
+        self.assertFalse(pinned)
+
+
+class DeclarationEvaluationTest(unittest.TestCase):
+    def setUp(self):
+        self.registry = AssetRegistry.load()
+
+    def test_valid_declaration_accepted(self):
+        result = evaluate_declaration(declaration(), self.registry)
+        self.assertTrue(result.accepted)
+
+    def test_unknown_asset_rejected(self):
+        result = evaluate_declaration(declaration(actor_type="nonexistent-actor"), self.registry)
+        self.assertFalse(result.accepted)
+        self.assertEqual("unknown-asset", result.rejection_reason)
+        self.assertIn("unknown-asset", result.issues[0])
+
+    def test_missing_config_key_rejected(self):
+        result = evaluate_declaration(
+            declaration(config={"topic": "ai-factory.events.v1"}), self.registry
+        )
+        self.assertFalse(result.accepted)
+        self.assertEqual("invalid-config", result.rejection_reason)
+        self.assertTrue(any("missing-config-keys" in issue for issue in result.issues))
+
+    def test_extra_config_key_rejected(self):
+        result = evaluate_declaration(
+            declaration(config={**REACTOR_CONFIG, "surprise": "x"}), self.registry
+        )
+        self.assertFalse(result.accepted)
+        self.assertTrue(any("unexpected-config-keys" in issue for issue in result.issues))
+
+    def test_floating_tag_rejected(self):
+        result = evaluate_declaration(declaration(image_ref="ai-factory-reactor:latest"), self.registry)
+        self.assertFalse(result.accepted)
+        self.assertTrue(any("unpinned-image" in issue for issue in result.issues))
+
+    def test_wrong_image_repository_rejected(self):
+        result = evaluate_declaration(declaration(image_ref="some-other-image:v1"), self.registry)
+        self.assertFalse(result.accepted)
+        self.assertTrue(any("image-asset-mismatch" in issue for issue in result.issues))
+
+    def test_registry_qualified_image_accepted(self):
+        result = evaluate_declaration(
+            declaration(image_ref="registry.example.com/ai-factory-reactor:v2"), self.registry
+        )
+        self.assertTrue(result.accepted)
+
+
+# ---------------------------------------------------------------------------
+# Desired-state projection
+# ---------------------------------------------------------------------------
+
+
+class DesiredStateProjectionTest(unittest.TestCase):
+    def test_accepted_declaration_is_desired(self):
+        decl = declaration()
+        bus = [decl]
+        harness = ProvisionerHarness()
+        harness.provisioner.observe(decl)
+        acceptance = harness.provisioner._construct_declaration_accepted(
+            decl, evaluate_declaration(decl, harness.registry)
+        )
+        bus.append(acceptance)
+        desired = build_desired_state(bus)
+        self.assertIn("reactor", desired)
+        self.assertEqual(REACTOR_IMAGE, desired["reactor"].image_ref)
+
+    def test_retraction_removes_desired(self):
+        decl = declaration()
+        harness = ProvisionerHarness()
+        harness.provisioner.observe(decl)
+        acceptance = harness.provisioner._construct_declaration_accepted(
+            decl, evaluate_declaration(decl, harness.registry)
+        )
+        bus = [decl, acceptance, retraction()]
+        desired = build_desired_state(bus)
+        self.assertNotIn("reactor", desired)
+
+    def test_redeclaration_latest_wins(self):
+        harness = ProvisionerHarness()
+        decl1 = declaration(image_ref="ai-factory-reactor:v1")
+        decl2 = declaration(image_ref="ai-factory-reactor:v2")
+        acc1 = harness.provisioner._construct_declaration_accepted(
+            decl1, evaluate_declaration(decl1, harness.registry)
+        )
+        acc2 = harness.provisioner._construct_declaration_accepted(
+            decl2, evaluate_declaration(decl2, harness.registry)
+        )
+        bus = [decl1, acc1, decl2, acc2]
+        desired = build_desired_state(bus)
+        self.assertEqual("ai-factory-reactor:v2", desired["reactor"].image_ref)
+
+    def test_rejected_declaration_never_enters_desired_state(self):
+        decl = declaration(actor_type="nonexistent-actor")
+        harness = ProvisionerHarness()
+        harness.provisioner.observe(decl)
+        rejection = harness.provisioner._construct_declaration_rejected(
+            decl, evaluate_declaration(decl, harness.registry)
+        )
+        bus = [decl, rejection]
+        desired = build_desired_state(bus)
+        self.assertNotIn("nonexistent-actor", desired)
+        # The actor type is still bus-visible (known) for inventory purposes,
+        # but it is not desired state.
+        self.assertIn("nonexistent-actor", known_actor_types(bus))
+
+
+# ---------------------------------------------------------------------------
+# Contract validation of the new event types
+# ---------------------------------------------------------------------------
+
+
+class NewEventContractTest(unittest.TestCase):
+    def test_valid_declaration_passes_contract(self):
+        issues = validate_event(declaration(), contract=Contract.load())
+        self.assertEqual([], [i.code for i in issues])
+
+    def test_valid_retraction_passes_contract(self):
+        issues = validate_event(retraction(), contract=Contract.load())
+        self.assertEqual([], [i.code for i in issues])
+
+
+# ---------------------------------------------------------------------------
+# Reconciliation lifecycle (done-criteria behaviors)
+# ---------------------------------------------------------------------------
+
+
+class DeclarationLifecycleTest(unittest.TestCase):
+    def test_declare_results_in_exactly_one_running_container_with_causal_facts(self):
+        harness = ProvisionerHarness()
+        decl = declaration()
+        outcome = harness.handle(decl)
+
+        self.assertEqual("accepted", outcome)
+        # Exactly one container created, running, with managed labels.
+        self.assertEqual(1, len(harness.docker.by_name))
+        container = harness.docker.by_name[managed_container_name("reactor")]
+        self.assertEqual("running", container.state)
+        self.assertEqual(REACTOR_IMAGE, container.image_ref)
+        self.assertEqual("true", container.labels[MANAGED_LABEL])
+        self.assertEqual("reactor", container.labels["ai-factory.actor-type"])
+
+        # Config injected through the asset contract env mapping.
+        self.assertEqual(
+            {
+                "AI_FACTORY_REACTOR_TOPIC": "ai-factory.events.v1",
+                "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS": "localhost:9092",
+            },
+            harness.docker.create_calls[0]["environment"],
+        )
+
+        # Causal order on the bus: declaration → acceptance → reconcile_started
+        # → created → started → reconcile_completed.
+        acceptance = harness.publisher.of_type(PROVISIONER_DECLARATION_ACCEPTED)
+        self.assertEqual(1, len(acceptance))
+        self.assertEqual(decl["id"], acceptance[0]["causationid"])
+        self.assertEqual(decl["id"], acceptance[0]["correlationid"])
+
+        created = harness.publisher.of_type(PROVISIONER_INSTANCE_CREATED)
+        started = harness.publisher.of_type(PROVISIONER_INSTANCE_STARTED)
+        self.assertEqual(1, len(created))
+        self.assertEqual(1, len(started))
+        reconcile_started = harness.publisher.of_type(PROVISIONER_RECONCILE_STARTED)
+        self.assertEqual(1, len(reconcile_started))
+        self.assertEqual(decl["id"], reconcile_started[0]["causationid"])
+        self.assertEqual(reconcile_started[0]["id"], created[0]["causationid"])
+        self.assertEqual(reconcile_started[0]["id"], started[0]["causationid"])
+        self.assertEqual(0, started[0]["data"]["restart_attempt"])
+
+    def test_scan_observes_healthy_exactly_once(self):
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        harness.scan()
+        healthy = harness.publisher.of_type(PROVISIONER_INSTANCE_HEALTHY)
+        self.assertEqual(1, len(healthy))
+        # Further scans do not re-announce health.
+        harness.scan()
+        harness.scan()
+        self.assertEqual(1, len(harness.publisher.of_type(PROVISIONER_INSTANCE_HEALTHY)))
+
+    def test_invalid_declaration_rejected_loudly_no_docker_mutation(self):
+        harness = ProvisionerHarness()
+        bad = declaration(actor_type="nonexistent-actor")
+        outcome = harness.handle(bad)
+        self.assertEqual("rejected", outcome)
+        rejections = harness.publisher.of_type(PROVISIONER_DECLARATION_REJECTED)
+        self.assertEqual(1, len(rejections))
+        self.assertEqual("unknown-asset", rejections[0]["data"]["rejection_reason"])
+        self.assertEqual(bad["id"], rejections[0]["causationid"])
+        # No Docker mutation, no reconcile for a rejected declaration.
+        self.assertEqual([], harness.docker.create_calls)
+        self.assertEqual([], harness.publisher.of_type(PROVISIONER_RECONCILE_STARTED))
+        self.assertNotIn("nonexistent-actor", build_desired_state(list(harness.bus)))
+
+    def test_bad_config_declaration_rejected(self):
+        harness = ProvisionerHarness()
+        bad = declaration(config={"topic": "ai-factory.events.v1"})
+        outcome = harness.handle(bad)
+        self.assertEqual("rejected", outcome)
+        rejection = harness.publisher.of_type(PROVISIONER_DECLARATION_REJECTED)[0]
+        self.assertEqual("invalid-config", rejection["data"]["rejection_reason"])
+        self.assertEqual([], harness.docker.create_calls)
+
+    def test_declaration_deduplicated_on_replay(self):
+        harness = ProvisionerHarness()
+        decl = declaration()
+        harness.handle(decl)
+        acceptance_count = len(harness.publisher.of_type(PROVISIONER_DECLARATION_ACCEPTED))
+        created_count = len(harness.docker.by_name)
+        # Re-delivery of the same declaration: scan-before-publish reconciliation.
+        outcome = harness.provisioner.process_declaration(decl)
+        self.assertEqual("deduplicated", outcome)
+        self.assertEqual(
+            acceptance_count, len(harness.publisher.of_type(PROVISIONER_DECLARATION_ACCEPTED))
+        )
+        self.assertEqual(created_count, len(harness.docker.by_name))
+
+
+class RestartSupervisionTest(unittest.TestCase):
+    def test_killed_container_restarted_bounded_then_degraded(self):
+        harness = ProvisionerHarness(max_restart_attempts=2)
+        harness.declared_and_running()
+        container_name = managed_container_name("reactor")
+
+        # First death: bounded restart attempt 1.
+        harness.docker.kill(container_name)
+        harness.clock.advance(10)
+        harness.scan()
+        restarts = [
+            e for e in harness.publisher.of_type(PROVISIONER_INSTANCE_STARTED)
+            if e["data"]["restart_attempt"] >= 1
+        ]
+        self.assertEqual(1, len(restarts))
+        self.assertEqual(1, restarts[0]["data"]["restart_attempt"])
+        self.assertEqual("running", harness.docker.by_name[container_name].state)
+
+        # Second death: attempt 2 (the configured maximum).
+        harness.docker.kill(container_name)
+        harness.clock.advance(60)
+        harness.scan()
+        restarts = [
+            e for e in harness.publisher.of_type(PROVISIONER_INSTANCE_STARTED)
+            if e["data"]["restart_attempt"] >= 1
+        ]
+        self.assertEqual(2, len(restarts))
+
+        # Third death: attempts exhausted → visible degradation, no restart.
+        harness.docker.kill(container_name)
+        harness.clock.advance(600)
+        harness.scan()
+        degraded = harness.publisher.of_type(PROVISIONER_INSTANCE_DEGRADED)
+        self.assertEqual(1, len(degraded))
+        self.assertIn("restart attempts exhausted", degraded[0]["data"]["detail"])
+        self.assertEqual(2, degraded[0]["data"]["restart_count"])
+        # Container left exited; no further start calls.
+        self.assertEqual("exited", harness.docker.by_name[container_name].state)
+        start_count_after_degradation = len(harness.docker.start_calls)
+
+        # Repeated scans do not spam degraded facts or restart.
+        harness.clock.advance(600)
+        harness.scan()
+        harness.scan()
+        self.assertEqual(1, len(harness.publisher.of_type(PROVISIONER_INSTANCE_DEGRADED)))
+        self.assertEqual(start_count_after_degradation, len(harness.docker.start_calls))
+
+    def test_backoff_delay_before_first_restart(self):
+        harness = ProvisionerHarness()
+        harness.provisioner.config = ProvisionerConfig(
+            topic=harness.provisioner.config.topic,
+            bootstrap_servers=harness.provisioner.config.bootstrap_servers,
+            max_restart_attempts=5,
+            backoff_base_seconds=30.0,
+        )
+        harness.declared_and_running()
+        container_name = managed_container_name("reactor")
+        harness.docker.kill(container_name)
+        harness.clock.advance(1)
+        harness.scan()
+        # Backoff not elapsed: no restart yet.
+        self.assertEqual(
+            0, len([e for e in harness.publisher.of_type(PROVISIONER_INSTANCE_STARTED) if e["data"]["restart_attempt"] >= 1])
+        )
+        harness.clock.advance(60)
+        harness.scan()
+        self.assertEqual(
+            1, len([e for e in harness.publisher.of_type(PROVISIONER_INSTANCE_STARTED) if e["data"]["restart_attempt"] >= 1])
+        )
+
+    def test_stable_run_resets_restart_budget(self):
+        harness = ProvisionerHarness(max_restart_attempts=2, stable_run_seconds=100.0)
+        harness.declared_and_running()
+        container_name = managed_container_name("reactor")
+        harness.docker.kill(container_name)
+        harness.clock.advance(10)
+        harness.scan()
+        self.assertEqual(1, derive_restart_attempts(list(harness.bus), "reactor"))
+
+        # Container now runs stably well past stable_run_seconds.
+        harness.clock.advance(1000)
+        harness.scan()
+        # Budget reset is visible in the next healthy fact's restart_count.
+        healthy = harness.publisher.of_type(PROVISIONER_INSTANCE_HEALTHY)
+        self.assertEqual(0, healthy[-1]["data"]["restart_count"])
+
+
+class RetractionTest(unittest.TestCase):
+    def test_retract_stops_and_removes_managed_container(self):
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        container_name = managed_container_name("reactor")
+        self.assertIn(container_name, harness.docker.by_name)
+
+        retract = retraction()
+        harness.handle(retract)
+
+        self.assertNotIn(container_name, harness.docker.by_name)
+        stopped = harness.publisher.of_type(PROVISIONER_INSTANCE_STOPPED)
+        removed = harness.publisher.of_type(PROVISIONER_INSTANCE_REMOVED)
+        self.assertEqual(1, len(stopped))
+        self.assertEqual(1, len(removed))
+        self.assertEqual(retract["id"], stopped[0]["correlationid"])
+
+        # Retraction is idempotent: repeated reconciles mutate nothing.
+        harness.scan()
+        self.assertEqual(1, len(harness.publisher.of_type(PROVISIONER_INSTANCE_REMOVED)))
+        self.assertEqual([], harness.docker.stop_calls[1:] if harness.docker.stop_calls else [])
+
+    def test_retract_with_no_container_is_noop(self):
+        harness = ProvisionerHarness()
+        harness.handle(retraction())
+        self.assertEqual([], harness.docker.create_calls)
+        self.assertEqual([], harness.docker.remove_calls)
+
+
+class ForeignContainerSafetyTest(unittest.TestCase):
+    def test_foreign_container_blocks_without_mutation(self):
+        harness = ProvisionerHarness()
+        container_name = managed_container_name("reactor")
+        foreign = harness.docker.add_foreign(container_name)
+
+        decl = declaration()
+        outcome = harness.handle(decl)
+        self.assertEqual("accepted", outcome)
+
+        blocked = harness.publisher.of_type(PROVISIONER_INSTANCE_BLOCKED)
+        self.assertEqual(1, len(blocked))
+        self.assertIn("unmanaged container", blocked[0]["data"]["detail"])
+        self.assertEqual(foreign.container_id, blocked[0]["data"]["container_id"])
+
+        # Zero mutations against the foreign container; no managed creation.
+        self.assertEqual([], harness.docker.create_calls)
+        self.assertEqual([], harness.docker.stop_calls)
+        self.assertEqual([], harness.docker.remove_calls)
+        self.assertIn(container_name, harness.docker.by_name)
+        self.assertEqual("running", harness.docker.by_name[container_name].state)
+
+        # Repeated scans re-report nothing new.
+        harness.scan()
+        self.assertEqual(1, len(harness.publisher.of_type(PROVISIONER_INSTANCE_BLOCKED)))
+
+        # When the foreign container disappears, convergence proceeds.
+        del harness.docker.by_name[foreign.name]
+        del harness.docker.by_id[foreign.container_id]
+        harness.scan()
+        self.assertEqual(1, len(harness.docker.by_name))
+        managed = harness.docker.by_name[container_name]
+        self.assertEqual("true", managed.labels[MANAGED_LABEL])
+        self.assertEqual(REACTOR_IMAGE, managed.image_ref)
+
+    def test_foreign_container_never_removed_by_retraction(self):
+        harness = ProvisionerHarness()
+        container_name = managed_container_name("reactor")
+        foreign = harness.docker.add_foreign(container_name)
+        harness.handle(retraction())
+        # The foreign container is untouched.
+        self.assertIn(container_name, harness.docker.by_name)
+        self.assertEqual(foreign.container_id, harness.docker.by_name[container_name].container_id)
+
+
+class UpgradeByRedeclarationTest(unittest.TestCase):
+    def test_redeclaration_with_new_version_replaces_container(self):
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        container_name = managed_container_name("reactor")
+        old_container_id = harness.docker.by_name[container_name].container_id
+
+        new_image = "ai-factory-reactor:v2.0.0"
+        decl2 = declaration(image_ref=new_image)
+        outcome = harness.handle(decl2)
+        self.assertEqual("accepted", outcome)
+
+        # Old container stopped, removed, new container created and started.
+        stopped = harness.publisher.of_type(PROVISIONER_INSTANCE_STOPPED)
+        removed = harness.publisher.of_type(PROVISIONER_INSTANCE_REMOVED)
+        created = harness.publisher.of_type(PROVISIONER_INSTANCE_CREATED)
+        self.assertEqual(1, len(stopped))
+        self.assertEqual(1, len(removed))
+        self.assertEqual(2, len(created))
+        self.assertEqual(old_container_id, removed[0]["data"]["container_id"])
+        self.assertNotEqual(old_container_id, harness.docker.by_name[container_name].container_id)
+        self.assertEqual(new_image, harness.docker.by_name[container_name].image_ref)
+        self.assertEqual("running", harness.docker.by_name[container_name].state)
+
+
+class UnstartableActorTest(unittest.TestCase):
+    def test_missing_image_surfaces_as_degraded_fact_not_crash(self):
+        harness = ProvisionerHarness()
+        # The image reference satisfies the asset contract (correct
+        # repository, pinned tag) but the image does not exist locally, so
+        # docker create fails at reconciliation time.
+        decl = declaration(image_ref="ai-factory-reactor:missing")
+        outcome = harness.handle(decl)
+        self.assertEqual("accepted", outcome)
+        degraded = harness.publisher.of_type(PROVISIONER_INSTANCE_DEGRADED)
+        self.assertEqual(1, len(degraded))
+        self.assertIn("reconciliation failed", degraded[0]["data"]["detail"])
+
+        # Repeated scans keep it visible without spamming.
+        harness.scan()
+        self.assertEqual(1, len(harness.publisher.of_type(PROVISIONER_INSTANCE_DEGRADED)))
+
+
+# ---------------------------------------------------------------------------
+# Restart / crash idempotence (done-criteria behavior 4 and 9)
+# ---------------------------------------------------------------------------
+
+
+class RestartIdempotenceTest(unittest.TestCase):
+    def test_provisioner_restart_reconstructs_state_without_duplication(self):
+        harness = ProvisionerHarness()
+        decl = harness.declared_and_running()
+        container_name = managed_container_name("reactor")
+        first_container_id = harness.docker.by_name[container_name].container_id
+        created_count = len(harness.docker.create_calls)
+        started_count = len(harness.docker.start_calls)
+        healthy_count = len(harness.publisher.of_type(PROVISIONER_INSTANCE_HEALTHY))
+
+        # Simulate a full provisioner restart: brand new instance, no memory
+        # beyond the bus, same Docker reality.
+        harness2 = ProvisionerHarness()
+        harness2.bus = harness.bus
+        harness2.docker = harness.docker
+        harness2.clock = harness.clock
+        harness2.provisioner = Provisioner(
+            harness.config,
+            registry=harness2.registry,
+            docker_client=harness.docker,
+            publisher=FakePublisher(harness.bus),
+            replay_scanner=lambda: list(harness.bus),
+            now=harness.clock,
+        )
+        harness2.provisioner.reconcile_bus()
+        harness2.scan()
+
+        # No duplicate container, no repeated mutations, no new facts for
+        # the already-healthy instance.
+        self.assertEqual(1, len(harness.docker.by_name))
+        self.assertEqual(first_container_id, harness.docker.by_name[container_name].container_id)
+        self.assertEqual(created_count, len(harness.docker.create_calls))
+        self.assertEqual(started_count, len(harness.docker.start_calls))
+        new_healthy = [
+            e for e in harness2.publisher.of_type(PROVISIONER_INSTANCE_HEALTHY)
+        ]
+        self.assertEqual(0, len(new_healthy))
+
+    def test_replayed_declaration_not_reprocessed(self):
+        harness = ProvisionerHarness()
+        decl = harness.declared_and_running()
+        acceptance_count = len(
+            [e for e in harness.bus if e.get("type") == PROVISIONER_DECLARATION_ACCEPTED]
+        )
+        created_count = len(harness.docker.create_calls)
+
+        # Fresh provisioner replays the bus and processes the same declaration.
+        fresh = Provisioner(
+            harness.config,
+            registry=harness.registry,
+            docker_client=harness.docker,
+            publisher=FakePublisher(harness.bus),
+            replay_scanner=lambda: list(harness.bus),
+            now=harness.clock,
+        )
+        fresh.reconcile_bus()
+        outcome = fresh.process_declaration(decl)
+        self.assertEqual("deduplicated", outcome)
+        self.assertEqual(acceptance_count, len(
+            [e for e in harness.bus if e.get("type") == PROVISIONER_DECLARATION_ACCEPTED]
+        ))
+        self.assertEqual(created_count, len(harness.docker.create_calls))
+
+
+# ---------------------------------------------------------------------------
+# Operator inventory
+# ---------------------------------------------------------------------------
+
+
+class OperatorInventoryTest(unittest.TestCase):
+    def test_inventory_shows_desired_live_unmanaged_and_reconciliations(self):
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        harness.docker.add_foreign("ai-factory-job-ephemeral-123")
+
+        inventory = operator_inventory(
+            list(harness.bus), harness.docker, harness.registry, topic="ai-factory.smoke.v1"
+        )
+
+        desired_types = [row["actor_type"] for row in inventory["desired_actors"]]
+        self.assertIn("reactor", desired_types)
+        self.assertTrue(
+            next(row for row in inventory["desired_actors"] if row["actor_type"] == "reactor")[
+                "asset_registered"
+            ]
+        )
+
+        managed = {row["actor_type"]: row for row in inventory["managed_instances"]}
+        self.assertIn("reactor", managed)
+        self.assertEqual("healthy", managed["reactor"]["bus_state"])
+        self.assertEqual("running", managed["reactor"]["live_docker_state"])
+
+        self.assertEqual([], inventory["unmatched_desired"])
+
+        unmanaged_names = [row["name"] for row in inventory["unmanaged_factory_containers"]]
+        self.assertIn("ai-factory-job-ephemeral-123", unmanaged_names)
+
+        self.assertGreaterEqual(len(inventory["recent_reconciliations"]), 1)
+
+    def test_inventory_marks_unmatched_desired_when_blocked(self):
+        harness = ProvisionerHarness()
+        harness.docker.add_foreign(managed_container_name("reactor"))
+        harness.handle(declaration())
+        inventory = operator_inventory(
+            list(harness.bus), harness.docker, harness.registry, topic="ai-factory.smoke.v1"
+        )
+        unmatched = [row["actor_type"] for row in inventory["unmatched_desired"]]
+        self.assertIn("reactor", unmatched)
+
+
+if __name__ == "__main__":
+    unittest.main()
