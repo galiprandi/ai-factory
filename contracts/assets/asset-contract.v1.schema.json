@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:asset-contract.v1",
+  "title": "AI Factory asset contract v1",
+  "description": "Minimal machine-readable contract for repository-registered factory assets. An asset is a versioned package plus its declared contract: identity, human description, image build/reference, event types consumed, event types emitted, required non-secret configuration keys with their container environment mappings, resource needs, and lifecycle class. Contract validity and architectural enablement remain distinct judgments; this MP requires only the contract artifact and its validation.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "assets"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "v1"
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "identity",
+          "description",
+          "image",
+          "event_types_consumed",
+          "event_types_emitted",
+          "required_config",
+          "config_env_mapping",
+          "resource_needs",
+          "lifecycle_class"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "identity": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "image": {
+            "type": "object",
+            "required": [
+              "name",
+              "dockerfile"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dockerfile": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "event_types_consumed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "event_types_emitted": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required_config": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true
+          },
+          "config_env_mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            }
+          },
+          "resource_needs": {
+            "type": "object",
+            "required": [
+              "memory_mb"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "memory_mb": {
+                "type": "integer",
+                "minimum": 16
+              },
+              "cpu_shares": {
+                "type": "integer",
+                "minimum": 2
+              }
+            }
+          },
+          "lifecycle_class": {
+            "const": "permanent"
+          }
+        }
+      }
+    }
+  }
+}
