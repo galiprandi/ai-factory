@@ -605,6 +605,14 @@ class AcpDockerRuntime:
                 except asyncio.TimeoutError:
                     timed_out = True
                     failure = f"job exceeded timeout_seconds={actor.runtime.timeout_seconds}"
+                    # Operator hotfix (journal 20261229T011000Z): kill the client process before
+                    # the transport context exit breaks the conn.close()/process-death circular wait.
+                    # MP-31 lands the proper factory-native fix with regression coverage.
+                    try:
+                        if process is not None and process.returncode is None:
+                            process.kill()
+                    except Exception:
+                        pass
                 except Exception as error:
                     failure = f"ACP/container interaction failed: {type(error).__name__}: {error}"
                 if protocol_result:
