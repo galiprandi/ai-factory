@@ -158,8 +158,12 @@ python3 scripts/events/mp30_provisioner_harness.py
 
 The harness runs only against the isolated smoke topic, never mutates
 Redpanda/Coolify infrastructure, and fails closed when a conflicting
-`ai-factory-actor-reactor` container pre-exists. Every run — passing or
-failing — writes its evidence artifact to `.factory/evidence/mp30/`, so a
-failed run is committed as honest defect evidence rather than silently
-discarded; the done-criteria proof is an artifact recording `status: pass`
-with all eight lifecycle steps passed.
+`ai-factory-actor-reactor` container pre-exists. The smoke topic is an
+append-only log, so a previous run may have left an accepted-but-unretracted
+declaration; the harness retracts any leftover desired state through the bus
+before it starts (it never touches a container to do so), keeping every run's
+declare → create → start → healthy causal chain attributable to its own
+declaration. Every run — passing or failing — writes its evidence artifact
+to `.factory/evidence/mp30/`, so a failed run is committed as honest defect
+evidence rather than silently discarded; the done-criteria proof is an
+artifact recording `status: pass` with all eight lifecycle steps passed.

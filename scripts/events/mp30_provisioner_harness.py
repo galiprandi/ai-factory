@@ -17,6 +17,16 @@ Isolation preconditions (the harness fails closed when they do not hold):
 - the Kafka broker is reachable from inside containers (the Reactor actor
   image connects through ``host.docker.internal``).
 
+Durable-bus preconditioning: the smoke topic is an append-only log, so a
+previous harness run may have left an accepted-but-unretracted declaration.
+Desired state is the replay-derived latest-declaration-wins projection, so a
+leftover declaration would make the Provisioner create the container during
+its own startup reconciliation and this run could no longer prove the full
+declare → create → start → healthy causal chain for ITS declaration. The
+harness therefore retracts any leftover desired state through the bus before
+the run begins; it never touches any container to do so (a leftover live
+container fails the preflight above, by design).
+
 Demonstrated evidence (done-criteria behaviors):
 
 1. a valid Reactor declaration results in exactly one running managed
@@ -75,6 +85,7 @@ from ai_factory_runtime.provisioner import (  # noqa: E402
     Provisioner,
     ProvisionerConfig,
     SubprocessDockerClient,
+    build_desired_state,
     managed_container_name,
     operator_inventory,
 )
@@ -134,6 +145,32 @@ def facts_of_type(documents: list[dict[str, Any]], event_type: str, **payload_ma
     matched = []
     for document in documents:
         if document.get("type") != event_type:
+            continue
+        data = document.get("data", {})
+        if all(data.get(key) == value for key, value in payload_match.items()):
+            matched.append(document)
+    return matched
+
+
+def facts_correlated_with(
+    documents: list[dict[str, Any]],
+    event_type: str,
+    correlation_id: str,
+    **payload_match: Any,
+) -> list[dict[str, Any]]:
+    """Facts whose correlation chain roots in the given event.
+
+    The durable smoke topic accumulates facts across runs, so a rerun must
+    attribute facts to ITS OWN triggering events instead of accepting any
+    stale fact of the right type. A lifecycle fact published during a
+    reconciliation pass triggered by event X carries X's id as
+    ``correlationid``.
+    """
+    matched = []
+    for document in documents:
+        if document.get("type") != event_type:
+            continue
+        if document.get("correlationid") != correlation_id:
             continue
         data = document.get("data", {})
         if all(data.get(key) == value for key, value in payload_match.items()):
@@ -245,8 +282,30 @@ def main(argv: list[str] | None = None) -> int:
             )
         step("preflight-no-conflicting-container")
 
-        # --- Phase 1: declare → exactly one running container ----------------
+        # --- Phase 0.5: precondition the durable bus ------------------------
+        # The smoke topic is an append-only log. A previous run may have left
+        # an accepted-but-unretracted declaration; desired state is the
+        # replay-derived latest-wins projection, so the Provisioner would
+        # create the container during its own startup reconciliation and this
+        # run could no longer prove the declare → create → start → healthy
+        # causal chain for ITS OWN declaration. Retract leftover desired
+        # state through the bus only: no container is ever touched here (a
+        # leftover live container already failed the preflight above).
         publisher = EventPublisher(topic=topic)
+        leftover_docs = bus_documents(servers, topic)
+        leftover_desired = sorted(build_desired_state(leftover_docs))
+        for actor_type in leftover_desired:
+            publisher.publish(
+                construct_event(
+                    type=PROVISIONER_ACTOR_RETRACTED,
+                    source=HARNESS_SOURCE,
+                    actor=HARNESS_ACTOR,
+                    data={"actor_type": actor_type},
+                )
+            )
+        step("bus-preconditioned", leftover_desired_actor_types=leftover_desired)
+
+        # --- Phase 1: declare → exactly one running container ----------------
         provisioner = ProvisionerThread(tuple(servers), topic, "first")
         provisioner.start()
         time.sleep(2.0)
@@ -282,30 +341,54 @@ def main(argv: list[str] | None = None) -> int:
             labels_managed=True,
         )
 
-        def healthy_fact() -> dict[str, Any] | bool:
-            docs = bus_documents(servers, topic)
-            facts = facts_of_type(docs, PROVISIONER_INSTANCE_HEALTHY, actor_type="reactor")
-            return facts[-1] if facts else False
+        def healthy_fact_for(container_id: str):
+            """Healthy facts for THIS container incarnation (stale facts from
+            earlier runs carry other container ids and must not match)."""
 
-        healthy = wait_for(healthy_fact, args.timeout_seconds, "instance_healthy fact")
+            def predicate() -> dict[str, Any] | bool:
+                docs = bus_documents(servers, topic)
+                facts = facts_of_type(
+                    docs, PROVISIONER_INSTANCE_HEALTHY, actor_type="reactor", container_id=container_id
+                )
+                return facts[-1] if facts else False
+
+            return predicate
+
+        healthy = wait_for(
+            healthy_fact_for(running["id"]), args.timeout_seconds, "instance_healthy fact"
+        )
         docs = bus_documents(servers, topic)
         acceptance = facts_of_type(docs, PROVISIONER_DECLARATION_ACCEPTED, declaration_id=decl["id"])
-        created = facts_of_type(docs, PROVISIONER_INSTANCE_CREATED, actor_type="reactor")
-        started = facts_of_type(docs, PROVISIONER_INSTANCE_STARTED, actor_type="reactor")
+        created = facts_correlated_with(
+            docs, PROVISIONER_INSTANCE_CREATED, decl["id"], actor_type="reactor"
+        )
+        started = facts_correlated_with(
+            docs, PROVISIONER_INSTANCE_STARTED, decl["id"], actor_type="reactor"
+        )
         if len(acceptance) != 1 or len(created) < 1 or len(started) < 1:
             raise AssertionError(
-                f"expected acceptance/created/started facts, got {len(acceptance)}/{len(created)}/{len(started)}"
+                f"expected acceptance/created/started facts for this declaration, got "
+                f"{len(acceptance)}/{len(created)}/{len(started)}"
             )
-        # Causal order: acceptance caused by declaration; created/started
-        # caused by a reconcile_started caused by the declaration.
+        # Causal order in the single-partition log: acceptance caused by the
+        # declaration; created/started caused by a reconcile_started caused by
+        # the declaration; healthy observed for the new container afterwards.
+        positions = {
+            "acceptance": docs.index(acceptance[0]),
+            "created": docs.index(created[0]),
+            "started": docs.index(started[0]),
+            "healthy": docs.index(healthy),
+        }
         causal_ok = (
             acceptance[0]["causationid"] == decl["id"]
             and created[0]["correlationid"] == decl["id"]
+            and positions["acceptance"] < positions["created"] < positions["started"] < positions["healthy"]
         )
         step(
             "causal-order-verified",
             acceptance_causation=acceptance[0]["causationid"] == decl["id"],
             created_correlation_rooted_in_declaration=created[0]["correlationid"] == decl["id"],
+            log_positions=positions,
             healthy_fact_id=healthy["id"],
         )
         if not causal_ok:
@@ -314,6 +397,12 @@ def main(argv: list[str] | None = None) -> int:
 
         # --- Phase 2: external kill → bounded restart -------------------------
         killed_container_id = running["id"]
+        started_ids_before_kill = {
+            fact["id"]
+            for fact in facts_of_type(
+                bus_documents(servers, topic), PROVISIONER_INSTANCE_STARTED, actor_type="reactor"
+            )
+        }
         subprocess.run(
             ["docker", "kill", CONTAINER_NAME],
             stdout=subprocess.PIPE,
@@ -325,11 +414,15 @@ def main(argv: list[str] | None = None) -> int:
         step("container-killed-externally", container_id=killed_container_id)
 
         def restarted_fact() -> dict[str, Any] | bool:
+            # A NEW started fact (not present before the kill) carrying a
+            # restart attempt: stale restart facts from earlier runs must not
+            # satisfy this check.
             docs = bus_documents(servers, topic)
             restarts = [
                 fact
                 for fact in facts_of_type(docs, PROVISIONER_INSTANCE_STARTED, actor_type="reactor")
-                if fact["data"].get("restart_attempt", 0) >= 1
+                if fact["id"] not in started_ids_before_kill
+                and fact["data"].get("restart_attempt", 0) >= 1
             ]
             return restarts[-1] if restarts else False
 
@@ -340,6 +433,7 @@ def main(argv: list[str] | None = None) -> int:
         step(
             "bounded-restart-verified",
             restart_attempt=restart["data"]["restart_attempt"],
+            container_id=restart["data"]["container_id"],
         )
         steps_passed.append("kill-bounded-restart")
 
@@ -356,16 +450,36 @@ def main(argv: list[str] | None = None) -> int:
         def container_gone() -> bool:
             return reactor_running_container() is None
 
+        def removed_fact_for(event_id: str):
+            def predicate() -> dict[str, Any] | bool:
+                docs = bus_documents(servers, topic)
+                removed = facts_correlated_with(
+                    docs, PROVISIONER_INSTANCE_REMOVED, event_id, actor_type="reactor"
+                )
+                return removed[-1] if removed else False
+
+            return predicate
+
+        wait_for(
+            removed_fact_for(retract["id"]),
+            args.timeout_seconds,
+            "instance_removed fact caused by this retraction",
+        )
         wait_for(container_gone, args.timeout_seconds, "managed container removed after retraction")
         docs = bus_documents(servers, topic)
-        stopped = facts_of_type(docs, PROVISIONER_INSTANCE_STOPPED, actor_type="reactor")
-        removed = facts_of_type(docs, PROVISIONER_INSTANCE_REMOVED, actor_type="reactor")
-        if not stopped or not removed:
-            raise AssertionError("retraction did not produce stopped/removed facts")
+        stopped = facts_correlated_with(
+            docs, PROVISIONER_INSTANCE_STOPPED, retract["id"], actor_type="reactor"
+        )
+        if not stopped:
+            raise AssertionError("retraction did not produce a stopped fact")
         step(
             "retraction-verified",
             stopped_facts=len(stopped),
-            removed_facts=len(removed),
+            removed_facts=len(
+                facts_correlated_with(
+                    docs, PROVISIONER_INSTANCE_REMOVED, retract["id"], actor_type="reactor"
+                )
+            ),
         )
         steps_passed.append("retract-stop-remove")
 
@@ -384,7 +498,11 @@ def main(argv: list[str] | None = None) -> int:
         running2 = wait_for(
             container_running_managed, args.timeout_seconds, "container running again after redeclare"
         )
-        wait_for(healthy_fact, args.timeout_seconds, "healthy fact after redeclare")
+        wait_for(
+            healthy_fact_for(running2["id"]),
+            args.timeout_seconds,
+            "healthy fact for the redeclared container",
+        )
 
         provisioner.stop()
         step("provisioner-stopped", instance="first")
@@ -423,7 +541,10 @@ def main(argv: list[str] | None = None) -> int:
         steps_passed.append("restart-idempotence")
 
         # --- Phase 5: foreign container → blocked, zero mutations -------------
-        provisioner.stop()
+        # Retract while a Provisioner is still running: the retraction must be
+        # consumed and reconciled, otherwise nothing would ever remove the
+        # managed container and the foreign-conflict fixture could not be
+        # created. Only after the removal is observed is the service stopped.
         retract2 = construct_event(
             type=PROVISIONER_ACTOR_RETRACTED,
             source=HARNESS_SOURCE,
@@ -431,7 +552,14 @@ def main(argv: list[str] | None = None) -> int:
             data={"actor_type": "reactor"},
         )
         publisher.publish(retract2)
-        wait_for(container_gone, args.timeout_seconds, "container removed before foreign test")
+        wait_for(
+            removed_fact_for(retract2["id"]),
+            args.timeout_seconds,
+            "managed container removed before the foreign test",
+        )
+        wait_for(container_gone, args.timeout_seconds, "container gone before the foreign test")
+        provisioner.stop()
+        step("provisioner-stopped-before-foreign", instance="second")
 
         subprocess.run(
             [
@@ -451,6 +579,8 @@ def main(argv: list[str] | None = None) -> int:
         provisioner = ProvisionerThread(tuple(servers), topic, "third")
         provisioner.start()
         time.sleep(2.0)
+        if provisioner.error is not None:
+            raise RuntimeError(f"third provisioner failed at startup: {provisioner.error}")
         decl3 = construct_event(
             type=PROVISIONER_ACTOR_DECLARED,
             source=HARNESS_SOURCE,
@@ -464,8 +594,14 @@ def main(argv: list[str] | None = None) -> int:
         publisher.publish(decl3)
 
         def blocked_fact() -> dict[str, Any] | bool:
+            # The blocked fact published for THIS declaration: a fresh
+            # Provisioner must report the foreign container as blocked without
+            # mutating it, and stale blocked facts from earlier runs must not
+            # satisfy the check.
             docs = bus_documents(servers, topic)
-            blocked = facts_of_type(docs, PROVISIONER_INSTANCE_BLOCKED, actor_type="reactor")
+            blocked = facts_correlated_with(
+                docs, PROVISIONER_INSTANCE_BLOCKED, decl3["id"], actor_type="reactor"
+            )
             return blocked[-1] if blocked else False
 
         blocked = wait_for(blocked_fact, args.timeout_seconds, "instance_blocked fact for foreign container")
@@ -499,7 +635,11 @@ def main(argv: list[str] | None = None) -> int:
             container_running_managed, args.timeout_seconds, "managed container after foreign removal"
         )
         step("convergence-after-foreign-removal", container_id=converged["id"])
-        wait_for(healthy_fact, args.timeout_seconds, "healthy fact after convergence")
+        wait_for(
+            healthy_fact_for(converged["id"]),
+            args.timeout_seconds,
+            "healthy fact for the converged container",
+        )
 
         # --- Phase 6: redeclaration with new version → replacement ------------
         decl4 = construct_event(
@@ -527,13 +667,34 @@ def main(argv: list[str] | None = None) -> int:
             return False
 
         replaced = wait_for(replaced_container, args.timeout_seconds, "replacement container with new image")
+
+        def created_fact_for(event_id: str):
+            def predicate() -> dict[str, Any] | bool:
+                docs = bus_documents(servers, topic)
+                created_facts = facts_correlated_with(
+                    docs, PROVISIONER_INSTANCE_CREATED, event_id, actor_type="reactor"
+                )
+                return created_facts[-1] if created_facts else False
+
+            return predicate
+
+        replacement_created = wait_for(
+            created_fact_for(decl4["id"]),
+            args.timeout_seconds,
+            "instance_created fact caused by the redeclaration",
+        )
         docs = bus_documents(servers, topic)
-        replacements = facts_of_type(docs, PROVISIONER_INSTANCE_CREATED, actor_type="reactor")
+        replacement_removed = facts_correlated_with(
+            docs, PROVISIONER_INSTANCE_REMOVED, decl4["id"], actor_type="reactor"
+        )
+        if not replacement_removed:
+            raise AssertionError("replacement did not remove the old container with a fact")
         step(
             "replacement-verified",
             new_container_id=replaced["id"],
             new_image=replaced["image"],
-            created_fact_count=len(replacements),
+            created_fact_id=replacement_created["id"],
+            removed_facts=len(replacement_removed),
         )
         steps_passed.append("upgrade-by-redeclaration")
 
