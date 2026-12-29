@@ -34,6 +34,8 @@ MP-26 migrates the operational default ACP harness for builder, auditor, merger,
 
 MP-28 adds the deterministic event-driven Reactor: a persistent control-plane service that holds submitted work outside the intake path until declared dependencies reach terminal merge completion, then releases that work as a contract-valid `intake.submitted` fact into the unchanged gatekeeper → builder → auditor → merger chain. Dependency release is the first exposed use case of a deliberately general deterministic automation core (declarative triggers, typed actions); it contains no LLM, no stochastic judgment, no timeouts or rescue policies, and no arbitrary external side effects. Kafka remains truth; the Reactor's state is a rebuildable projection, and restart/replay reconciliation scans the bus before any publication so ordinary restarts cannot duplicate releases or intake submissions.
 
+MP-30 adds the factory Provisioner: a deterministic desired-state control plane that keeps declared permanent actors running without operator custody. Desired topology is declared through additive bus events referencing repository-registered assets by pinned image version; the Provisioner reconciles Docker reality toward it (create, start, bounded-restart supervision, stop, remove), publishes instance lifecycle facts back to the bus, refuses to touch any container it did not create, and exposes a rich read-only inventory. The MP-28 Reactor, packaged as a pinned container image, becomes the first managed permanent actor; the dispatcher's own custody is deliberately out of scope in v1.
+
 ## MP-28 event-driven Reactor
 
 ### What the Reactor is (and is not)
@@ -111,6 +113,63 @@ The Reactor operates against the operational topic (`ai-factory.events.v1`) or t
 ### Explicitly not implemented in MP-28
 
 Webhooks, notifications, dynamic actor manifests, dashboards/graph visualization, actor galleries, batch aliases, dependency timeouts, arbitrary custom automation-rule authoring, and arbitrary external side effects are future increments. The v1 public surface is dependency-generated rules only.
+
+## MP-30 factory provisioner
+
+MP-30 adds the deterministic **Provisioner**: a desired-state control-plane service that keeps declared permanent actors running without operator custody. The architect declares desired permanent actors through additive bus events; the Provisioner reconciles that desired state against Docker reality — creating, starting, supervising, and removing managed containers — and publishes instance lifecycle facts back to the bus. The MP-28 Reactor, packaged as a container image (`actors/reactor/`), becomes the first managed permanent actor. A rich read-only inventory surface lets the operator observe desired state, live instances, health, and unmanaged factory components. It is a factory capability increment: it does not change ephemeral actor scheduling, does not modify the dispatcher, and introduces no stochastic judgment into infrastructure management.
+
+### Desired-topology bus contracts
+
+Thirteen additive `ai_factory.provisioner.*` event types (see [contracts/events/README.md](contracts/events/README.md)) cover: declaration and retraction of desired actors (`actor_declared`, `actor_retracted`); loud acceptance/rejection of declarations (`declaration_accepted`, `declaration_rejected`); reconciliation passes (`reconcile_started`, `reconcile_completed`); and instance lifecycle facts (`instance_created`, `instance_started`, `instance_healthy`, `instance_degraded`, `instance_stopped`, `instance_removed`, `instance_blocked`). Invalid declarations — unknown asset, malformed config, contract violation — are rejected loudly as visible facts, never silently ignored. Because CloudEvents causation is singular, reconciliation triggered by multiple inputs records join evidence in the `trigger_event_ids` payload field.
+
+### Minimal asset contract
+
+A versioned repository artifact ([contracts/assets/](contracts/assets/)) declares, per asset: identity, description, image build/reference, event types consumed and emitted, required non-secret configuration keys with their container environment mapping, resource needs, and lifecycle class (`permanent`). The first conforming asset is the Reactor. Contract validity and architectural enablement remain distinct judgments; this MP ships only the contract artifact and its validation — no community gallery and no dynamic capability manifest.
+
+### Desired-state reconciliation and supervision
+
+The Provisioner consumes the bus, builds a rebuildable latest-accepted-declaration-wins desired-state projection, and converges Docker reality toward it: declared actor → exactly one managed container running; retracted actor → managed container stopped and removed. Reconciliation is continuous (periodic scan) and also triggered by relevant bus facts; it never depends on having seen every event live (replay reconstruction). A managed container that exits is restarted with bounded exponential backoff; crash-looping or unstartable actors surface as degraded visible facts after a bounded number of attempts — never infinite tight restart loops, never silent eternal failure. Redeclaring with a new pinned image version replaces the container through the same mechanism (stop/remove old, create/start new); no special upgrade machinery exists. No credentials are injected in v1; configuration values are non-secret operational parameters only.
+
+### Singleton, foreign-container safety, and idempotence
+
+Exactly one Provisioner instance may run against a given topic — scan-then-act is not atomic across independent processes (same invariant as the Reactor, stated as loudly in the [runbook](.factory/runbooks/provisioner-runbook.md)). Managed containers are mechanically distinguishable through a deterministic name (`ai-factory-actor-<type>`) and labels (`ai-factory.managed=true`, `ai-factory.actor-type`, `ai-factory.image-ref`, `ai-factory.topic`, `ai-factory.managed-by`), so foreign-container safety is enforceable: containers the Provisioner did not create are never adopted, mutated, stopped, or removed — a conflicting unmanaged container occupying the managed identity produces a visible `instance_blocked` fact and zero mutations. After Provisioner restart or crash, bus replay plus live Docker scan reconstructs state with no duplicate instances and no repeated already-applied mutations.
+
+### Operating the Provisioner
+
+```sh
+# run the singleton service (operational topic)
+python3 scripts/events/provisioner_cli.py run \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
+
+# declare the Reactor permanent actor (pinned image, required config)
+python3 scripts/events/provisioner_cli.py declare \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
+  --actor operator.alice --actor-type reactor \
+  --image-ref ai-factory-reactor:v1.0.0 \
+  --config topic=ai-factory.events.v1 \
+  --config bootstrap_servers=host.docker.internal:29092
+
+# retract a declared actor
+python3 scripts/events/provisioner_cli.py retract \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
+  --actor operator.alice --actor-type reactor
+
+# rich read-only inventory: desired actors, live managed instances with
+# state/health/restarts/image/since-when, unmatched desired state, unmanaged
+# factory-relevant Docker containers, and recent reconciliation history
+python3 scripts/events/provisioner_cli.py inventory \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
+```
+
+The Provisioner is a separate core process from the dispatcher (shared fate would let dispatcher failure paths also kill infrastructure supervision) and is bootstrap-critical infrastructure: its own lifecycle is operator/systemd-custodied in v1, and that custody is **deliberately irreducible root, not forgotten scaffolding** — nothing inside the factory can provision the Provisioner itself.
+
+### Isolation and evidence
+
+The real-Docker harness [`scripts/events/mp30_provisioner_harness.py`](scripts/events/mp30_provisioner_harness.py) proves the full lifecycle exclusively on the isolated smoke topic: declare → exactly one running managed container with acceptance/creation/start/healthy facts in causal order; external kill → bounded restart with facts; retract → stop/remove with facts; Provisioner restart → no duplication and no repeated mutations; foreign container → `instance_blocked` with zero mutations; redeclaration with a new pinned version → replacement; invalid declarations → loud rejection facts with no Docker mutation; and inventory consistency with reality. Its evidence artifact lives under `.factory/evidence/mp30/`.
+
+### Explicitly not implemented in MP-30
+
+No dispatcher self-management in v1 (the watcher scaffold remains until a future increment removes it), no credential broker or secret injection, no Coolify/Kubernetes backends (design does not preclude them), no modification of dispatcher internals or ephemeral scheduling, no multi-replica or multi-instance actors (singleton permanents only), no UI/dashboard (inventory is the CLI projection surface), no self-provisioning, no webhook actor implementations (the mechanism must not preclude them), and no changes to Redpanda/Coolify infrastructure.
 
 ## MP-26 goose operational harness
 

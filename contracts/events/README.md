@@ -84,6 +84,26 @@ ai_factory.reactor.work_released.v1
 
 Their schema URNs are exactly `urn:ai-factory:schema:reactor.work_registered.v1`, `urn:ai-factory:schema:reactor.registration_accepted.v1`, `urn:ai-factory:schema:reactor.registration_rejected.v1`, and `urn:ai-factory:schema:reactor.work_released.v1`.
 
+MP-30 registers thirteen deterministic Provisioner event types for the desired-state permanent-actor control plane:
+
+```text
+ai_factory.provisioner.actor_declared.v1
+ai_factory.provisioner.actor_retracted.v1
+ai_factory.provisioner.declaration_accepted.v1
+ai_factory.provisioner.declaration_rejected.v1
+ai_factory.provisioner.reconcile_started.v1
+ai_factory.provisioner.reconcile_completed.v1
+ai_factory.provisioner.instance_created.v1
+ai_factory.provisioner.instance_started.v1
+ai_factory.provisioner.instance_healthy.v1
+ai_factory.provisioner.instance_degraded.v1
+ai_factory.provisioner.instance_stopped.v1
+ai_factory.provisioner.instance_removed.v1
+ai_factory.provisioner.instance_blocked.v1
+```
+
+Their schema URNs are exactly the corresponding `urn:ai-factory:schema:provisioner.<fact>.v1` values. Declarations and retractions are immutable input facts from the architect; the remaining types are Provisioner-published facts. Because CloudEvents causation is singular, reconciliation triggered by multiple inputs records join evidence in the `trigger_event_ids` payload field rather than multiple causation IDs.
+
 ## Required envelope attributes
 
 Every factory event must be a JSON object containing exactly these required top-level attributes in addition to any optional or valid extension attributes:
