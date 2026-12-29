@@ -32,7 +32,9 @@ Demonstrated evidence (done-criteria behaviors):
 6. redeclaration with a new pinned version replaces the container;
 7. invalid declarations (unknown asset, bad config) produce loud rejection
    facts and no Docker mutation;
-8. the operator inventory output is consistent with reality.
+8. the operator inventory output is consistent with reality, including the
+   read-only unmanaged-image scan (the superseded v1 actor image appears
+   there once the desired state pins v2).
 
 The harness writes a JSON evidence artifact to ``.factory/evidence/mp30/``.
 """
@@ -604,18 +606,26 @@ def main(argv: list[str] | None = None) -> int:
             (row for row in inventory["managed_instances"] if row["actor_type"] == "reactor"),
             None,
         )
+        unmanaged_image_refs = sorted(row["image_ref"] for row in inventory["unmanaged_factory_images"])
         inventory_consistent = (
             desired_types == ["reactor"]
             and managed_reactor is not None
             and managed_reactor["bus_state"] == "healthy"
             and managed_reactor["live_docker_state"] == "running"
             and managed_reactor["live_container_id"] == replaced["id"]
+            # The superseded v1 image is real local Docker state the
+            # provisioner does not manage: the read-only unmanaged-image
+            # scan must surface it, and the pinned v2 desired image must
+            # not be double-listed as unmanaged.
+            and args.image_v1 in unmanaged_image_refs
+            and args.image_v2 not in unmanaged_image_refs
         )
         step(
             "inventory-consistent",
             desired_types=desired_types,
             bus_state=managed_reactor["bus_state"] if managed_reactor else None,
             live_state=managed_reactor["live_docker_state"] if managed_reactor else None,
+            unmanaged_image_refs=unmanaged_image_refs,
             consistent=inventory_consistent,
         )
         if not inventory_consistent:

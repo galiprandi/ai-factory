@@ -536,6 +536,28 @@ class ContainerInfo:
     finished_at: str | None = None
 
 
+@dataclass(frozen=True)
+class ImageInfo:
+    """One Docker image as the read-only operator inventory sees it.
+
+    Images are never mutated by the Provisioner; they appear only in the
+    read-only unmanaged-component scan. ``image_ref`` reconstructs the
+    reference form operators use (``repository:tag``), degrading to the bare
+    repository for dangling/untagged rows.
+    """
+
+    image_id: str
+    repository: str
+    tag: str
+    created_at: str | None = None
+
+    @property
+    def image_ref(self) -> str:
+        if self.tag and self.tag != "<none>":
+            return f"{self.repository}:{self.tag}"
+        return self.repository
+
+
 def docker_stderr_reports_missing(stderr: str) -> bool:
     """True when Docker CLI stderr says the referenced object does not exist.
 
@@ -573,6 +595,8 @@ class DockerClient(Protocol):
 
     The concrete implementation shells out to the ``docker`` CLI exactly like
     the pre-existing dispatcher runtime; tests substitute in-memory doubles.
+    ``list_images`` is read-only inventory surface only: the Provisioner never
+    builds, pulls, tags, or removes images.
     """
 
     def check_available(self) -> None: ...
@@ -591,6 +615,7 @@ class DockerClient(Protocol):
     def stop_container(self, container_id: str, timeout_seconds: int) -> None: ...
     def remove_container(self, container_id: str, *, force: bool) -> None: ...
     def list_containers(self) -> list[ContainerInfo]: ...
+    def list_images(self) -> list[ImageInfo]: ...
 
 
 class SubprocessDockerClient:
@@ -744,6 +769,36 @@ class SubprocessDockerClient:
             )
         return containers
 
+    def list_images(self) -> list[ImageInfo]:
+        """Read-only image listing for the operator inventory scan.
+
+        ``docker image ls`` does not expose image labels, so factory-relevant
+        images are discovered by repository-name prefix in the inventory
+        (the same ``ai-factory-`` prefix that identifies factory-relevant
+        containers); no image is ever mutated.
+        """
+        result = self._run(["image", "ls", "--format", "{{json .}}"])
+        if result.returncode != 0:
+            raise ProvisionerError(f"docker image ls failed: {result.stderr.strip()}")
+        images: list[ImageInfo] = []
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                data = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            created_at = str(data.get("CreatedAt") or "")
+            images.append(
+                ImageInfo(
+                    image_id=str(data.get("ID") or ""),
+                    repository=str(data.get("Repository") or ""),
+                    tag=str(data.get("Tag") or ""),
+                    created_at=created_at or None,
+                )
+            )
+        return images
 
 
 # ---------------------------------------------------------------------------
@@ -1707,8 +1762,9 @@ def operator_inventory(
     Managed-actor truth is bus-derived: desired declarations and the latest
     instance lifecycle facts come from the ordered event log, never from
     Docker labels alone. The unmanaged scan is a live read-only Docker pass
-    discovering factory-relevant containers and images by name prefix; it
-    never mutates anything.
+    discovering factory-relevant containers (by name prefix) and images (by
+    repository-name prefix) — including ephemeral job containers and the
+    dispatcher's infrastructure footprint; it never mutates anything.
     """
     desired = build_desired_state(documents)
     known = known_actor_types(documents)
@@ -1785,6 +1841,28 @@ def operator_inventory(
             }
         )
 
+    # Read-only unmanaged image scan: factory-relevant Docker images by
+    # repository-name prefix (ephemeral job actor images, ad-hoc tooling
+    # images, and superseded actor versions). Images referenced by the
+    # current desired state are visible through the managed-actor rows
+    # instead; every image here is one the Provisioner does not manage.
+    desired_image_refs = {entry.image_ref for entry in desired.values()}
+    unmanaged_images: list[dict[str, Any]] = []
+    for image in docker_client.list_images():
+        if not image.repository.startswith(FACTORY_NAME_PREFIX):
+            continue
+        if image.image_ref in desired_image_refs:
+            continue
+        unmanaged_images.append(
+            {
+                "image_id": image.image_id,
+                "repository": image.repository,
+                "tag": image.tag,
+                "image_ref": image.image_ref,
+                "created_at": image.created_at,
+            }
+        )
+
     reconciliations: list[dict[str, Any]] = []
     for document in documents:
         if not isinstance(document, dict) or document.get("type") != PROVISIONER_RECONCILE_COMPLETED:
@@ -1802,12 +1880,14 @@ def operator_inventory(
     return {
         "topic": topic,
         "visibility": (
-            "managed-actor truth is bus-derived; the unmanaged scan is a live read-only Docker pass"
+            "managed-actor truth is bus-derived; the unmanaged scan is a live read-only Docker pass "
+            "over factory-relevant containers and images"
         ),
         "desired_actors": desired_rows,
         "managed_instances": managed_rows,
         "unmatched_desired": unmatched_rows,
         "unmanaged_factory_containers": unmanaged_containers,
+        "unmanaged_factory_images": unmanaged_images,
         "recent_reconciliations": reconciliations[-10:],
     }
 
@@ -1871,6 +1951,7 @@ __all__ = [
     "derive_last_instance_fact",
     "derive_restart_attempts",
     "ContainerInfo",
+    "ImageInfo",
     "docker_stderr_reports_missing",
     "DockerClient",
     "SubprocessDockerClient",

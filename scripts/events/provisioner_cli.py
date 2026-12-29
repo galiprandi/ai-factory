@@ -10,7 +10,9 @@ Commands:
 - ``retract``: publish one contract-valid ``provisioner.actor_retracted`` fact;
 - ``inventory``: replay the topic read-only and print the rich inventory of
   desired actors, live managed instances, unmatched desired state, unmanaged
-  factory-relevant Docker containers, and recent reconciliation history.
+  factory-relevant Docker containers and images (ephemeral job containers,
+  the dispatcher's infrastructure footprint, superseded actor images), and
+  recent reconciliation history.
 
 Exactly one active Provisioner instance may run against a topic. Scan-then-act
 is not atomic across independent processes; running two instances can duplicate

@@ -38,6 +38,7 @@ from ai_factory_runtime.provisioner import (
     AssetRegistry,
     ContainerInfo,
     DesiredActor,
+    ImageInfo,
     Provisioner,
     ProvisionerConfig,
     ProvisionerError,
@@ -139,6 +140,7 @@ class FakeDockerClient:
         self.clock = clock
         self.by_name: dict[str, FakeContainer] = {}
         self.by_id: dict[str, FakeContainer] = {}
+        self.images: list[ImageInfo] = []
         self.create_calls: list[dict[str, Any]] = []
         self.start_calls: list[str] = []
         self.stop_calls: list[str] = []
@@ -218,6 +220,9 @@ class FakeDockerClient:
     def list_containers(self) -> list[ContainerInfo]:
         return [container.info() for container in self.by_name.values()]
 
+    def list_images(self) -> list[ImageInfo]:
+        return list(self.images)
+
     # -- test helpers --------------------------------------------------------
 
     def kill(self, name: str) -> None:
@@ -225,6 +230,17 @@ class FakeDockerClient:
         container = self.by_name[name]
         container.state = "exited"
         container.finished_at = docker_time(self.clock())
+
+    def add_image(self, repository: str, tag: str, image_id: str | None = None) -> ImageInfo:
+        """Simulate a locally present Docker image (read-only inventory input)."""
+        image = ImageInfo(
+            image_id=image_id or ("img-" + uuid.uuid4().hex[:16]),
+            repository=repository,
+            tag=tag,
+            created_at="2026-12-29 00:00:00 +0000 UTC",
+        )
+        self.images.append(image)
+        return image
 
     def add_foreign(self, name: str, image_ref: str = "foreign-image:v9") -> FakeContainer:
         """Simulate a manually created container occupying the managed identity."""
@@ -938,6 +954,40 @@ class OperatorInventoryTest(unittest.TestCase):
 
         self.assertGreaterEqual(len(inventory["recent_reconciliations"]), 1)
 
+    def test_inventory_lists_unmanaged_factory_images(self):
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        # Factory-relevant images: an ephemeral job actor image and a
+        # superseded actor version. Plus noise that must not be listed.
+        harness.docker.add_image("ai-factory-echo-fixture-actor", "local")
+        superseded = harness.docker.add_image("ai-factory-reactor", "v0.9.0")
+        desired_image = harness.docker.add_image(REACTOR_IMAGE.split(":")[0], REACTOR_IMAGE.split(":")[1])
+        harness.docker.add_image("ubuntu", "24.04")
+        harness.docker.add_image("postgres", "<none>")
+
+        inventory = operator_inventory(
+            list(harness.bus), harness.docker, harness.registry, topic="ai-factory.smoke.v1"
+        )
+
+        image_refs = [row["image_ref"] for row in inventory["unmanaged_factory_images"]]
+        self.assertIn("ai-factory-echo-fixture-actor:local", image_refs)
+        self.assertIn("ai-factory-reactor:v0.9.0", image_refs)
+        # The pinned image of the currently desired actor is visible through
+        # the managed-instance rows, not duplicated as an unmanaged image.
+        self.assertNotIn("ai-factory-reactor:v1.0.0", image_refs)
+        # Non-factory images are never listed.
+        self.assertNotIn("ubuntu:24.04", image_refs)
+        self.assertNotIn("postgres", image_refs)
+
+        superseded_row = next(
+            row for row in inventory["unmanaged_factory_images"] if row["image_ref"] == "ai-factory-reactor:v0.9.0"
+        )
+        self.assertEqual(superseded.image_id, superseded_row["image_id"])
+        self.assertEqual(superseded.created_at, superseded_row["created_at"])
+        self.assertNotIn(
+            desired_image.image_id, [row["image_id"] for row in inventory["unmanaged_factory_images"]]
+        )
+
     def test_inventory_marks_unmatched_desired_when_blocked(self):
         harness = ProvisionerHarness()
         harness.docker.add_foreign(managed_container_name("reactor"))
@@ -1045,6 +1095,46 @@ class SubprocessDockerClientTest(unittest.TestCase):
         self.assertEqual("running", info.state)
         self.assertEqual("ai-factory-reactor:v1.0.0", info.image_ref)
         self.assertEqual("true", info.labels["ai-factory.managed"])
+
+    def test_list_images_parses_image_ls_json(self):
+        rows = [
+            {
+                "ID": "img1",
+                "Repository": "ai-factory-reactor",
+                "Tag": "v1.0.0",
+                "CreatedAt": "2026-12-29 00:00:00 +0000 UTC",
+            },
+            {
+                "ID": "img2",
+                "Repository": "ai-factory-echo-fixture-actor",
+                "Tag": "local",
+                "CreatedAt": "2026-12-28 00:00:00 +0000 UTC",
+            },
+            {"ID": "img3", "Repository": "ubuntu", "Tag": "24.04", "CreatedAt": "2026-01-01 00:00:00 +0000 UTC"},
+        ]
+
+        def handler(argv: list[str]) -> subprocess.CompletedProcess[str]:
+            self.assertEqual(["image", "ls", "--format", "{{json .}}"], argv)
+            return self.cli_result(argv, stdout="".join(json.dumps(row) + "\n" for row in rows))
+
+        self.patch_docker_cli(handler)
+        images = SubprocessDockerClient().list_images()
+        refs = [image.image_ref for image in images]
+        self.assertIn("ai-factory-reactor:v1.0.0", refs)
+        self.assertIn("ai-factory-echo-fixture-actor:local", refs)
+        self.assertIn("ubuntu:24.04", refs)
+        reactor = next(image for image in images if image.image_ref == "ai-factory-reactor:v1.0.0")
+        self.assertEqual("img1", reactor.image_id)
+        self.assertEqual("2026-12-29 00:00:00 +0000 UTC", reactor.created_at)
+
+    def test_list_images_raises_loudly_on_daemon_failure(self):
+        self.patch_docker_cli(
+            lambda argv: self.cli_result(
+                argv, stderr="Cannot connect to the Docker daemon", returncode=1
+            )
+        )
+        with self.assertRaises(ProvisionerError):
+            SubprocessDockerClient().list_images()
 
 
 if __name__ == "__main__":

@@ -63,10 +63,28 @@ python3 scripts/events/provisioner_cli.py retract \
   --actor operator.alice \
   --actor-type reactor
 
-# rich read-only inventory (desired, live, unmanaged, reconciliations)
+# rich read-only inventory (desired, live, unmanaged containers AND images,
+# reconciliations)
 python3 scripts/events/provisioner_cli.py inventory \
   --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
 ```
+
+The inventory answers, read-only:
+
+- desired actors and their accepted declarations (bus-derived);
+- live managed instances with bus state, live Docker state, restart counts,
+  pinned image, and since-when (bus-derived truth, cross-checked live);
+- unmatched desired state (declared but not running — blocked, stopped,
+  removed, or never started);
+- unmanaged factory-relevant Docker **containers** discovered by the
+  `ai-factory-` name prefix (ephemeral job containers, the dispatcher's
+  infrastructure footprint, ad-hoc tooling) — never mutated;
+- unmanaged factory-relevant Docker **images** discovered by the
+  `ai-factory-` repository-name prefix (ephemeral job actor images,
+  superseded actor versions, ad-hoc tooling images). Images referenced by
+  the current desired state are visible through the managed-instance rows
+  instead. The Provisioner never builds, pulls, tags, or removes images;
+- the ten most recent reconciliation passes.
 
 ## Building the Reactor actor image
 
@@ -140,5 +158,8 @@ python3 scripts/events/mp30_provisioner_harness.py
 
 The harness runs only against the isolated smoke topic, never mutates
 Redpanda/Coolify infrastructure, and fails closed when a conflicting
-`ai-factory-actor-reactor` container pre-exists. Its evidence artifact lands
-in `.factory/evidence/mp30/`.
+`ai-factory-actor-reactor` container pre-exists. Every run — passing or
+failing — writes its evidence artifact to `.factory/evidence/mp30/`, so a
+failed run is committed as honest defect evidence rather than silently
+discarded; the done-criteria proof is an artifact recording `status: pass`
+with all eight lifecycle steps passed.
