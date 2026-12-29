@@ -52,14 +52,8 @@ class ValidFixtureCorpusTest(unittest.TestCase):
         )
         self.assertEqual(
             len(valid_files),
-<<<<<<< HEAD
-            22,
-            "this evidence run expects exactly 22 valid fixtures: the ten pre-MP-24 fixtures plus the three MP-24 v2 completion fixtures plus the two MP-25 intake fixtures plus the four MP-28 reactor fixtures plus the MP-31 liveness heartbeat fixture plus the two MP-32 work-cancellation fixtures",
-
-=======
-            32,
-            "this evidence run expects exactly 32 valid fixtures: the ten pre-MP-24 fixtures plus the three MP-24 v2 completion fixtures plus the two MP-25 intake fixtures plus the four MP-28 reactor fixtures plus the thirteen MP-30 provisioner fixtures",
->>>>>>> a9b4727 (MP-30 event contracts: 13 provisioner.* v1 payload schemas, registry entries, fixture corpus)
+            35,
+            "this evidence run expects exactly 35 valid fixtures: the ten pre-MP-24 fixtures plus the three MP-24 v2 completion fixtures plus the two MP-25 intake fixtures plus the four MP-28 reactor fixtures plus the MP-31 liveness heartbeat fixture plus the two MP-32 work-cancellation fixtures plus the thirteen MP-30 provisioner fixtures",
         )
 
 
