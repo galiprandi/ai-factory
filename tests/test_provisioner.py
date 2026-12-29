@@ -9,12 +9,15 @@ belongs to the isolated harness in ``scripts/events/mp30_provisioner_harness.py`
 
 from __future__ import annotations
 
+import json
+import subprocess
 import unittest
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from ai_factory_events import Contract, construct_event, validate_event
 from ai_factory_runtime.provisioner import (
@@ -38,8 +41,10 @@ from ai_factory_runtime.provisioner import (
     Provisioner,
     ProvisionerConfig,
     ProvisionerError,
+    SubprocessDockerClient,
     build_desired_state,
     derive_restart_attempts,
+    docker_stderr_reports_missing,
     evaluate_declaration,
     image_ref_is_pinned,
     known_actor_types,
@@ -942,6 +947,104 @@ class OperatorInventoryTest(unittest.TestCase):
         )
         unmatched = [row["actor_type"] for row in inventory["unmatched_desired"]]
         self.assertIn("reactor", unmatched)
+
+
+class DockerSubstrateHelperTest(unittest.TestCase):
+    def test_missing_object_stderr_detected_regardless_of_cli_casing(self):
+        # Real-world CLI casings seen across Docker versions.
+        self.assertTrue(docker_stderr_reports_missing("error: no such object: ai-factory-actor-reactor"))
+        self.assertTrue(docker_stderr_reports_missing("Error: No such object: ai-factory-actor-reactor"))
+        self.assertTrue(
+            docker_stderr_reports_missing(
+                "Error response from daemon: No such container: ai-factory-actor-reactor"
+            )
+        )
+
+    def test_genuine_failures_are_not_treated_as_absence(self):
+        self.assertFalse(docker_stderr_reports_missing("Cannot connect to the Docker daemon at unix:///var/run/docker.sock"))
+        self.assertFalse(docker_stderr_reports_missing("permission denied while trying to connect"))
+        self.assertFalse(docker_stderr_reports_missing(""))
+
+
+class SubprocessDockerClientTest(unittest.TestCase):
+    """Offline argv/parsing evidence for the real CLI substrate.
+
+    ``subprocess.run`` is replaced with a deterministic double (the same
+    technique the publish-plumbing tests use for the Kafka client), so the
+    substrate's command construction, missing-object detection, and JSON
+    parsing are exercised without a Docker daemon and without network access.
+    """
+
+    def patch_docker_cli(self, handler: Any) -> None:
+        def fake_run(argv: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+            assert argv[0] == "docker", f"substrate must call the docker CLI, got {argv[0]!r}"
+            return handler(argv[1:])
+
+        patcher = mock.patch(
+            "ai_factory_runtime.provisioner.subprocess.run", side_effect=fake_run
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def cli_result(
+        argv: list[str], *, stdout: str = "", stderr: str = "", returncode: int = 0
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(["docker", *argv], returncode, stdout, stderr)
+
+    def test_inspect_reports_absent_container_for_lowercase_missing_object(self):
+        # The exact casing the real-Docker harness encountered: lowercase
+        # "error: no such object:". Absence must be a None observation, not a
+        # control-plane failure.
+        self.patch_docker_cli(
+            lambda argv: self.cli_result(
+                argv, stderr="error: no such object: ai-factory-actor-reactor", returncode=1
+            )
+        )
+        self.assertIsNone(SubprocessDockerClient().inspect("ai-factory-actor-reactor"))
+
+    def test_inspect_reports_absent_container_for_uppercase_missing_object(self):
+        self.patch_docker_cli(
+            lambda argv: self.cli_result(
+                argv, stderr="Error: No such object: ai-factory-actor-reactor", returncode=1
+            )
+        )
+        self.assertIsNone(SubprocessDockerClient().inspect("ai-factory-actor-reactor"))
+
+    def test_inspect_raises_loudly_on_genuine_daemon_failure(self):
+        self.patch_docker_cli(
+            lambda argv: self.cli_result(
+                argv,
+                stderr="Cannot connect to the Docker daemon at unix:///var/run/docker.sock",
+                returncode=1,
+            )
+        )
+        with self.assertRaises(ProvisionerError):
+            SubprocessDockerClient().inspect("ai-factory-actor-reactor")
+
+    def test_inspect_parses_container_json(self):
+        inspected = {
+            "Id": "abc123",
+            "Name": "/ai-factory-actor-reactor",
+            "State": {"Status": "running", "StartedAt": "2026-12-29T20:00:00.000000000Z"},
+            "Config": {
+                "Image": "ai-factory-reactor:v1.0.0",
+                "Labels": {"ai-factory.managed": "true", "ai-factory.topic": "ai-factory.smoke.v1"},
+            },
+        }
+
+        def handler(argv: list[str]) -> subprocess.CompletedProcess[str]:
+            self.assertEqual(["inspect", "ai-factory-actor-reactor"], argv)
+            return self.cli_result(argv, stdout=json.dumps([inspected]) + "\n")
+
+        self.patch_docker_cli(handler)
+        info = SubprocessDockerClient().inspect("ai-factory-actor-reactor")
+        self.assertIsNotNone(info)
+        self.assertEqual("abc123", info.container_id)
+        self.assertEqual("ai-factory-actor-reactor", info.name)
+        self.assertEqual("running", info.state)
+        self.assertEqual("ai-factory-reactor:v1.0.0", info.image_ref)
+        self.assertEqual("true", info.labels["ai-factory.managed"])
 
 
 if __name__ == "__main__":
