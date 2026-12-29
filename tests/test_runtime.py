@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import unittest
+from contextlib import asynccontextmanager
 from unittest.mock import patch
 
 from ai_factory_runtime.catalog import load_actor_catalog
@@ -183,3 +184,580 @@ class RuntimeDurabilityTest(unittest.TestCase):
             measured, _raw, _skipped = scan_roots([root])
             self.assertEqual(len(measured), 1)
             self.assertNotIn("artifact_kind", measured[0])
+
+
+class _StubbornProcess:
+    """Agent-process double reproducing the forensic unresponsive conditions.
+
+    The stubborn agent is mid-turn forever (``prompt`` never returns), keeps
+    its stdout/stderr pipes open, never observes stdin EOF, and ignores
+    SIGTERM. Only SIGKILL can end it. ``kill_is_effective=False`` models a
+    runtime that performs no effective kill at all — behaviorally identical
+    to the pre-fix code path, which never killed anything on the timeout
+    path.
+    """
+
+    def __init__(self, *, kill_is_effective: bool = True) -> None:
+        self.returncode = None
+        self.stderr = None
+        self.kill_is_effective = kill_is_effective
+        self.kill_calls = 0
+        self.terminate_calls = 0
+        self.events: list[str] = []
+        self.exited = None  # bound to the running loop inside the spawn fake
+
+    def bind_loop(self) -> None:
+        import asyncio
+
+        if self.exited is None:
+            self.exited = asyncio.Event()
+
+    def kill(self) -> None:
+        self.kill_calls += 1
+        self.events.append("process-kill")
+        if self.kill_is_effective:
+            self.returncode = -9
+            self.exited.set()
+
+    def terminate(self) -> None:
+        self.terminate_calls += 1
+        self.events.append("process-terminate-ignored")
+
+    async def wait(self):
+        await self.exited.wait()
+        return self.returncode
+
+
+class _StubbornConnection:
+    """Connection double whose prompt never returns (agent stuck mid-turn)."""
+
+    def __init__(self, process: _StubbornProcess) -> None:
+        self._process = process
+
+    async def initialize(self, **_kwargs):
+        class Initialized:
+            protocol_version = 1
+
+        return Initialized()
+
+    async def new_session(self, **_kwargs):
+        class Session:
+            session_id = "session-stubborn"
+
+        return Session()
+
+    async def prompt(self, **_kwargs):
+        import asyncio
+
+        self._process.events.append("prompt-hangs-forever")
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable: the stubborn agent never responds")
+
+
+class _SuccessfulConnection:
+    """Connection double that completes the session normally."""
+
+    async def initialize(self, **_kwargs):
+        class Initialized:
+            protocol_version = 1
+
+        return Initialized()
+
+    async def new_session(self, **_kwargs):
+        class Session:
+            session_id = "session-ok"
+
+        return Session()
+
+    async def prompt(self, **_kwargs):
+        class Response:
+            stop_reason = "end_turn"
+            usage = {"inputTokens": 11, "outputTokens": 7}
+
+        return Response()
+
+
+class RuntimeBoundedTeardownTest(unittest.TestCase):
+    """Regression coverage for the 2026-12-28 teardown-ordering deadlock.
+
+    Every spawn fake in this class models the installed ``acp`` transport
+    exit ordering exactly as the forensic case established it: the graceful
+    connection close runs BEFORE the library's own subprocess teardown
+    (stdin close -> terminate -> kill) and cannot return until the child's
+    stdio reaches EOF — which only happens when the child process dies.
+    Pre-fix, nothing on the timeout path ever killed the process, so the
+    close and the kill waited on each other forever: a 5.5-hour silent
+    dispatcher wedge.
+    """
+
+    JOB_ID = "stubborn-timeout"
+
+    @staticmethod
+    def _stubborn_actor(timeout_seconds: float):
+        import dataclasses
+
+        actor = load_actor_catalog().actors[0]
+        runtime_spec = dataclasses.replace(actor.runtime, timeout_seconds=timeout_seconds)
+        return dataclasses.replace(actor, runtime=runtime_spec)
+
+    @staticmethod
+    def _make_runtime(job_log_root, **bounds):
+        """Construct the runtime, passing only teardown-budget overrides the
+        installed runtime accepts.
+
+        This keeps the regression mechanically faithful when the test file is
+        applied to the pre-fix code path: the pre-fix constructor accepts no
+        bound overrides, so the tests then run with the pre-fix unbounded
+        behavior and fail by observing the deadlock itself, never by
+        tripping over the new constructor surface.
+        """
+
+        import inspect
+
+        parameters = inspect.signature(AcpDockerRuntime.__init__).parameters
+        accepted = {name: value for name, value in bounds.items() if name in parameters}
+        return AcpDockerRuntime(
+            job_log_root=job_log_root,
+            bootstrap_servers=[],
+            output_topic="ai-factory.smoke.v1",
+            **accepted,
+        )
+
+    @staticmethod
+    def _make_stubborn_spawn(*, kill_is_effective: bool = True, close_never_completes: bool = False):
+        """Spawn fake with the library's inverted (deadlocking) exit ordering."""
+
+        spawned: list[_StubbornProcess] = []
+
+        @asynccontextmanager
+        async def fake_spawn(*_args, **_kwargs):
+            import asyncio
+
+            process = _StubbornProcess(kill_is_effective=kill_is_effective)
+            process.bind_loop()
+            spawned.append(process)
+            try:
+                yield _StubbornConnection(process), process
+            finally:
+                # Faithful model of the acp exit path that produced the
+                # deadlock: the graceful connection close executes before any
+                # subprocess teardown and parks until the process dies and
+                # the pipe reaches EOF.
+                process.events.append("transport-close-started")
+                if close_never_completes:
+                    await asyncio.Event().wait()
+                else:
+                    await process.exited.wait()
+                process.events.append("transport-close-returned")
+
+        return fake_spawn, spawned
+
+    @staticmethod
+    def _docker_run_recorder(docker_calls: list, *, returncode: int = 0):
+        from types import SimpleNamespace
+
+        def fake_run(cmd, **kwargs):
+            docker_calls.append((list(cmd), dict(kwargs)))
+            return SimpleNamespace(
+                returncode=returncode,
+                stdout="ai-factory-job-container",
+                stderr="",
+            )
+
+        return fake_run
+
+    def _run_job_in_daemon_thread(self, runtime, actor, job_id):
+        """Run one job in a joinable daemon thread.
+
+        The daemon-thread guard is what makes the regression mechanically
+        assertable: if the failure path ever wedges again, the test fails in
+        bounded wall-clock time instead of hanging the offline suite the way
+        the real factory hung for 5.5 hours.
+        """
+
+        import threading
+        import time
+
+        event = {"id": "12345678-1234-1234-1234-123456789abc", "data": {}}
+        holder = {}
+
+        def run() -> None:
+            holder["result"] = runtime.run_job(actor, event, attempt=1, job_id=job_id)
+
+        started = time.monotonic()
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        thread.join(timeout=10.0)
+        return thread, time.monotonic() - started, holder
+
+    def test_stubborn_agent_timeout_completes_failure_path_bounded(self):
+        """A timed-out unresponsive agent now fails fast, recorded, cleaned up.
+
+        Conditions match the forensic case exactly: the agent is mid-turn,
+        never returns a prompt response, never observes stdin EOF, keeps the
+        transport pipe open, and ignores SIGTERM. The failure path must
+        record the timeout outcome, reach the final checkpoint stage,
+        force-remove exactly the job container once, and return in seconds.
+        """
+        import shutil
+        import tempfile
+        import _socket
+        from pathlib import Path
+
+        fake_spawn, spawned = self._make_stubborn_spawn()
+        actor = self._stubborn_actor(timeout_seconds=0.05)
+        docker_calls: list = []
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+
+        runtime = self._make_runtime(
+            tmp,
+            process_kill_wait_seconds=0.2,
+            transport_teardown_timeout_seconds=2.0,
+        )
+
+        with (
+            patch("socket.socketpair", _socket.socketpair),
+            patch("acp.spawn_agent_process", fake_spawn),
+            patch(
+                "ai_factory_runtime.runtime.subprocess.run",
+                side_effect=self._docker_run_recorder(docker_calls),
+            ),
+        ):
+            thread, elapsed, holder = self._run_job_in_daemon_thread(runtime, actor, self.JOB_ID)
+
+        self.assertFalse(
+            thread.is_alive(),
+            "REGRESSION (teardown-ordering deadlock): the timeout failure path "
+            "did not complete; the dispatcher would wedge silently again",
+        )
+        self.assertLess(
+            elapsed,
+            5.0,
+            f"failure path must complete in seconds, took {elapsed:.2f}s",
+        )
+        result = holder["result"]
+        self.assertEqual(result.outcome, "timeout")
+        self.assertIsNone(result.exit_code)
+        self.assertIn("timeout_seconds", str(result.error))
+
+        final = json.loads((Path(tmp) / f"{self.JOB_ID}.json").read_text(encoding="utf-8"))
+        checkpoint = json.loads((Path(tmp) / f"{self.JOB_ID}.checkpoint.json").read_text(encoding="utf-8"))
+        self.assertEqual(final["outcome"], "timeout")
+        self.assertFalse(final["transport_teardown_exceeded_bound"])
+        self.assertEqual(final["timeout_container_cleanup"]["returncode"], 0)
+        self.assertEqual(checkpoint["lifecycle_stage"], "host-runtime-finalized")
+        stages = [entry["stage"] for entry in checkpoint["stage_history"]]
+        self.assertIn("acp-session-incomplete", stages)
+        self.assertIn("acp-transport-teardown-returned", stages)
+
+        # Container hygiene: exactly one force-removal of exactly this job's
+        # uniquely named container, never any other workload.
+        self.assertEqual(
+            [cmd for cmd, _kwargs in docker_calls],
+            [["docker", "rm", "-f", f"ai-factory-job-{self.JOB_ID}"]],
+        )
+
+        # The fix itself, asserted as ordering evidence: the process was
+        # killed BEFORE the graceful transport close began, and the close
+        # only returned because of that kill.
+        process = spawned[0]
+        self.assertGreaterEqual(process.kill_calls, 1)
+        self.assertIn("prompt-hangs-forever", process.events)
+        self.assertLess(
+            process.events.index("process-kill"),
+            process.events.index("transport-close-started"),
+        )
+        self.assertIn("transport-close-returned", process.events)
+
+    def test_regression_fixture_reproduces_the_prefixed_deadlock(self):
+        """The fixture reproduces the real deadlock when nothing kills the agent.
+
+        With an ineffective kill — behaviorally identical to the pre-fix
+        runtime, which performed no process kill at all on the timeout path —
+        the same failure path wedges inside the transport close forever.
+        Applied to the pre-fix code, the main regression test fails exactly
+        this way (run_job never returns); the join-timeout guard keeps this
+        demonstration bounded for the suite. The transport teardown bound is
+        raised here so the demonstration isolates the kill-first mechanism:
+        the hang persists precisely because no effective kill breaks the
+        circular wait.
+        """
+        import shutil
+        import tempfile
+        import _socket
+
+        fake_spawn, spawned = self._make_stubborn_spawn(kill_is_effective=False)
+        actor = self._stubborn_actor(timeout_seconds=0.05)
+        docker_calls: list = []
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+
+        runtime = self._make_runtime(
+            tmp,
+            process_kill_wait_seconds=0.1,
+            transport_teardown_timeout_seconds=3600.0,
+        )
+
+        import threading
+        import time
+
+        event = {"id": "12345678-1234-1234-1234-123456789abc", "data": {}}
+        holder = {}
+
+        def run() -> None:
+            holder["result"] = runtime.run_job(actor, event, attempt=1, job_id="prefixed-wedge")
+
+        started = time.monotonic()
+        thread = threading.Thread(target=run, daemon=True)
+        with (
+            patch("socket.socketpair", _socket.socketpair),
+            patch("acp.spawn_agent_process", fake_spawn),
+            patch(
+                "ai_factory_runtime.runtime.subprocess.run",
+                side_effect=self._docker_run_recorder(docker_calls),
+            ),
+        ):
+            thread.start()
+            thread.join(timeout=3.0)
+        elapsed = time.monotonic() - started
+
+        self.assertTrue(
+            thread.is_alive(),
+            "the no-kill fixture must deadlock (the pre-fix code path); "
+            f"it returned after {elapsed:.2f}s instead",
+        )
+        process = spawned[0]
+        self.assertGreaterEqual(process.kill_calls, 1)
+        self.assertIn("prompt-hangs-forever", process.events)
+        self.assertIn("transport-close-started", process.events)
+        self.assertNotIn("transport-close-returned", process.events)
+        # The kill-first container removal still happened before the wedge.
+        self.assertEqual(
+            [cmd for cmd, _kwargs in docker_calls],
+            [["docker", "rm", "-f", "ai-factory-job-prefixed-wedge"]],
+        )
+
+    def test_transport_exit_is_bounded_when_close_never_completes(self):
+        """Backstop bound: even a wedged graceful close cannot wedge the factory.
+
+        The process dies and the container is removed, but the transport
+        close itself never returns. The runtime must still finish the failure
+        path inside its bounded teardown budget and record that the bound was
+        exceeded, with all captured evidence retained.
+        """
+        import shutil
+        import tempfile
+        import time
+        import _socket
+        from pathlib import Path
+
+        fake_spawn, spawned = self._make_stubborn_spawn(close_never_completes=True)
+        actor = self._stubborn_actor(timeout_seconds=0.05)
+        docker_calls: list = []
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+
+        runtime = self._make_runtime(
+            tmp,
+            process_kill_wait_seconds=0.1,
+            transport_teardown_timeout_seconds=0.2,
+        )
+
+        with (
+            patch("socket.socketpair", _socket.socketpair),
+            patch("acp.spawn_agent_process", fake_spawn),
+            patch(
+                "ai_factory_runtime.runtime.subprocess.run",
+                side_effect=self._docker_run_recorder(docker_calls),
+            ),
+        ):
+            thread, elapsed, holder = self._run_job_in_daemon_thread(runtime, actor, "wedge-close")
+
+        self.assertFalse(
+            thread.is_alive(),
+            "REGRESSION: the bounded transport exit did not complete; the "
+            "failure path would wedge behind a never-returning close again",
+        )
+        self.assertLess(elapsed, 5.0, f"bounded teardown took {elapsed:.2f}s")
+        result = holder["result"]
+        self.assertEqual(result.outcome, "timeout")
+        final = json.loads((Path(tmp) / "wedge-close.json").read_text(encoding="utf-8"))
+        checkpoint = json.loads((Path(tmp) / "wedge-close.checkpoint.json").read_text(encoding="utf-8"))
+        self.assertTrue(final["transport_teardown_exceeded_bound"])
+        self.assertEqual(final["timeout_container_cleanup"]["returncode"], 0)
+        self.assertEqual(checkpoint["lifecycle_stage"], "host-runtime-finalized")
+        process = spawned[0]
+        self.assertGreaterEqual(process.kill_calls, 1)
+        self.assertIn("transport-close-started", process.events)
+        self.assertNotIn("transport-close-returned", process.events)
+
+    def test_spawn_startup_is_bounded_when_transport_never_enters(self):
+        """A spawn that never completes is bounded too, and recorded as failure."""
+
+        import asyncio
+        import shutil
+        import tempfile
+        import time
+        import _socket
+        from pathlib import Path
+
+        class HangingEnterSpawn:
+            async def __aenter__(self):
+                await asyncio.Event().wait()
+                raise AssertionError("unreachable")
+
+            async def __aexit__(self, *_args):
+                return False
+
+        actor = self._stubborn_actor(timeout_seconds=0.05)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        runtime = self._make_runtime(tmp, spawn_startup_timeout_seconds=0.1)
+
+        with (
+            patch("socket.socketpair", _socket.socketpair),
+            patch("acp.spawn_agent_process", lambda *_args, **_kwargs: HangingEnterSpawn()),
+        ):
+            thread, elapsed, holder = self._run_job_in_daemon_thread(runtime, actor, "wedge-spawn")
+
+        self.assertFalse(
+            thread.is_alive(),
+            "REGRESSION: a never-entering transport wedged the job path; the "
+            "spawn startup bound did not fire",
+        )
+        self.assertLess(elapsed, 5.0, f"bounded spawn took {elapsed:.2f}s")
+        result = holder["result"]
+        self.assertEqual(result.outcome, "protocol-error")
+        self.assertIn("container spawn failed", str(result.error))
+        checkpoint = json.loads((Path(tmp) / "wedge-spawn.checkpoint.json").read_text(encoding="utf-8"))
+        self.assertEqual(checkpoint["lifecycle_stage"], "host-runtime-finalized")
+
+    def test_failed_job_kill_wait_is_bounded_when_wait_never_returns(self):
+        """Focused bound: the kill->wait step cannot hang on a zombie process."""
+
+        import asyncio
+        import shutil
+        import tempfile
+        import time
+
+        class ZombieProcess:
+            def __init__(self):
+                self.returncode = None
+                self.kill_calls = 0
+
+            def kill(self):
+                self.kill_calls += 1
+                self.returncode = -9
+
+            async def wait(self):
+                await asyncio.Event().wait()
+                return self.returncode
+
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+
+        async def scenario():
+            runtime = self._make_runtime(tmp, process_kill_wait_seconds=0.1)
+            process = ZombieProcess()
+            started = time.monotonic()
+            cleanup = await runtime._force_teardown_failed_job(process, "bounded-kill")
+            return process, time.monotonic() - started, cleanup
+
+        import _socket
+
+        # Same documented offline-runner exception as the durability test:
+        # asyncio requires one process-local socketpair for its internal
+        # self-pipe wakeup primitive; this restores exactly that primitive
+        # and permits no network access.
+        with (
+            patch("socket.socketpair", _socket.socketpair),
+            patch(
+                "ai_factory_runtime.runtime.subprocess.run",
+                side_effect=self._docker_run_recorder([]),
+            ),
+        ):
+            process, elapsed, cleanup = asyncio.run(scenario())
+
+        self.assertLess(elapsed, 2.0, f"kill wait took {elapsed:.2f}s")
+        self.assertEqual(process.kill_calls, 1)
+        self.assertEqual(cleanup["returncode"], 0)
+
+    def test_container_removal_passes_explicit_bound_and_records_docker_errors(self):
+        """Focused bound: docker rm -f carries an explicit timeout and fails soft."""
+
+        import subprocess as subprocess_module
+
+        calls: list = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append((list(cmd), dict(kwargs)))
+            raise subprocess_module.TimeoutExpired(cmd, timeout=kwargs.get("timeout"))
+
+        runtime = self._make_runtime(
+            "unused-job-logs", container_remove_timeout_seconds=0.25
+        )
+        with patch("ai_factory_runtime.runtime.subprocess.run", side_effect=fake_run):
+            cleanup = runtime._remove_job_container("bounded-remove")
+
+        self.assertEqual(
+            calls[0][0],
+            ["docker", "rm", "-f", "ai-factory-job-bounded-remove"],
+        )
+        self.assertEqual(calls[0][1]["timeout"], 0.25)
+        self.assertEqual(set(cleanup), {"error"})
+        self.assertIn("TimeoutExpired", cleanup["error"])
+
+    def test_stderr_collection_is_bounded_and_success_path_is_unchanged(self):
+        """Focused bound: a never-EOF stderr cannot stall completion; no kill on success."""
+
+        import shutil
+        import tempfile
+        import time
+        import _socket
+        from pathlib import Path
+
+        class NeverEofStderr:
+            async def read(self):
+                import asyncio
+
+                await asyncio.Event().wait()
+                return b""
+
+        class SuccessfulProcess:
+            returncode = 0
+            stderr = None
+            kill_calls = 0
+
+            def kill(self):
+                self.kill_calls += 1
+
+        process = SuccessfulProcess()
+        process.stderr = NeverEofStderr()
+
+        @asynccontextmanager
+        async def fake_spawn(*_args, **_kwargs):
+            yield _SuccessfulConnection(), process
+
+        actor = self._stubborn_actor(timeout_seconds=5.0)
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        runtime = self._make_runtime(tmp, stderr_collect_timeout_seconds=0.1)
+        event = {"id": "12345678-1234-1234-1234-123456789abc", "data": {}}
+
+        with (
+            patch("socket.socketpair", _socket.socketpair),
+            patch("acp.spawn_agent_process", fake_spawn),
+        ):
+            started = time.monotonic()
+            result = runtime.run_job(actor, event, attempt=1, job_id="stderr-wedge")
+            elapsed = time.monotonic() - started
+
+        self.assertLess(elapsed, 5.0, f"stderr collection took {elapsed:.2f}s")
+        self.assertEqual(result.outcome, "exited")
+        self.assertTrue(result.session_completed)
+        self.assertEqual(process.kill_calls, 0)
+        final = json.loads((Path(tmp) / "stderr-wedge.json").read_text(encoding="utf-8"))
+        self.assertEqual(final["container_stderr"], "")
+        self.assertEqual(final["protocol_result"]["stop_reason"], "end_turn")
+        self.assertFalse(final["transport_teardown_exceeded_bound"])
