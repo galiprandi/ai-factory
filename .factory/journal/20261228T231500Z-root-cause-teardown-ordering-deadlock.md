@@ -50,3 +50,7 @@ The earlier "serialization stall" diagnosis observed high CPU after container re
 2. **Bounded everything**: every await in teardown paths needs a timeout; unbounded waits are factory-death bugs by definition.
 3. **Checkpoint cost**: decouple progress persistence from full-payload rewrites — append-only journal or capped/truncated payload retention (keep head+tail, not every message), and never rewrite quadratic data per message.
 4. **Liveness supervision**: custody must detect progress silence (no events/job progress in bounded windows), not just process existence — this episode had a live process and a dead factory for 5.5h.
+
+## Operator error addendum (2026-12-28T23:40Z)
+
+First MP-31 registration used `--base-branch penguin` — an error: remote `penguin` exists but is stale (pre-MP-28/29), so a builder on it would patch old runtime code and open a PR to the wrong branch. Intake events are immutable once published. Correction: second registration published with `base_branch main` (the validated activation path: merge to main → operator sync into local penguin → restart). The wrong chain will be abandoned as superseded at its first human-decision point (merger escalation or any intervention). Lesson for registration discipline: verify base-branch semantics before registering — the reactor makes release immediate for dependency-free work, so there is no grace window. Double rate-limit cost accepted as the price of correctness.
