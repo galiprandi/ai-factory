@@ -15,3 +15,11 @@ Full pre-cleanup branch inventory (name → sha) recorded in `20261229T112000Z-b
 
 - ai-factory: 6 delivery branches (merged or abandoned, including PR #6 wrong-base MP-31 chain); the remote `penguin` branch (redundant after consolidation).
 - sudoku: PR #46 (chrome v1 delivery — superseded by merged v2), PR #44 (impeccable recovery — already merged), PRs #37–41 (stale conflicted features — re-dispatch plan is fresh factory rebuilds, the branch shas remain recoverable), PR #24 (ancient MP-25 test artifact); all ai-factory/* delivery branches.
+
+## Execution result (11:35Z)
+
+- Fast-forward push `penguin → main` (`b413c00..9467393`): journals, pitches, backlog, scaffolds now upstream truth.
+- Local checkout switched to `main` tracking `origin/main`; local `penguin` deleted. The running factory's workspace path unchanged; no restart needed for the branch rename.
+- ai-factory: PR #6 closed as abandoned; 6 delivery branches + remote `penguin` deleted. Only `main` remains.
+- sudoku: 8 open PRs closed with documented reasons (#46/#44 superseded, #37–41 stale-for-rebuild, #24 ancient); **45 delivery branches deleted, zero failures**. Only `main` remains.
+- End state verified: both repos have exactly one branch (main); the factory kept running throughout (MP-30 chain unaffected — builders clone fresh from the consolidated main).
