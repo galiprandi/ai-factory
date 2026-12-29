@@ -747,6 +747,44 @@ class ForeignContainerSafetyTest(unittest.TestCase):
         self.assertIn(container_name, harness.docker.by_name)
         self.assertEqual(foreign.container_id, harness.docker.by_name[container_name].container_id)
 
+    def test_cross_scope_managed_container_is_foreign_not_adopted(self):
+        """A managed container belonging to a different topic scope is blocked,
+        never adopted or mutated: exactly one instance runs per topic scope."""
+        harness = ProvisionerHarness()
+        container_name = managed_container_name("reactor")
+        cross_scope = FakeContainer(
+            container_id="crossscope" + uuid.uuid4().hex[:13] + "0" * 44,
+            name=container_name,
+            image_ref=REACTOR_IMAGE,
+            labels={
+                MANAGED_LABEL: "true",
+                "ai-factory.managed-by": "provisioner",
+                "ai-factory.actor-type": "reactor",
+                "ai-factory.image-ref": REACTOR_IMAGE,
+                "ai-factory.topic": "ai-factory.events.v1",  # different scope
+            },
+            state="running",
+            started_at=docker_time(harness.clock()),
+        )
+        harness.docker.by_name[container_name] = cross_scope
+        harness.docker.by_id[cross_scope.container_id] = cross_scope
+
+        harness.handle(declaration())
+        blocked = harness.publisher.of_type(PROVISIONER_INSTANCE_BLOCKED)
+        self.assertEqual(1, len(blocked))
+        self.assertIn("belongs to topic scope", blocked[0]["data"]["detail"])
+        # Zero mutations: the cross-scope container is untouched.
+        self.assertEqual([], harness.docker.create_calls)
+        self.assertEqual([], harness.docker.stop_calls)
+        self.assertEqual([], harness.docker.remove_calls)
+        self.assertEqual("running", harness.docker.by_name[container_name].state)
+        self.assertEqual(cross_scope.container_id, harness.docker.by_name[container_name].container_id)
+
+        # Retraction also never touches the cross-scope container.
+        harness.handle(retraction())
+        self.assertEqual(cross_scope.container_id, harness.docker.by_name[container_name].container_id)
+        self.assertEqual([], harness.docker.remove_calls)
+
 
 class UpgradeByRedeclarationTest(unittest.TestCase):
     def test_redeclaration_with_new_version_replaces_container(self):

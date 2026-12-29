@@ -1267,21 +1267,32 @@ class Provisioner:
         container = self._docker.inspect(expected_name)
         actions: list[dict[str, Any]] = []
 
-        if container is not None and container.labels.get(MANAGED_LABEL) != "true":
-            # Foreign or manually created container occupies the managed
-            # identity: report blocked, mutate nothing.
+        if container is not None and not self._container_is_own_scope(container):
+            # Foreign or manually created container — or a managed container
+            # belonging to a different topic scope — occupies the managed
+            # identity: report blocked, mutate nothing. Exactly one instance
+            # runs per topic scope, and this provisioner never mutates a
+            # container it did not create in its own scope.
             runtime = self._runtime_for(actor_type)
             if runtime.announced is None or runtime.announced.fact_type != PROVISIONER_INSTANCE_BLOCKED:
+                if container.labels.get(MANAGED_LABEL) == "true":
+                    detail = (
+                        "managed container occupies the actor identity but belongs to topic scope "
+                        f"{container.labels.get(TOPIC_LABEL)!r}, not {self.config.topic!r}; "
+                        "the provisioner mutates nothing outside its scope"
+                    )
+                else:
+                    detail = (
+                        "unmanaged container occupies the managed actor identity "
+                        f"{expected_name!r}; the provisioner mutates nothing it did not create"
+                    )
                 fact = self._construct_instance_fact(
                     PROVISIONER_INSTANCE_BLOCKED,
                     actor_type,
                     container,
                     container.image_ref,
                     cause,
-                    detail=(
-                        "unmanaged container occupies the managed actor identity "
-                        f"{expected_name!r}; the provisioner mutates nothing it did not create"
-                    ),
+                    detail=detail,
                 )
                 self._publish_and_observe(fact)
                 actions.append(
@@ -1289,7 +1300,7 @@ class Provisioner:
                         "actor_type": actor_type,
                         "action": "blocked",
                         "container_id": container.container_id,
-                        "detail": "foreign container occupies the managed identity",
+                        "detail": "foreign or cross-scope container occupies the managed identity",
                     }
                 )
             return actions
@@ -1307,6 +1318,13 @@ class Provisioner:
             return self._observe_running(actor_type, container, desired, cause)
 
         return self._restart_or_degrade(actor_type, container, desired, cause)
+
+    def _container_is_own_scope(self, container: ContainerInfo) -> bool:
+        """True only when the container is provisioner-managed in this topic scope."""
+        return (
+            container.labels.get(MANAGED_LABEL) == "true"
+            and container.labels.get(TOPIC_LABEL) == self.config.topic
+        )
 
     def _create_and_start(
         self,
@@ -1551,7 +1569,7 @@ class Provisioner:
         """Stop and remove a managed container for a retracted (not desired) actor."""
         expected_name = managed_container_name(actor_type)
         container = self._docker.inspect(expected_name)
-        if container is None or container.labels.get(MANAGED_LABEL) != "true":
+        if container is None or not self._container_is_own_scope(container):
             return []
         actions: list[dict[str, Any]] = []
         if container.state == "running":
