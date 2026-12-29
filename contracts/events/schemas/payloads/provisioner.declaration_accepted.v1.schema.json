@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.declaration_accepted.v1",
+  "title": "provisioner.declaration_accepted v1 payload",
+  "description": "Strict payload contract recording deterministic Provisioner acceptance of a valid desired-actor declaration. The fact is caused by the declaration it accepts and echoes the accepted identity, pinned image reference, configuration, and the asset lifecycle class.",
+  "type": "object",
+  "required": [
+    "declaration_id",
+    "actor_type",
+    "image_ref",
+    "config",
+    "lifecycle_class"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "declaration_id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "actor_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "image_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minProperties": 1
+    },
+    "lifecycle_class": {
+      "type": "string",
+      "enum": [
+        "permanent"
+      ]
+    }
+  }
+}

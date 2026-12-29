@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.actor_declared.v1",
+  "title": "provisioner.actor_declared v1 payload",
+  "description": "Strict payload contract for declaration of a desired permanent actor. The declaration references a repository-registered asset by identity and a pinned image reference, and carries exactly the runtime configuration the asset contract declares as required. Configuration values are non-secret operational parameters only; secrets are contractually excluded in v1.",
+  "type": "object",
+  "required": [
+    "actor_type",
+    "image_ref",
+    "config"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "actor_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "image_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minProperties": 1
+    }
+  }
+}

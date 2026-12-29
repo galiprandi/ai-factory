@@ -1,0 +1,7 @@
+{
+  "actor_type": "reactor",
+  "container_id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "container_name": "ai-factory-actor-reactor",
+  "image_ref": "ai-factory-reactor:v1.0.0",
+  "restart_count": 0
+}
