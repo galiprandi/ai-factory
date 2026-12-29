@@ -25,6 +25,27 @@ DEFAULT_JOB_LOG_ROOT = Path(".factory/dispatcher-state/job-logs")
 BUILDER_MCP_PIPE_PATH = "/pipe/dumb_pipe_mcp.py"
 CONTAINER_HOME = "/home/builder"
 
+# Bounded teardown budget (teardown-ordering deadlock fix; forensic case
+# 2026-12-28T231500Z). Every wait executed on the job failure/teardown path
+# is mechanically bounded by an explicit timeout: a single unbounded await on
+# that path is a factory-death bug by definition, because it can park the
+# dispatcher forever behind an unresponsive agent process.
+#
+# ``ACP_SHUTDOWN_TIMEOUT_SECONDS`` is the library transport's own graceful
+# shutdown window (unchanged from the MP-21 mitigation). The transport's
+# worst-case graceful unwind is that window twice (stdin-close wait, then
+# terminate wait, then kill), about ten seconds plus reap overhead.
+# ``TRANSPORT_TEARDOWN_TIMEOUT_SECONDS`` therefore sits at 3x that worst
+# case: the bound is a safety net against a wedged transport and can never
+# fire on a healthy-but-slow success-path teardown, whose semantics must
+# remain exactly as before this fix.
+ACP_SHUTDOWN_TIMEOUT_SECONDS = 5.0
+SPAWN_STARTUP_TIMEOUT_SECONDS = 30.0
+PROCESS_KILL_WAIT_SECONDS = 2.0
+CONTAINER_REMOVE_TIMEOUT_SECONDS = 3.0
+TRANSPORT_TEARDOWN_TIMEOUT_SECONDS = 30.0
+STDERR_COLLECT_TIMEOUT_SECONDS = 1.0
+
 
 class DockerUnavailableError(RuntimeError):
     """Docker cannot be used; dispatcher startup must fail closed."""
@@ -342,11 +363,44 @@ class AcpDockerRuntime:
         bootstrap_servers: list[str] | None = None,
         output_topic: str,
         fixture_mode: str = "success",
+        spawn_startup_timeout_seconds: float | None = None,
+        process_kill_wait_seconds: float | None = None,
+        container_remove_timeout_seconds: float | None = None,
+        transport_teardown_timeout_seconds: float | None = None,
+        stderr_collect_timeout_seconds: float | None = None,
     ):
         self.job_log_root = Path(job_log_root)
         self.bootstrap_servers = list(bootstrap_servers or [])
         self.output_topic = output_topic
         self.fixture_mode = fixture_mode
+        # Per-instance teardown budget. The module constants are the deployed
+        # values; the keyword overrides exist only so focused unit tests can
+        # shrink one bound at a time and mechanically assert boundedness.
+        self.spawn_startup_timeout_seconds = (
+            spawn_startup_timeout_seconds
+            if spawn_startup_timeout_seconds is not None
+            else SPAWN_STARTUP_TIMEOUT_SECONDS
+        )
+        self.process_kill_wait_seconds = (
+            process_kill_wait_seconds
+            if process_kill_wait_seconds is not None
+            else PROCESS_KILL_WAIT_SECONDS
+        )
+        self.container_remove_timeout_seconds = (
+            container_remove_timeout_seconds
+            if container_remove_timeout_seconds is not None
+            else CONTAINER_REMOVE_TIMEOUT_SECONDS
+        )
+        self.transport_teardown_timeout_seconds = (
+            transport_teardown_timeout_seconds
+            if transport_teardown_timeout_seconds is not None
+            else TRANSPORT_TEARDOWN_TIMEOUT_SECONDS
+        )
+        self.stderr_collect_timeout_seconds = (
+            stderr_collect_timeout_seconds
+            if stderr_collect_timeout_seconds is not None
+            else STDERR_COLLECT_TIMEOUT_SECONDS
+        )
 
     def _host_mappings(self) -> list[str]:
         """Map bootstrap hostnames into containers using host-side resolution.
@@ -461,6 +515,79 @@ class AcpDockerRuntime:
         args.extend([spec.image, *spec.command])
         return args
 
+    def _remove_job_container(self, job_id: str) -> dict[str, Any]:
+        """Force-remove only the uniquely named job container, bounded in time.
+
+        ``docker rm -f`` semantics are exactly the pre-existing timeout-path
+        cleanup: one disposable container named for this job, never any other
+        workload. The subprocess call carries an explicit timeout so even a
+        wedged docker CLI cannot hold the failure path.
+        """
+
+        container_name = f"ai-factory-job-{job_id}"
+        try:
+            cleanup = subprocess.run(
+                ["docker", "rm", "-f", container_name],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=self.container_remove_timeout_seconds,
+                check=False,
+            )
+            return {
+                "returncode": cleanup.returncode,
+                "stdout": cleanup.stdout.strip(),
+                "stderr": cleanup.stderr.strip(),
+            }
+        except Exception as error:
+            return {"error": f"{type(error).__name__}: {error}"}
+
+    async def _force_teardown_failed_job(self, process: Any, job_id: str) -> dict[str, Any]:
+        """Kill-first teardown for a failed or timed-out job; every step bounded.
+
+        This ordering IS the fix for the teardown-ordering deadlock. The
+        library's graceful connection close waits for the transport receive
+        loop to observe stdio EOF, and that EOF only happens when the child
+        process dies; the library's own subprocess kill runs only AFTER the
+        graceful close returns. A timed-out agent that is mid-turn, holds
+        stdout open, and never observes stdin EOF therefore deadlocks both
+        steps against each other forever (the 2026-12-28 forensic case:
+        5.5 hours of silent dispatcher wedge). Killing the client process and
+        removing the uniquely named job container BEFORE the graceful close
+        breaks the circular wait: the pipes reach EOF, the receive loop ends,
+        the close completes, and the bounded outer teardown unwinds.
+
+        Only process/container destruction happens here. Everything already
+        captured (checkpoint stages, protocol result when present) was
+        persisted before this point and is preserved untouched.
+        """
+
+        kill_error: str | None = None
+        if process is not None:
+            try:
+                if getattr(process, "returncode", None) is None:
+                    process.kill()
+            except (ProcessLookupError, OSError):
+                pass
+            except Exception as error:
+                # A kill failure must never skip the container removal below:
+                # removal is the authoritative cleanup, the kill is best
+                # effort. The anomaly is recorded instead of hidden.
+                kill_error = f"{type(error).__name__}: {error}"
+        cleanup_result = self._remove_job_container(job_id)
+        if kill_error is not None:
+            cleanup_result["kill_error"] = kill_error
+        if process is not None:
+            wait = getattr(process, "wait", None)
+            if callable(wait):
+                try:
+                    await asyncio.wait_for(wait(), timeout=self.process_kill_wait_seconds)
+                except asyncio.TimeoutError:
+                    pass
+                except Exception:
+                    pass
+        return cleanup_result
+
     async def _run_async(
         self,
         actor: ActorEntry,
@@ -541,15 +668,32 @@ class AcpDockerRuntime:
         stderr_task: asyncio.Task[str] | None = None
         stderr_text = ""
         timed_out = False
+        cleanup_result: dict[str, Any] | None = None
+        transport_teardown_exceeded_bound = False
 
+        # The transport context manager is entered and exited manually instead
+        # of through ``async with``. That is the mechanical expression of the
+        # teardown-ordering fix: the library's exit path runs the graceful
+        # connection close before its own subprocess teardown and awaits
+        # unbounded work in that close, so the runtime must (a) kill the client
+        # process and remove the job container BEFORE the graceful close on
+        # every failure path, and (b) bound the context exit itself so no
+        # await on this path can ever park the dispatcher indefinitely.
+        spawn_context: Any = None
+        entered = False
         try:
-            async with acp.spawn_agent_process(
-                client,
-                command,
-                *args,
-                transport_kwargs={"shutdown_timeout": 5.0},
-                observers=[observer],
-            ) as (connection, process):
+            try:
+                spawn_context = acp.spawn_agent_process(
+                    client,
+                    command,
+                    *args,
+                    transport_kwargs={"shutdown_timeout": ACP_SHUTDOWN_TIMEOUT_SECONDS},
+                    observers=[observer],
+                )
+                connection, process = await asyncio.wait_for(
+                    spawn_context.__aenter__(), timeout=self.spawn_startup_timeout_seconds
+                )
+                entered = True
                 if process.stderr is not None:
                     async def read_stderr() -> str:
                         data = await process.stderr.read()
@@ -619,11 +763,39 @@ class AcpDockerRuntime:
                     write_checkpoint("acp-session-result-retained", protocol_result=protocol_result)
                 else:
                     write_checkpoint("acp-session-incomplete", error=failure)
-
+                if failure is not None:
+                    # Kill-first teardown on every failure path. The failed or
+                    # timed-out agent is presumed unresponsive (mid-turn, pipe
+                    # held open, stdin EOF never observed); destroying the
+                    # client process and the job container here is what lets
+                    # the graceful close below complete at all. Success paths
+                    # never enter this branch, so their teardown semantics
+                    # are exactly as before.
+                    cleanup_result = await self._force_teardown_failed_job(process, job_id)
+            finally:
+                if entered:
+                    try:
+                        await asyncio.wait_for(
+                            spawn_context.__aexit__(None, None, None),
+                            timeout=self.transport_teardown_timeout_seconds,
+                        )
+                    except asyncio.TimeoutError:
+                        transport_teardown_exceeded_bound = True
+                        failure = failure or (
+                            "ACP transport teardown exceeded the bounded teardown budget; "
+                            "the job container was already force-removed and the captured "
+                            "evidence is retained"
+                        )
+                    except Exception as error:
+                        failure = failure or f"ACP transport teardown failed: {type(error).__name__}: {error}"
         except Exception as error:
             failure = failure or f"container spawn failed: {type(error).__name__}: {error}"
 
-        write_checkpoint("acp-transport-teardown-returned", error=failure)
+        write_checkpoint(
+            "acp-transport-teardown-returned",
+            error=failure,
+            transport_teardown_exceeded_bound=transport_teardown_exceeded_bound,
+        )
 
         # The agent normally remains alive after returning its prompt response;
         # closing stdin in the transport context is what lets it exit. Wait for
@@ -631,13 +803,14 @@ class AcpDockerRuntime:
         # discarding still-open pipe contents as empty output.
         if stderr_task is not None:
             try:
-                stderr_text = await asyncio.wait_for(stderr_task, timeout=1.0)
+                stderr_text = await asyncio.wait_for(
+                    stderr_task, timeout=self.stderr_collect_timeout_seconds
+                )
             except Exception:
                 stderr_task.cancel()
                 stderr_text = ""
 
         exit_code = process.returncode if process is not None else None
-        cleanup_result = None
         session_completed = bool(protocol_result.get("stop_reason"))
         post_completion_teardown_death = bool(session_completed and exit_code not in (None, 0))
         # A timed-out agent may be blocked in user code and therefore never
@@ -647,26 +820,20 @@ class AcpDockerRuntime:
         # not evidence that the uniquely named job container stopped, so
         # explicitly remove only that container. This is not broad Docker
         # mutation and it never touches unrelated workloads.
-        if timed_out or post_completion_teardown_death:
-            container_name = f"ai-factory-job-{job_id}"
-            try:
-                cleanup = subprocess.run(
-                    ["docker", "rm", "-f", container_name],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    timeout=3,
-                    check=False,
-                )
-                cleanup_result = {
-                    "returncode": cleanup.returncode,
-                    "stdout": cleanup.stdout.strip(),
-                    "stderr": cleanup.stderr.strip(),
-                }
-                if timed_out and cleanup.returncode == 0:
-                    exit_code = None
-            except Exception as error:
-                cleanup_result = {"error": f"{type(error).__name__}: {error}"}
+        #
+        # On the timeout path the container was already force-removed by the
+        # kill-first teardown before the graceful close; removal is retried
+        # here only when that first attempt did not succeed (for example a
+        # not-yet-created container racing the removal). The success-path
+        # post-completion teardown-death removal is unchanged: exactly one
+        # attempt, after the transport returned.
+        if timed_out:
+            if cleanup_result is None or cleanup_result.get("returncode") != 0:
+                cleanup_result = self._remove_job_container(job_id)
+        elif post_completion_teardown_death and cleanup_result is None:
+            cleanup_result = self._remove_job_container(job_id)
+        if timed_out and cleanup_result is not None and cleanup_result.get("returncode") == 0:
+            exit_code = None
         teardown_death_after_completion = post_completion_teardown_death
         if timed_out:
             outcome = "timeout"
@@ -710,6 +877,7 @@ class AcpDockerRuntime:
             "permission_requests": client.permission_requests,
             "container_stderr": stderr_text,
             "timeout_container_cleanup": cleanup_result,
+            "transport_teardown_exceeded_bound": transport_teardown_exceeded_bound,
             "session_completed": session_completed,
             "teardown_death_after_completion": teardown_death_after_completion,
             "prompt_sha256": __import__("hashlib").sha256(prompt.encode("utf-8")).hexdigest(),
