@@ -78,7 +78,7 @@ class FakeRuntime:
         self.results = list(results)
         self.calls = []
 
-    def run_job(self, actor, triggering_event, *, attempt):
+    def run_job(self, actor, triggering_event, *, attempt, progress_callback=None, **_kwargs):
         self.calls.append((triggering_event["id"], attempt))
         outcome, exit_code = self.results.pop(0)
         return JobResult(
@@ -251,8 +251,8 @@ class MidChainCancellationTest(unittest.TestCase):
                 the operator cancellation at the moment the job is in flight —
                 the production timing where cancellation arrives mid-job."""
 
-                def run_job(self, actor, triggering_event, *, attempt):
-                    result = super().run_job(actor, triggering_event, attempt=attempt)
+                def run_job(self, actor, triggering_event, *, attempt, progress_callback=None, **kwargs):
+                    result = super().run_job(actor, triggering_event, attempt=attempt, progress_callback=progress_callback, **kwargs)
                     bus.append(completion)
                     bus.append(cancellation)
                     return result

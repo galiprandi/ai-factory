@@ -487,14 +487,63 @@ class MergerLifecycleTest(unittest.TestCase):
             duplicate_audit = audit_event(3008, impl, verdict="pass")
             seed = [p, impl, original_audit, merge, duplicate_audit]
             dispatcher._replay_scanner = lambda: iter(seed)
-            self.assertEqual(dispatcher.handle_event(duplicate_audit), "accepted")
+            # MP-35 strengthens the MP-18 fold: transitive chain truth proves
+            # the merge terminality at acceptance time already, so the
+            # duplicate audit never even enters the retry store. The terminal
+            # effects are identical — no arbitration, no checks read, no
+            # duplicate publication — but the fold happens one step earlier.
+            self.assertEqual(dispatcher.handle_event(duplicate_audit), "deduplicated-terminal-chain")
             read_checks = unittest.mock.Mock(side_effect=AssertionError("checks must not be read for integrated work"))
             with unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()), \
                  unittest.mock.patch("ai_factory_runtime.dispatcher.read_check_states", read_checks):
                 outcome = dispatcher.process_one_due_job()
-            self.assertEqual(outcome, "already-merged")
+            self.assertEqual(outcome, "no-due-job")
             self.assertEqual(runtime.calls, [], "risk arbitration never fires for already-integrated work")
             self.assertEqual(pub.published, [], "no duplicate merge or escalation publication")
+
+    def test_replayed_duplicate_audit_execution_path_still_folds_when_accepted_before_merge(self):
+        """MP-18 execution-path regression: an audit accepted BEFORE the merge
+        landed still folds to already-merged terminality when its merger
+        evaluation runs after the merge completion is bus reality."""
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            dispatcher, pub = make_dispatcher(tmp, runtime)
+            p = pitch_event()
+            impl = implementation_event(3001, p)
+            original_audit = audit_event(3002, impl, verdict="pass")
+            merge = construct_event(
+                type="ai_factory.merge.completed.v1",
+                source="urn:ai-factory:producer:actor-runtime",
+                actor="urn:ai-factory:actor:merger.devin",
+                caused_by=original_audit,
+                subject=f"merge/{original_audit['id']}",
+                data={
+                    "repository": "owner/repo",
+                    "summary": "merged",
+                    "branch": "ai-factory/x",
+                    "merge_commit": "ef" * 20,
+                    "commit": COMMIT,
+                    "pr_number": 7,
+                    "pr_url": "https://x/7",
+                },
+                id=fixed_uuid(3007),
+                time="2026-01-02T03:04:08Z",
+            )
+            duplicate_audit = audit_event(3008, impl, verdict="pass")
+            # Accepted while the chain is not yet merged: the merge fact only
+            # becomes bus reality afterwards (e.g. the original chain's merger
+            # finished while this duplicate was still queued).
+            dispatcher._replay_scanner = lambda: iter([p, impl, original_audit, duplicate_audit])
+            self.assertEqual(dispatcher.handle_event(duplicate_audit), "accepted")
+            merged_seed = [p, impl, original_audit, merge, duplicate_audit]
+            dispatcher._replay_scanner = lambda: iter(merged_seed)
+            dispatcher._caused_output_index = None
+            dispatcher._causal_truth = None
+            outcome = dispatcher.process_one_due_job()
+            self.assertEqual(outcome, "folded-terminal-chain")
+            self.assertEqual(runtime.calls, [], "risk arbitration never fires for already-integrated work")
+            domain_publications = [event for event in pub.published if event["type"] != "ai_factory.liveness.heartbeat.v1"]
+            self.assertEqual(domain_publications, [], "no duplicate merge or escalation publication")
             record = dispatcher.store.records[duplicate_audit["id"]]
             self.assertEqual(record["status"], "succeeded")
             self.assertEqual(record["completion_event_id"], merge["id"])

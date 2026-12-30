@@ -244,7 +244,7 @@ class GatekeeperLifecycleTest(unittest.TestCase):
             metadata = {"wire": {"exact": ["pass", "through"]}, "tokens": 123}
 
             class Runtime:
-                def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+                def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None, progress_callback=None):
                     (delivery.workdir / VERDICT_FILENAME).write_text(json.dumps(artifact), encoding="utf-8")
                     log = Path(tmp) / "job-logs" / "semantic.json"
                     log.parent.mkdir(parents=True, exist_ok=True)
@@ -302,7 +302,7 @@ class GatekeeperLifecycleTest(unittest.TestCase):
                     return type("Delivery", (), {"topic": "ai-factory.smoke.v1", "partition": 0, "offset": len(scan_events)})()
 
             class Runtime:
-                def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+                def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None, progress_callback=None):
                     (delivery.workdir / VERDICT_FILENAME).write_text(json.dumps(artifact), encoding="utf-8")
                     log = Path(tmp) / "job-logs" / "uncertain.json"
                     log.parent.mkdir(parents=True, exist_ok=True)
@@ -340,7 +340,7 @@ class GatekeeperLifecycleTest(unittest.TestCase):
             }
 
             class Runtime:
-                def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+                def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None, progress_callback=None):
                     (delivery.workdir / VERDICT_FILENAME).write_text(json.dumps(artifact), encoding="utf-8")
                     log = Path(tmp) / "job-logs" / "bad.json"
                     log.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,10 @@
+{
+  "component": "actor-dispatcher",
+  "emitted_at_unix": 1767227045.0,
+  "status": "busy",
+  "active_job_id": "11111111-2222-4333-8444-555555555555-attempt-1-deadbeef",
+  "active_job_started_at_unix": 1767227000.0,
+  "last_consumed_offset": 41,
+  "last_consumed_at_unix": 1767227001.0,
+  "jobs_completed_in_window": 0
+}

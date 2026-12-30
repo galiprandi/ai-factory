@@ -46,6 +46,7 @@ from ai_factory_runtime.audit import (
     validate_verdict_artifact,
 )
 from ai_factory_runtime.catalog import ActorCatalog, ActorEntry, load_actor_catalog
+from ai_factory_runtime.causal_truth import CausalTruth
 from ai_factory_runtime.delivery import (
     DeliveryContext,
     DeliveryError,
@@ -70,6 +71,7 @@ from ai_factory_runtime.gatekeeper import (
     read_verdict_artifact as read_gatekeeper_verdict_artifact,
     validate_verdict_artifact as validate_gatekeeper_verdict_artifact,
 )
+from ai_factory_runtime.heartbeat import HeartbeatEmitter
 from ai_factory_runtime.mediator import HelpRequestMediator
 from ai_factory_runtime.merger import (
     MERGEABILITY_ABSENT_PR,
@@ -134,6 +136,22 @@ CAUSED_OUTPUT_FACT_TYPES = frozenset(
     | INTAKE_VERDICT_TYPES
 )
 GENERATION_BOUNDARY_UNSET = object()
+
+
+class _LazyPublisherProxy:
+    """Resolve the owning dispatcher's publisher lazily at publish time.
+
+    The real EventPublisher is constructed on first use; binding it lazily
+    keeps offline unit tests (which never reach a publish) free of broker
+    configuration while production dispatchers publish through the exact
+    same SDK path as every other dispatcher fact.
+    """
+
+    def __init__(self, dispatcher: Any) -> None:
+        self._dispatcher = dispatcher
+
+    def publish(self, event: dict[str, Any]) -> Any:
+        return self._dispatcher.publisher.publish(event)
 
 
 class DispatcherError(RuntimeError):
@@ -361,6 +379,8 @@ class DispatcherConfig:
     fixture_mode: str = "success"
     job_log_root: Path = Path(".factory/dispatcher-state/job-logs")
     workdir_root: Path = Path(".factory/dispatcher-state/workdirs")
+    heartbeat_interval_seconds: float = 30.0
+    heartbeat_path: Path = Path(".factory/dispatcher-state/heartbeat.json")
 
 
 class Dispatcher:
@@ -413,6 +433,29 @@ class Dispatcher:
         self._closed = False
         self._caused_output_index: dict[str, dict[str, dict[str, Any]]] | None = None
         self._cancellation_index: dict[str, dict[str, Any]] | None = None
+        # MP-35: transitive causal truth projection, a rebuildable cache over
+        # the same bus snapshot family as the caused-output index. It is
+        # invalidated whenever this process observes/publishes a new fact so
+        # the transitive cone never goes stale inside one dispatcher run.
+        self._causal_truth: CausalTruth | None = None
+        # MP-31 liveness heartbeat. The emitter is deliberately passive: the
+        # poll loop and the runtime progress callback drive it, so heartbeats
+        # continue both in healthy idle periods and while a long job is
+        # actively progressing. Emission failures never propagate.
+        self.heartbeat = HeartbeatEmitter(
+            file_path=config.heartbeat_path,
+            interval_seconds=config.heartbeat_interval_seconds,
+            publisher=_LazyPublisherProxy(self),
+            now=now,
+            output=self._output,
+        )
+
+    def _heartbeat_progress(self) -> None:
+        """Runtime progress callback: heartbeat emission driven by session updates."""
+        try:
+            self.heartbeat.maybe_emit()
+        except Exception:
+            pass
 
     def log(self, event: str, **fields: Any) -> None:
         payload = {"time_unix": self._now(), "component": "actor-dispatcher", "event": event, **fields}
@@ -512,9 +555,26 @@ class Dispatcher:
             expected.update(INTAKE_VERDICT_TYPES)
         return expected
 
+    def _truth(self) -> CausalTruth:
+        """MP-35 transitive causal truth projection, initialized lazily per process.
+
+        Same rebuildable-cache discipline as the caused-output index: the bus
+        replay is the witness, this projection is derived memory. A dispatcher
+        restart re-reads the bus and rebuilds it identically. Initialization
+        deliberately shares the caused-output index's single bus scan so both
+        projections always derive from the same snapshot — never from two
+        scans straddling a bus mutation or a scan failure boundary.
+        """
+
+        self._caused_outputs()
+        assert self._causal_truth is not None
+        return self._causal_truth
+
     def _observe_bus_event(self, event: dict[str, Any]) -> None:
         """Fold one consumed/published caused output into the causal dedup index."""
 
+        if self._causal_truth is not None and isinstance(event, dict):
+            self._causal_truth.add(event)
         if self._caused_output_index is None or not isinstance(event, dict):
             return
         if event.get("type") not in self._caused_output_fact_types():
@@ -542,10 +602,12 @@ class Dispatcher:
         if self._caused_output_index is None:
             index: dict[str, dict[str, dict[str, Any]]] = {}
             scanned = self._scan_bus_events()
+            truth_documents: list[dict[str, Any]] = []
             for item in scanned:
                 document = getattr(item, "document", item)
                 if not isinstance(document, dict):
                     continue
+                truth_documents.append(document)
                 if document.get("type") not in self._caused_output_fact_types():
                     continue
                 causation = document.get("causationid")
@@ -563,6 +625,8 @@ class Dispatcher:
             # scan failure fails closed before either acceptance decision
             # happens — never silently treating work as uncancelled.
             self._cancellation_index = collect_cancellations(scanned)
+            if self._causal_truth is None:
+                self._causal_truth = CausalTruth(truth_documents)
         return self._caused_output_index
 
     def _outputs_caused_by_event_id(self, event_id: str) -> list[dict[str, Any]]:
@@ -706,6 +770,13 @@ class Dispatcher:
             same_causation = isinstance(causation, str) and same_uuid(str(existing.get("causationid", "")), causation)
             same_subject = isinstance(subject, str) and subject and existing.get("subject") == subject
             if same_causation or same_subject:
+                # Subject/causation folding is resolution-state-indifferent
+                # by design (MP-25): repeat escalation generations of one
+                # subject share the single intervention fact, and each
+                # human resolution of it is a separate bus fact binding the
+                # generation active at its publication time. Exactly-once
+                # publication across restarts therefore never depends on
+                # local state.
                 return existing, None, False
         metadata = self._publish_and_observe(request)
         return request, metadata, True
@@ -721,10 +792,23 @@ class Dispatcher:
         """
 
         interrupted = [record for record in self.store.records.values() if record.get("status") == "running"]
+        truth = self._truth()
         for record in interrupted:
             event_id = str(record["event_id"])
             outputs = self._outputs_caused_by_event_id(event_id)
             interventions = [event for event in outputs if event.get("type") == INTERVENTION_REQUESTED]
+            # MP-35 generation-correct binding: only an UNRESOLVED
+            # intervention is the active generation. Resolved historical
+            # interventions must never capture the reconciliation of a later
+            # interrupted generation — a resolution binds to the generation
+            # that was active when it was published, and misbinding it here
+            # would either resurrect closed work or strand live work.
+            active_interventions = []
+            for candidate in interventions:
+                candidate_id = candidate.get("id")
+                if isinstance(candidate_id, str) and not truth.resolutions_for(candidate_id):
+                    active_interventions.append(candidate)
+            interventions = active_interventions
             if interventions:
                 intervention = interventions[0]
                 self.store.update_record(
@@ -888,11 +972,54 @@ class Dispatcher:
             return None
         return document
 
+    @staticmethod
+    def _resolution_requests_redispatch(event: dict[str, Any]) -> bool:
+        """Whether a human resolution orders the original work re-driven.
+
+        Resolution payloads are human-authored free text plus an optional
+        chosen option. The intervention options the factory publishes always
+        pair a re-dispatch/re-entry choice with abandonment choices, so the
+        truthful discriminator is explicit abandonment language: a resolution
+        that does not mention abandonment in either field is an order to
+        re-drive the original work. An ABANDONED intervention is terminal —
+        its chain never redispatches regardless of what local records say.
+        """
+
+        data = event.get("data", {}) if isinstance(event.get("data"), dict) else {}
+        text = f"{data.get('chosen_option', '')} {data.get('resolution', '')}".lower()
+        return "abandon" not in text
+
+    def _intervention_terminal_resolution(self, intervention_id: str) -> dict[str, Any] | None:
+        """Latest resolution fact for one intervention request, from bus truth."""
+
+        truth = self._truth()
+        resolutions = truth.resolutions_for(intervention_id)
+        if not resolutions:
+            return None
+        return resolutions[-1][1]
+
     def handle_resolution(self, event: dict[str, Any]) -> bool:
         record = self.store.find_escalation_for_resolution(event)
         if record is None:
             return False
         redispatch_count = int(record.get("redispatch_count", 0)) + 1
+        if not self._resolution_requests_redispatch(event):
+            # Terminal abandonment: the chain closes, loudly, in place. No
+            # redispatch record is armed; reconciliation treats the resolved
+            # intervention as final truth for the chain.
+            self.store.update_record(
+                str(record["event_id"]),
+                status="abandoned",
+                intervention_request_id=record.get("intervention_request_id"),
+                last_failure=f"human intervention resolved as abandonment: {event.get('data', {}).get('resolution', '')[:200]}",
+            )
+            self.log(
+                "intervention-resolution-abandoned",
+                resolution_event_id=event["id"],
+                triggering_event_id=record["event_id"],
+                redispatch_count=redispatch_count,
+            )
+            return True
         self.store.clear_for_redispatch(record, now=self._now())
         self.log(
             "intervention-resolution-applied",
@@ -901,6 +1028,68 @@ class Dispatcher:
             redispatch_count=redispatch_count,
         )
         return True
+
+    def _terminal_chain_truth(self, triggering_event: dict[str, Any]) -> dict[str, Any] | None:
+        """MP-35 root-cause terminality witness for one triggering event.
+
+        Answers, purely from bus truth: is acting on this trigger already
+        decided history? Returns a terminal fact document plus a reason, or
+        None when the work legitimately remains incomplete. Covers the three
+        terminal families:
+
+        - merge completion anywhere in the transitive causal cone of the
+          trigger or its chain ancestors (zombie chain resurrection guard);
+        - an intervention escalation in the cone that is UNRESOLVED (the work
+          is already parked in front of a human; re-executing or re-escalating
+          duplicates it);
+        - an intervention escalation in the cone resolved as ABANDONMENT
+          (terminal closure; never redispatched by anyone).
+
+        A resolution that ordered re-dispatch is NOT terminal: the redispatch
+        path owns the fresh generation, and direct-causation dedup plus
+        per-generation verdict terminality govern it as before.
+        """
+
+        truth = self._truth()
+        event_id = str(triggering_event.get("id", ""))
+        if not event_id:
+            return None
+        cone_ids: set[str] = truth.transitive_descendants(event_id)
+        cone_ids.add(event_id)
+        for ancestor in truth.ancestors(event_id):
+            cone_ids.add(ancestor)
+            cone_ids.update(truth.transitive_descendants(ancestor))
+
+        # Merge terminality inside the full chain cone.
+        for document in truth.documents:
+            document_id = document.get("id")
+            if isinstance(document_id, str) and document_id in cone_ids and document.get("type") in MERGE_COMPLETED_TYPES:
+                return {"terminal_fact": document, "terminal_reason": "chain-already-merged"}
+
+        # Escalation truth inside the chain cone, in bus order.
+        interventions: list[dict[str, Any]] = []
+        for document in truth.documents:
+            document_id = document.get("id")
+            if (
+                isinstance(document_id, str)
+                and document_id in cone_ids
+                and document.get("type") == INTERVENTION_REQUESTED
+            ):
+                interventions.append(document)
+        # The newest escalation in the cone is the live state of the chain.
+        for intervention in reversed(interventions):
+            intervention_id = intervention.get("id")
+            if not isinstance(intervention_id, str):
+                continue
+            resolution = self._intervention_terminal_resolution(intervention_id)
+            if resolution is None:
+                return {"terminal_fact": intervention, "terminal_reason": "chain-escalation-unresolved"}
+            if not self._resolution_requests_redispatch(resolution):
+                return {"terminal_fact": resolution, "terminal_reason": "chain-escalation-abandoned"}
+            # Redispatch-approved resolutions open a fresh generation; keep
+            # scanning older interventions only for terminal evidence, then
+            # fall through to legitimate re-execution.
+        return None
 
     def handle_event(self, event: dict[str, Any]) -> str:
         # Initialize/observe the bus-derived causal output index before making
@@ -937,6 +1126,39 @@ class Dispatcher:
                 output_types=[str(output.get("type")) for output in existing_outputs],
             )
             return "deduplicated"
+        # MP-35 terminal chain truth: a trigger whose chain consequences are
+        # already bus reality (merged delivery, unresolved escalation, or
+        # abandoned resolution anywhere in the transitive causal cone) is
+        # folded, never re-executed — regardless of which intermediate fact
+        # causally carries the terminal proof.
+        terminal = self._terminal_chain_truth(event)
+        if terminal is not None:
+            terminal_fact = terminal["terminal_fact"]
+            self.log(
+                "trigger-folded-terminal-chain-truth",
+                event_id=event["id"],
+                event_type=event["type"],
+                actor=actor.catalog_identity,
+                terminal_reason=terminal["terminal_reason"],
+                terminal_fact_id=terminal_fact.get("id"),
+                terminal_fact_type=terminal_fact.get("type"),
+            )
+            # A merged chain is terminal regardless of the record's prior
+            # state: folding the record to succeeded is exactly what the
+            # execution-time merger already-merged path would conclude, so
+            # acceptance-time folding converges to the same terminal record
+            # instead of keeping dead scheduling state alive.
+            if str(terminal["terminal_reason"]) == "chain-already-merged":
+                existing_record = self.store.records.get(self.store.key_for_event(event))
+                if existing_record is not None and existing_record.get("status") not in {"succeeded", "escalated", "abandoned"}:
+                    self.store.update_record(
+                        str(existing_record["event_id"]),
+                        status="succeeded",
+                        completion_event_id=terminal_fact.get("id"),
+                        last_failure=None,
+                        already_integrated=True,
+                    )
+            return "deduplicated-terminal-chain"
         record, created = self.store.add_trigger(event, now=self._now())
         cancellation = self._cancellation_covering(event)
         if cancellation is not None and created:
@@ -1305,7 +1527,7 @@ class Dispatcher:
         if actor.gatekeeper is not None:
             return self._run_gatekeeper_lifecycle(actor, triggering_event, attempt=attempt)
         if actor.git is None:
-            return self.runtime.run_job(actor, triggering_event, attempt=attempt), None
+            return self.runtime.run_job(actor, triggering_event, attempt=attempt, progress_callback=self._heartbeat_progress), None
 
         correction = (record or {}).get("correction")
         event_key = str(triggering_event["id"])
@@ -1411,6 +1633,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -2122,6 +2345,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -2971,6 +3195,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -3204,6 +3429,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -3571,6 +3797,47 @@ class Dispatcher:
             raise DispatcherError(
                 f"catalog no longer contains an actor for persisted trigger type {triggering_event['type']!r}; failing closed"
             )
+        # MP-35 pre-execution terminal chain truth. This is the fold point
+        # for post-resolution redispatch and restart-resumed scheduling: a
+        # redispatch/retry must verify the original work is STILL incomplete
+        # before re-triggering. A chain whose delivery already merged, whose
+        # escalation is still unresolved, or whose intervention was abandoned
+        # is history — the record folds to its terminal status instead of
+        # re-executing zombie work. Genuinely incomplete work falls through
+        # and is re-driven exactly as before.
+        terminal = self._terminal_chain_truth(triggering_event)
+        if terminal is not None:
+            terminal_fact = terminal["terminal_fact"]
+            reason = str(terminal["terminal_reason"])
+            if reason == "chain-escalation-unresolved":
+                self.store.update_record(
+                    str(record["event_id"]),
+                    status="escalated",
+                    intervention_request_id=terminal_fact.get("id"),
+                    last_failure="chain escalation already exists on the bus; folded without re-execution",
+                )
+            elif reason == "chain-already-merged":
+                self.store.update_record(
+                    str(record["event_id"]),
+                    status="succeeded",
+                    completion_event_id=terminal_fact.get("id"),
+                    last_failure=None,
+                    already_integrated=True,
+                )
+            else:
+                self.store.update_record(
+                    str(record["event_id"]),
+                    status="abandoned",
+                    last_failure="chain intervention resolved as abandonment; folded without re-execution",
+                )
+            self.log(
+                "job-folded-terminal-chain-truth",
+                triggering_event_id=record["event_id"],
+                terminal_reason=reason,
+                terminal_fact_id=terminal_fact.get("id"),
+                terminal_fact_type=terminal_fact.get("type"),
+            )
+            return "folded-terminal-chain"
         attempt = int(record.get("attempts", 0)) + 1
         self.store.update_record(
             str(record["event_id"]),
@@ -3583,7 +3850,12 @@ class Dispatcher:
             attempt=attempt,
             actor=actor.catalog_identity,
         )
-        result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt, record=record)
+        self.heartbeat.note_job_started(f"{record['event_id']}-attempt-{attempt}")
+        try:
+            result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt, record=record)
+        finally:
+            self.heartbeat.note_job_finished()
+            self.heartbeat.maybe_emit()
         if (
             actor.merger is not None
             and isinstance(delivery_receipt, dict)
@@ -3761,12 +4033,20 @@ class Dispatcher:
             if error.code() == KafkaError._PARTITION_EOF:
                 return "partition-eof"
             raise DispatcherError(f"broker consumption failed closed: {error}")
+        try:
+            self.heartbeat.note_consumed(offset=message.offset())
+        except Exception:
+            pass
         return self.handle_kafka_message(message)
 
     def run_forever(self, *, stop: Callable[[], bool] | None = None) -> None:
         self.startup_validate()
+        # Emit immediately at startup: supervision must observe liveness from
+        # the first bounded window, not only after one full cadence.
+        self.heartbeat.maybe_emit(force=True)
         should_stop = stop or (lambda: False)
         while not should_stop():
+            self.heartbeat.maybe_emit()
             self.poll_once()
             self.process_one_due_job()
 

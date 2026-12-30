@@ -46,6 +46,46 @@ CONTAINER_REMOVE_TIMEOUT_SECONDS = 3.0
 TRANSPORT_TEARDOWN_TIMEOUT_SECONDS = 30.0
 STDERR_COLLECT_TIMEOUT_SECONDS = 1.0
 
+# Bounded checkpoint transcript retention (quadratic-rewrite fix; root cause
+# journal 20261228T231500Z Defect A). The checkpoint is operational recovery
+# state rewritten per session update: persisting the full wire transcript in
+# it made every rewrite O(N) in accumulated messages, i.e. O(N^2) total I/O
+# and serialization CPU per session. The transcript is debugging evidence,
+# not recovery state, so the checkpoint retains only a bounded tail of the
+# most recent entries — sufficient for live debugging — while the complete
+# transcript is written exactly once into the finalized job record.
+# Mechanically, serialized checkpoint size is then bounded by a constant
+# regardless of session length. 500 entries is order-of-hundreds of messages
+# of live debugging context, far above single digits.
+CHECKPOINT_TRANSCRIPT_TAIL_LIMIT = 500
+
+
+def _bounded_transcript(entries: list[Any]) -> list[Any]:
+    """Return the bounded tail of one transcript list for checkpoint writes."""
+
+    if len(entries) <= CHECKPOINT_TRANSCRIPT_TAIL_LIMIT:
+        return list(entries)
+    return list(entries[-CHECKPOINT_TRANSCRIPT_TAIL_LIMIT:])
+
+
+def _bounded_usage_accounting(accounting: dict[str, Any]) -> dict[str, Any]:
+    """Cap the raw usage-evidence lists inside one usage-accounting object.
+
+    Counts, token measurement, prompt-response usage, and the final native
+    cost report are the recovery/operational content and stay complete and
+    exact; only the raw per-update evidence lists (debugging evidence, same
+    classification as the wire transcript) are tail-bounded so checkpoint
+    size stays mechanically capped even when every session update carries
+    usage data.
+    """
+
+    bounded = dict(accounting)
+    for key in ("usage_updates", "native_cost_reports"):
+        entries = bounded.get(key)
+        if isinstance(entries, list) and len(entries) > CHECKPOINT_TRANSCRIPT_TAIL_LIMIT:
+            bounded[key] = list(entries[-CHECKPOINT_TRANSCRIPT_TAIL_LIMIT:])
+    return bounded
+
 
 class DockerUnavailableError(RuntimeError):
     """Docker cannot be used; dispatcher startup must fail closed."""
@@ -597,6 +637,7 @@ class AcpDockerRuntime:
         delivery: DeliveryContext | None = None,
         mediator_url: str | None = None,
         checkpoint: JobCheckpointWriter | None = None,
+        progress_callback: Any = None,
     ) -> dict[str, Any]:
         client = RecordingClient()
         protocol_messages: list[dict[str, Any]] = []
@@ -642,29 +683,53 @@ class AcpDockerRuntime:
         def write_checkpoint(stage: str, **fields: Any) -> None:
             if checkpoint is None:
                 return
-            payload = {
+            payload = checkpoint_payload()
+            payload.update(fields)
+            checkpoint.write(stage, **payload)
+
+        def checkpoint_payload() -> dict[str, Any]:
+            # Transcript fields are the bounded tail only: recovery-critical
+            # state (stage, error, exit code, docker command, session metadata,
+            # usage accounting, counts) stays complete per update, while the
+            # wire transcript — debugging evidence, not recovery state — is
+            # mechanically capped so per-write cost is constant in session
+            # length. The complete transcript is written exactly once into the
+            # finalized job record on every outcome path.
+            return {
                 "outcome": "running",
                 "exit_code": process.returncode if process is not None else None,
                 "error": failure,
                 "docker_command": [command, *args],
                 "protocol_result": protocol_result,
                 "acp_session_metadata": raw_metadata_capture.metadata(),
-                "usage_accounting": current_usage_accounting(),
+                "usage_accounting": _bounded_usage_accounting(current_usage_accounting()),
                 "protocol_message_count": len(protocol_messages),
                 "protocol_methods": [
                     str(message.get("message", {}).get("method", "response"))
-                    for message in protocol_messages
+                    for message in _bounded_transcript(protocol_messages)
                 ],
-                "protocol_exchanges": protocol_messages,
-                "session_updates": client.session_updates,
-                "permission_requests": client.permission_requests,
+                "protocol_exchanges": _bounded_transcript(protocol_messages),
+                "protocol_exchanges_truncated": len(protocol_messages) > CHECKPOINT_TRANSCRIPT_TAIL_LIMIT,
+                "session_updates": _bounded_transcript(client.session_updates),
+                "session_update_count": len(client.session_updates),
+                "session_updates_truncated": len(client.session_updates) > CHECKPOINT_TRANSCRIPT_TAIL_LIMIT,
+                "permission_requests": _bounded_transcript(client.permission_requests),
+                "permission_request_count": len(client.permission_requests),
                 "prompt_sha256": __import__("hashlib").sha256(prompt.encode("utf-8")).hexdigest(),
             }
-            payload.update(fields)
-            checkpoint.write(stage, **payload)
 
         write_checkpoint("acp-spawn-prepared")
-        client.checkpoint_callback = lambda: write_checkpoint("acp-session-progress")
+
+        def on_session_progress() -> None:
+            write_checkpoint("acp-session-progress")
+            if progress_callback is not None:
+                try:
+                    progress_callback()
+                except Exception:
+                    # Liveness reporting must never perturb the job itself.
+                    pass
+
+        client.checkpoint_callback = on_session_progress
         stderr_task: asyncio.Task[str] | None = None
         stderr_text = ""
         timed_out = False
@@ -892,6 +957,7 @@ class AcpDockerRuntime:
         delivery: DeliveryContext | None = None,
         mediator_url: str | None = None,
         job_id: str | None = None,
+        progress_callback: Any = None,
     ) -> JobResult:
         """Run exactly one ephemeral job and retain a structured local JSON log."""
 
@@ -919,6 +985,7 @@ class AcpDockerRuntime:
                     delivery=delivery,
                     mediator_url=mediator_url,
                     checkpoint=checkpoint,
+                    progress_callback=progress_callback,
                 )
             )
         except Exception as error:
@@ -953,7 +1020,23 @@ class AcpDockerRuntime:
             }
         )
         write_json_atomic(log_path, details, redact=delivery is not None, auth_mounts=actor.runtime.auth_mounts)
-        checkpoint.write("host-runtime-finalized", **details)
+        # The final job record above is the one-time home of the complete wire
+        # transcript (success and failure paths alike). The final checkpoint
+        # write must not re-serialize it: the checkpoint contract keeps only
+        # the bounded transcript tail, so this write stays constant-cost even
+        # after thousands of session updates.
+        final_checkpoint_fields = dict(details)
+        for transcript_field in ("protocol_exchanges", "session_updates", "permission_requests"):
+            entries = final_checkpoint_fields.get(transcript_field)
+            if isinstance(entries, list):
+                final_checkpoint_fields[transcript_field] = _bounded_transcript(entries)
+        methods = final_checkpoint_fields.get("protocol_methods")
+        if isinstance(methods, list) and len(methods) > CHECKPOINT_TRANSCRIPT_TAIL_LIMIT:
+            final_checkpoint_fields["protocol_methods"] = methods[-CHECKPOINT_TRANSCRIPT_TAIL_LIMIT:]
+        accounting = final_checkpoint_fields.get("usage_accounting")
+        if isinstance(accounting, dict):
+            final_checkpoint_fields["usage_accounting"] = _bounded_usage_accounting(accounting)
+        checkpoint.write("host-runtime-finalized", **final_checkpoint_fields)
         return JobResult(
             job_id=job_id,
             outcome=str(details["outcome"]),
