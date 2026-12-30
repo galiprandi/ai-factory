@@ -904,6 +904,79 @@ class Dispatcher:
                 triggering_event_id=event_id,
                 attempts=int(record.get("attempts", 0)),
             )
+        self.reconcile_stalled_escalations()
+
+    def reconcile_stalled_escalations(self) -> None:
+        """MP-36: escalated records whose intervention resolution was lost to an interruption.
+
+        ``handle_resolution`` is the only consumer of intervention.resolved facts. If
+        the dispatcher dies after a resolution lands on the bus but before it is
+        consumed, the escalated record parks forever: the resolution fact is bus
+        reality, never redelivered, and nothing re-arms the record. Restart
+        reconciliation therefore mechanically classifies every escalated record
+        against bus truth:
+
+        - intervention unresolved: legitimately parked before the human, no action;
+        - resolution already consumed (the durable ``consumed_resolution_id``
+          marker proves the live path applied it): no action — re-applying it
+          would undo escalation generations the consumed resolution legitimately
+          opened, because escalation subjects are shared across generations;
+        - an UNCONSUMED resolution orders abandonment: terminal fold;
+        - an UNCONSUMED resolution orders re-dispatch: re-arm through the
+          unchanged redispatch path, recording the consumption marker.
+
+        This closes the silent-stall hole correction-cycle records die through,
+        but it is chain-shape agnostic: gatekeeper, normal-chain, merger, and
+        correction escalations are all covered, because the hole is the lost
+        consumption boundary, not the record kind.
+        """
+
+        escalated = [record for record in self.store.records.values() if record.get("status") == "escalated"]
+        truth = self._truth()
+        for record in escalated:
+            request_id = record.get("intervention_request_id")
+            if not isinstance(request_id, str):
+                continue
+            resolutions = truth.resolutions_for(request_id)
+            if not resolutions:
+                continue
+            consumed_marker = record.get("consumed_resolution_id")
+            unconsumed = [
+                (position, candidate)
+                for position, candidate in resolutions
+                if not (isinstance(consumed_marker, str) and same_uuid(str(candidate.get("id", "")), consumed_marker))
+            ]
+            if not unconsumed:
+                continue
+            resolution = unconsumed[-1][1]
+            if not self._resolution_requests_redispatch(resolution):
+                self.store.update_record(
+                    str(record["event_id"]),
+                    status="abandoned",
+                    intervention_request_id=request_id,
+                    consumed_resolution_id=str(resolution.get("id")),
+                    last_failure=(
+                        "human intervention resolved as abandonment; resolution reconciled after dispatcher interruption: "
+                        f"{str(resolution.get('data', {}).get('resolution', ''))[:200]}"
+                    ),
+                )
+                self.log(
+                    "stalled-escalation-reconciled-abandoned",
+                    triggering_event_id=record["event_id"],
+                    intervention_request_id=request_id,
+                    resolution_event_id=resolution.get("id"),
+                    correction_cycle=(record.get("correction") or {}).get("cycle"),
+                )
+                continue
+            self.store.clear_for_redispatch(record, now=self._now(), consumed_resolution_id=str(resolution.get("id")))
+            self.log(
+                "stalled-escalation-redispatched-after-restart",
+                triggering_event_id=record["event_id"],
+                intervention_request_id=request_id,
+                resolution_event_id=resolution.get("id"),
+                correction_cycle=(record.get("correction") or {}).get("cycle"),
+                redispatch_count=int(record.get("redispatch_count", 0)),
+            )
 
     def startup_validate(self) -> None:
         # Catalog loading already happened in __init__. Docker is an explicit
@@ -1006,11 +1079,14 @@ class Dispatcher:
         if not self._resolution_requests_redispatch(event):
             # Terminal abandonment: the chain closes, loudly, in place. No
             # redispatch record is armed; reconciliation treats the resolved
-            # intervention as final truth for the chain.
+            # intervention as final truth for the chain. The consumed marker is
+            # still recorded: restart reconciliation must never re-apply a
+            # resolution the live processing path already folded.
             self.store.update_record(
                 str(record["event_id"]),
                 status="abandoned",
                 intervention_request_id=record.get("intervention_request_id"),
+                consumed_resolution_id=str(event["id"]),
                 last_failure=f"human intervention resolved as abandonment: {event.get('data', {}).get('resolution', '')[:200]}",
             )
             self.log(
@@ -1020,7 +1096,7 @@ class Dispatcher:
                 redispatch_count=redispatch_count,
             )
             return True
-        self.store.clear_for_redispatch(record, now=self._now())
+        self.store.clear_for_redispatch(record, now=self._now(), consumed_resolution_id=str(event["id"]))
         self.log(
             "intervention-resolution-applied",
             resolution_event_id=event["id"],
@@ -1261,20 +1337,53 @@ class Dispatcher:
             return "missing-expected-fact"
         return result.outcome
 
-    def publish_escalation(self, triggering_event: dict[str, Any], failure: str, log_paths: list[str]) -> dict[str, Any]:
+    def publish_escalation(
+        self,
+        triggering_event: dict[str, Any],
+        failure: str,
+        log_paths: list[str],
+        *,
+        record: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        # Correction-cycle records are keyed by the audit/merger fact whose id
+        # is the completion-scan causation, not by the pitch they re-drive.
+        # Keying the exhaustion escalation causation/subject by the retained
+        # pitch event would mismatch the record key in both directions: the
+        # record's intervention pointer could never resolve-match the request
+        # the dispatcher itself just published, and cross-cycle correction
+        # records reusing one pitch subject could share a single escalation
+        # fact across cycles. The record key is the correction-cycle
+        # identity; the correction context travels in the payload so the
+        # human sees branch, cycle, and audit causation.
+        correction = (record or {}).get("correction")
+        if correction is not None and record is not None:
+            causation_event = correction.get("causation_event") if isinstance(correction.get("causation_event"), dict) else None
+            escalation_cause = causation_event if causation_event is not None else triggering_event
+            escalation_key = str(record["event_id"])
+        else:
+            escalation_cause = triggering_event
+            escalation_key = str(triggering_event["id"])
+        context_lines = (
+            f"Dispatch record {escalation_key} driven by triggering event {triggering_event['id']} "
+            f"of type {triggering_event['type']} failed after three attempts. Final failure class: {failure}. "
+            f"Retained job logs: {', '.join(log_paths)}."
+        )
+        if correction is not None:
+            context_lines += (
+                f" This is a correction-cycle dispatch (cycle {correction.get('cycle')}, feedback kind "
+                f"{correction.get('feedback_kind', 'audit-reject')}) continuing branch {correction.get('branch')} "
+                f"from audit causation {correction.get('audit_event_id')}; the correction investment "
+                "is stranded until a human resolves this escalation."
+            )
         request = construct_event(
             type=INTERVENTION_REQUESTED,
             source=DISPATCHER_SOURCE,
             actor=DISPATCHER_ACTOR,
-            caused_by=triggering_event,
-            subject=f"dispatcher-retry-exhaustion/{triggering_event['id']}",
+            caused_by=escalation_cause,
+            subject=f"dispatcher-retry-exhaustion/{escalation_key}",
             data={
                 "summary": "Automated actor retries exhausted",
-                "context": (
-                    f"Triggering event {triggering_event['id']} of type {triggering_event['type']} "
-                    f"failed after three attempts. Final failure class: {failure}. "
-                    f"Retained job logs: {', '.join(log_paths)}."
-                ),
+                "context": context_lines,
                 "options": [
                     "approve re-dispatch of the original triggering event",
                     "abandon this work item",
@@ -3989,7 +4098,7 @@ class Dispatcher:
             current_log = str(result.log_path)
             if current_log not in log_paths:
                 log_paths.append(current_log)
-            request = self.publish_escalation(triggering_event, failure, log_paths)
+            request = self.publish_escalation(triggering_event, failure, log_paths, record=record)
             self.store.update_record(
                 str(record["event_id"]),
                 status="escalated",
