@@ -96,6 +96,12 @@ from ai_factory_runtime.merger import (
 from ai_factory_runtime.routing import RoutingBlockError, parse_routing_block
 from ai_factory_runtime.runtime import AcpDockerRuntime, JobResult, check_docker_available, write_json_atomic
 from ai_factory_runtime.store import DispatcherStore, normalize_event_id, same_uuid
+from ai_factory_events.cancellation import (
+    CANCELLATION_APPLIED_TYPE,
+    CANCELLATION_REQUESTED_TYPE,
+    cancellation_for_event,
+    collect_cancellations,
+)
 
 DISPATCHER_SOURCE = "urn:ai-factory:producer:actor-dispatcher"
 DISPATCHER_ACTOR = "urn:ai-factory:actor:dispatcher"
@@ -426,6 +432,7 @@ class Dispatcher:
         self._assigned_at_end = False
         self._closed = False
         self._caused_output_index: dict[str, dict[str, dict[str, Any]]] | None = None
+        self._cancellation_index: dict[str, dict[str, Any]] | None = None
         # MP-35: transitive causal truth projection, a rebuildable cache over
         # the same bus snapshot family as the caused-output index. It is
         # invalidated whenever this process observes/publishes a new fact so
@@ -613,6 +620,11 @@ class Dispatcher:
                     continue
                 index.setdefault(key, {})[event_id] = document
             self._caused_output_index = index
+            # The same single replay pass seeds the cancellation projection:
+            # both indexes are bus-derived from one consistent scan, and a
+            # scan failure fails closed before either acceptance decision
+            # happens — never silently treating work as uncancelled.
+            self._cancellation_index = collect_cancellations(scanned)
             if self._causal_truth is None:
                 self._causal_truth = CausalTruth(truth_documents)
         return self._caused_output_index
@@ -628,6 +640,102 @@ class Dispatcher:
         metadata = self.publisher.publish(event)
         self._observe_bus_event(event)
         return metadata
+
+    def _observe_cancellation(self, event: dict[str, Any]) -> None:
+        """Fold one cancellation fact into the cancellation index."""
+
+        if self._cancellation_index is None or not isinstance(event, dict):
+            return
+        if event.get("type") != CANCELLATION_REQUESTED_TYPE:
+            return
+        from ai_factory_events.cancellation import is_operator_cancellation, canonical_uuid
+
+        if not is_operator_cancellation(event):
+            return
+        work_id = canonical_uuid(event["data"]["work_id"])
+        if work_id is not None and work_id not in self._cancellation_index:
+            self._cancellation_index[work_id] = event
+
+    def _cancellations(self) -> dict[str, dict[str, Any]]:
+        """Bus-derived operator cancellation index, replay-derived like the
+        causal output index: initialized once per process from a full scan,
+        then maintained from facts flowing through this consumer."""
+
+        if self._cancellation_index is None:
+            scanned = self._scan_bus_events()
+            self._cancellation_index = collect_cancellations(scanned)
+        return self._cancellation_index
+
+    def _refresh_cancellations(self) -> None:
+        """Re-scan cancellation truth at a boundary decision point.
+
+        Cancellation checks must not go stale between the consume loop and
+        the serialized job boundary: a cancellation published while a job was
+        running is bus truth at the chain-progression boundary even when this
+        process has not consumed it yet. Facts are immutable and additive, so
+        refreshing is a pure union over what is already indexed."""
+
+        scanned = self._scan_bus_events()
+        fresh = collect_cancellations(scanned)
+        index = self._cancellations()
+        for work_id, event in fresh.items():
+            index.setdefault(work_id, event)
+
+    def _cancellation_covering(self, event: dict[str, Any]) -> dict[str, Any] | None:
+        return cancellation_for_event(event, self._cancellations())
+
+    def _publish_cancellation_applied_once(
+        self, cancellation: dict[str, Any], *, boundary: str
+    ) -> tuple[dict[str, Any], bool]:
+        """Publish the terminal operator-cancelled fact at most once per chain.
+
+        Idempotence is bus-derived: a scan of existing applied facts caused by
+        the same cancellation suppresses duplicates across restarts. Returns
+        ``(event, created)``.
+        """
+
+        for item in self._scan_bus_events():
+            document = getattr(item, "document", item)
+            if (
+                isinstance(document, dict)
+                and document.get("type") == CANCELLATION_APPLIED_TYPE
+                and isinstance(document.get("causationid"), str)
+                and same_uuid(str(document["causationid"]), str(cancellation["id"]))
+            ):
+                return document, False
+        work_id = str(cancellation["data"]["work_id"])
+        event = construct_event(
+            type=CANCELLATION_APPLIED_TYPE,
+            source=DISPATCHER_SOURCE,
+            actor=DISPATCHER_ACTOR,
+            caused_by=cancellation,
+            subject=f"work-cancellation/{work_id}",
+            data={"work_id": work_id, "boundary": boundary},
+        )
+        self._publish_and_observe(event)
+        return event, True
+
+    def _apply_cancellation_terminal(
+        self, record: dict[str, Any], cancellation: dict[str, Any], *, boundary: str
+    ) -> str:
+        """Record the operator-cancelled terminal state for one dispatch record."""
+
+        applied, created = self._publish_cancellation_applied_once(cancellation, boundary=boundary)
+        self.store.update_record(
+            str(record["event_id"]),
+            status="cancelled",
+            last_failure=None,
+            cancellation_event_id=cancellation["id"],
+        )
+        self.log(
+            "job-cancelled-terminal",
+            triggering_event_id=record["event_id"],
+            cancellation_event_id=cancellation["id"],
+            cancellation_applied_event_id=applied["id"],
+            cancellation_applied_created=created,
+            boundary=boundary,
+        )
+        return "cancelled"
 
     def publish_intervention_event_once(self, request: dict[str, Any]) -> tuple[dict[str, Any], Any | None, bool]:
         """Publish an intervention unless one already exists for its causation.
@@ -989,6 +1097,9 @@ class Dispatcher:
         # fails closed rather than risking replay duplication.
         self._caused_outputs()
         self._observe_bus_event(event)
+        self._observe_cancellation(event)
+        if event["type"] == CANCELLATION_REQUESTED_TYPE:
+            return "cancellation-observed"
         if event["type"] == INTERVENTION_RESOLVED:
             return "resolution-applied" if self.handle_resolution(event) else "resolution-unmatched"
 
@@ -1049,6 +1160,13 @@ class Dispatcher:
                     )
             return "deduplicated-terminal-chain"
         record, created = self.store.add_trigger(event, now=self._now())
+        cancellation = self._cancellation_covering(event)
+        if cancellation is not None and created:
+            # Operator cancellation predates dispatch of this trigger: the
+            # work never launches. The terminal cancelled state is recorded
+            # through the machinery-applied fact at the pre-launch boundary.
+            self._apply_cancellation_terminal(record, cancellation, boundary="pre-launch")
+            return "cancelled"
         self.log(
             "trigger-accepted" if created else "trigger-deduplicated",
             event_id=event["id"],
@@ -1068,7 +1186,7 @@ class Dispatcher:
         # can be committed immediately. If a crash lands in the narrow
         # store-written/commit-missing window, redelivery is folded into the
         # same dedup record rather than becoming independent duplicate work.
-        if outcome in {"accepted", "deduplicated", "type-unmatched", "caused-fact-ignored", "resolution-applied", "resolution-unmatched"}:
+        if outcome in {"accepted", "deduplicated", "type-unmatched", "caused-fact-ignored", "resolution-applied", "resolution-unmatched", "cancellation-observed", "cancelled"}:
             self.commit_message(message)
         return outcome
 
@@ -3668,6 +3786,12 @@ class Dispatcher:
 
     def execute_record(self, record: dict[str, Any]) -> str:
         triggering_event = record["triggering_event"]
+        cancellation = self._cancellation_covering(triggering_event)
+        if cancellation is not None:
+            # Boundary check within the trigger-evaluation decision point: an
+            # operator-cancelled chain never launches further jobs, whether the
+            # cancellation predates the first launch or arrived mid-chain.
+            return self._apply_cancellation_terminal(record, cancellation, boundary="pre-launch")
         actor = self.catalog.actor_for_type(triggering_event["type"])
         if actor is None:
             raise DispatcherError(
@@ -3759,6 +3883,18 @@ class Dispatcher:
             except Exception as error:
                 verification_error = f"completion verification failed closed: {type(error).__name__}: {error}"
         if job_execution_succeeded(result) and completion is not None:
+            self._refresh_cancellations()
+            post_completion_cancellation = self._cancellation_covering(triggering_event)
+            if post_completion_cancellation is not None:
+                # Chain-progression boundary: the running job completed its
+                # boundary naturally (never killed mid-execution), its output
+                # fact is bus truth, but the chain does not continue. The
+                # completion fact carries no downstream consequence: audit
+                # triggers and gatekeeper transpositions are suppressed because
+                # the terminal state is operator-cancelled.
+                return self._apply_cancellation_terminal(
+                    record, post_completion_cancellation, boundary="chain-progression"
+                )
             gatekeeper_outcome: dict[str, Any] | None = None
             if actor.gatekeeper is not None:
                 gatekeeper_outcome = self._apply_gatekeeper_outcome(triggering_event, completion, actor)

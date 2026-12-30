@@ -1,0 +1,16 @@
+{
+  "specversion": "1.0",
+  "id": "55555555-6666-4777-8888-999999999999",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.work_cancellation.requested.v1",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:work_cancellation.requested.v1",
+  "actor": "urn:ai-factory:actor:operator.contract-fixture",
+  "correlationid": "55555555-6666-4777-8888-999999999999",
+  "subject": "work-cancellation/contract-fixture",
+  "data": {
+    "work_id": "44444444-5555-4666-8777-888888888888",
+    "reason": "Submission superseded by sharper re-entry; operator withdraws this work."
+  }
+}

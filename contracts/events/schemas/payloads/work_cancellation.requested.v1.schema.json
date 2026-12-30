@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:work_cancellation.requested.v1",
+  "title": "work_cancellation.requested v1 payload",
+  "description": "Strict payload contract for operator cancellation of in-flight or not-yet-started work. The cancellation is keyed by the work identifier: the intake submission event id, the chain correlation root id, or the reactor registration event id. Cancellation facts are operator-only, idempotent, and irreversible; running jobs are never killed mid-execution and the factory honors cancellation at defined boundaries only.",
+  "type": "object",
+  "required": [
+    "work_id",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "work_id": {
+      "description": "UUID of the work to cancel: an intake submission event id, a chain correlation root id, or a reactor registration event id.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "reason": {
+      "description": "Human-readable operator cancellation reason.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
