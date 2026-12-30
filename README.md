@@ -34,6 +34,48 @@ MP-26 migrates the operational default ACP harness for builder, auditor, merger,
 
 MP-28 adds the deterministic event-driven Reactor: a persistent control-plane service that holds submitted work outside the intake path until declared dependencies reach terminal merge completion, then releases that work as a contract-valid `intake.submitted` fact into the unchanged gatekeeper → builder → auditor → merger chain. Dependency release is the first exposed use case of a deliberately general deterministic automation core (declarative triggers, typed actions); it contains no LLM, no stochastic judgment, no timeouts or rescue policies, and no arbitrary external side effects. Kafka remains truth; the Reactor's state is a rebuildable projection, and restart/replay reconciliation scans the bus before any publication so ordinary restarts cannot duplicate releases or intake submissions.
 
+MP-31 makes factory silence mechanically detectable: the dispatcher emits a periodic liveness heartbeat through two independent paths — a contract-valid `ai_factory.liveness.heartbeat.v1` bus event and a local atomic state file (`.factory/dispatcher-state/heartbeat.json`) that survives bus-independent failure modes — in both idle and busy states, so heartbeat absence within a bounded window is itself observable evidence of factory death. A persistent liveness supervisor (`scripts/events/liveness_supervisor.py`) watches the local file on a bounded staleness window and alerts the operator through the existing human-intervention contract with per-episode dedup: exactly one `human_intervention.requested` fact per silence episode, exactly one caused `human_intervention.resolved` fact when heartbeats resume. Detection and alerting only — the supervisor never restarts, kills, or otherwise remediates anything.
+
+## MP-31 factory liveness heartbeat and supervision
+
+### Operating the liveness supervisor
+
+The supervisor is operator-enabled infrastructure, following the same custody
+pattern as the dispatcher and reactor watcher scaffolds: the repository ships
+the script and a systemd user unit **template** (`deploy/ai-factory-liveness-watch.service`);
+installing and enabling it is a deliberate operator act.
+
+```sh
+# 1. copy the unit template and edit WorkingDirectory / broker configuration
+mkdir -p ~/.config/systemd/user
+cp deploy/ai-factory-liveness-watch.service ~/.config/systemd/user/
+$EDITOR ~/.config/systemd/user/ai-factory-liveness-watch.service
+
+# 2. enable persistent custody
+systemctl --user daemon-reload
+systemctl --user enable --now ai-factory-liveness-watch.service
+# optionally survive logout: loginctl enable-linger "$USER"
+```
+
+The supervisor consumes only the LOCAL heartbeat file — never the bus — so the
+monitored signal does not depend solely on the infrastructure whose death it
+must detect. Its sole bus use is publishing the alert facts themselves. The
+dispatcher heartbeat defaults are a 30s cadence (`--heartbeat-interval-seconds`)
+and the `.factory/dispatcher-state/heartbeat.json` file path
+(`--heartbeat-path`); the supervisor defaults to a 120s staleness window
+(`--stale-seconds`) checked every 15s (`--check-seconds`). An idle-but-healthy
+factory heartbeats normally: `status` is `idle` with no active job, and silence
+means no heartbeat file update at all — never mere lack of work.
+
+Manual operation without systemd (smoke topic or single-instance testing):
+
+```sh
+python3 scripts/events/liveness_supervisor.py run \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
+  --heartbeat-file .factory/dispatcher-state/heartbeat.json \
+  --stale-seconds 120 --check-seconds 15
+```
+
 ## MP-28 event-driven Reactor
 
 ### What the Reactor is (and is not)
