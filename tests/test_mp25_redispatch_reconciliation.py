@@ -80,7 +80,7 @@ class SequencedSemanticRuntime:
         self.artifacts = list(artifacts)
         self.calls = []
 
-    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None, progress_callback=None):
         self.calls.append({"attempt": attempt, "job_id": job_id})
         artifact = self.artifacts[min(len(self.calls), len(self.artifacts)) - 1]
         (delivery.workdir / VERDICT_FILENAME).write_text(json.dumps(artifact), encoding="utf-8")
