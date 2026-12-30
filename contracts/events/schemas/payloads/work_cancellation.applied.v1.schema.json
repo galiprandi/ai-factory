@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:work_cancellation.applied.v1",
+  "title": "work_cancellation.applied v1 payload",
+  "description": "Strict payload contract recording that the factory machinery applied an operator cancellation at a defined boundary: the chain will not launch or continue, and this fact is the terminal operator-cancelled state for the work. Running jobs already in flight complete their current boundary naturally, but their outputs do not propagate the chain.",
+  "type": "object",
+  "required": [
+    "work_id",
+    "boundary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "work_id": {
+      "description": "UUID of the cancelled work, copied exactly from the cancellation request.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "boundary": {
+      "description": "Boundary at which the cancellation was applied.",
+      "type": "string",
+      "enum": [
+        "pre-launch",
+        "chain-progression",
+        "reactor-release"
+      ]
+    }
+  }
+}

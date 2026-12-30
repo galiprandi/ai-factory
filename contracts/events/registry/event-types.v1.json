@@ -124,6 +124,22 @@
       "purpose": "Record loud deterministic Reactor rejection of an invalid work registration."
     },
     {
+      "type": "ai_factory.work_cancellation.requested.v1",
+      "dataschema": "urn:ai-factory:schema:work_cancellation.requested.v1",
+      "payload_schema_file": "schemas/payloads/work_cancellation.requested.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record an operator's truthful withdrawal of submitted or in-flight work, keyed by the work identifier; idempotent and irreversible."
+    },
+    {
+      "type": "ai_factory.work_cancellation.applied.v1",
+      "dataschema": "urn:ai-factory:schema:work_cancellation.applied.v1",
+      "payload_schema_file": "schemas/payloads/work_cancellation.applied.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record factory machinery applying an operator cancellation at a defined boundary as the terminal operator-cancelled state of the work."
+    },
+    {
       "type": "ai_factory.reactor.work_released.v1",
       "dataschema": "urn:ai-factory:schema:reactor.work_released.v1",
       "payload_schema_file": "schemas/payloads/reactor.work_released.v1.schema.json",
