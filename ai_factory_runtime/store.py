@@ -169,8 +169,22 @@ class DispatcherStore:
                 return record
         return None
 
-    def clear_for_redispatch(self, record: dict[str, Any], *, now: float | None = None) -> dict[str, Any]:
-        """Clear retry/dedup terminal state so the retained original trigger can dispatch again."""
+    def clear_for_redispatch(
+        self,
+        record: dict[str, Any],
+        *,
+        now: float | None = None,
+        consumed_resolution_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Clear retry/dedup terminal state so the retained original trigger can dispatch again.
+
+        ``consumed_resolution_id`` durably records which resolution fact armed
+        this redispatch generation. Resolution subjects are shared across
+        escalation generations by design, so restart reconciliation needs the
+        consumption marker to distinguish a resolution already consumed by the
+        live processing path from one that was never consumed because the
+        dispatcher died first.
+        """
 
         moment = time.time() if now is None else now
         return self.update_record(
@@ -181,4 +195,5 @@ class DispatcherStore:
             intervention_request_id=None,
             last_failure=None,
             redispatch_count=int(record.get("redispatch_count", 0)) + 1,
+            consumed_resolution_id=consumed_resolution_id,
         )
