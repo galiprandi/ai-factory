@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:liveness.heartbeat.v1",
+  "title": "Factory liveness heartbeat v1 payload",
+  "description": "Payload for the dispatcher liveness heartbeat. The heartbeat is emitted periodically in both idle and busy states so that the absence of heartbeats within a bounded window is itself observable evidence of factory death. It carries liveness-relevant operational facts only; it is not a work event and never causes work.",
+  "type": "object",
+  "required": [
+    "component",
+    "emitted_at_unix",
+    "status"
+  ],
+  "properties": {
+    "component": {
+      "description": "Liveness-monitored component identity. Currently always actor-dispatcher.",
+      "type": "string",
+      "minLength": 1
+    },
+    "emitted_at_unix": {
+      "description": "Heartbeat emission time as seconds since the Unix epoch.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "status": {
+      "description": "Dispatcher operating state: idle (no active job, healthy) or busy (executing a job).",
+      "type": "string",
+      "enum": ["idle", "busy"]
+    },
+    "active_job_id": {
+      "description": "Job identifier currently in execution, when the dispatcher is busy.",
+      "type": ["string", "null"]
+    },
+    "active_job_started_at_unix": {
+      "description": "Start time of the currently active job as seconds since the Unix epoch, when the dispatcher is busy.",
+      "type": ["number", "null"]
+    },
+    "last_consumed_offset": {
+      "description": "Last consumed Kafka offset on the monitored topic partition set, when known.",
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "last_consumed_at_unix": {
+      "description": "Time of the last consumed bus event as seconds since the Unix epoch, when known.",
+      "type": ["number", "null"]
+    },
+    "jobs_completed_in_window": {
+      "description": "Number of jobs that reached a terminal dispatcher outcome in the emission window since the previous heartbeat.",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}

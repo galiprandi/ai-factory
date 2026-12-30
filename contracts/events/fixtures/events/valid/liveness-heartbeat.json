@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "22222222-3333-4444-8555-666666666666",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.liveness.heartbeat.v1",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:liveness.heartbeat.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "22222222-3333-4444-8555-666666666666",
+  "subject": "liveness/actor-dispatcher",
+  "data": {
+    "component": "actor-dispatcher",
+    "emitted_at_unix": 1767227045.0,
+    "status": "busy",
+    "active_job_id": "11111111-2222-4333-8444-555555555555-attempt-1-deadbeef",
+    "active_job_started_at_unix": 1767227000.0,
+    "last_consumed_offset": 41,
+    "last_consumed_at_unix": 1767227001.0,
+    "jobs_completed_in_window": 0
+  }
+}
