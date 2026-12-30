@@ -37,6 +37,11 @@ from typing import Any
 from confluent_kafka import Consumer, KafkaError, TopicPartition
 
 from ai_factory_events import Contract, EventPublisher, construct_event, validate_event
+from ai_factory_events.cancellation import (
+    CANCELLATION_APPLIED_TYPE,
+    CANCELLATION_REQUESTED_TYPE,
+    collect_cancellations,
+)
 from ai_factory_events.consumption import replay_events
 from ai_factory_events.errors import EventPublishError, EventValidationError
 from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC, SMOKE_TOPIC
@@ -142,10 +147,15 @@ class RegistrationState:
     release_event: dict[str, Any] | None = None
     satisfied_triggers: frozenset[str] = frozenset()
     satisfying_trigger_events: tuple[str, ...] = ()
+    cancellation_event: dict[str, Any] | None = None
 
     @property
     def registration_id(self) -> str:
         return str(self.registration["id"])
+
+    @property
+    def cancelled(self) -> bool:
+        return self.cancellation_event is not None
 
     @property
     def status(self) -> str:
@@ -153,6 +163,8 @@ class RegistrationState:
             return "rejected"
         if self.release_event is not None:
             return "released"
+        if self.cancellation_event is not None:
+            return "cancelled"
         if self.accepted_event is not None or self.evaluation.accepted:
             return "held"
         return "seen"
@@ -432,6 +444,7 @@ def build_projection(documents: list[dict[str, Any]]) -> dict[str, RegistrationS
         facts_by_causation.setdefault(normalized, []).append(document)
 
     merge_satisfaction = terminal_merge_satisfactions(ordered)
+    cancellations = collect_cancellations(ordered)
     states: dict[str, RegistrationState] = {}
     dependency_edges: dict[str, tuple[str, ...]] = {}
     for document in ordered:
@@ -504,6 +517,7 @@ def build_projection(documents: list[dict[str, Any]]) -> dict[str, RegistrationS
             release_event=release_event,
             satisfied_triggers=frozenset(satisfied),
             satisfying_trigger_events=tuple(trigger_events),
+            cancellation_event=cancellations.get(registration_id),
         )
         states[registration_id] = state
     return states
@@ -518,6 +532,11 @@ def select_release_plans(states: dict[str, RegistrationState]) -> list[ReleasePl
         if not state.evaluation.accepted or state.evaluation.rule is None:
             continue
         if state.release_event is not None:
+            continue
+        if state.cancelled:
+            # Operator-cancelled registrations are never released, whether the
+            # cancellation predates dependency satisfaction or arrives after
+            # it. Cancellation is irreversible; the hold is terminal.
             continue
         if state.accepted_event is None:
             # Bus-order invariant: acceptance precedes release. A registration
@@ -970,6 +989,48 @@ class Reactor:
                 republished_missing = True
             if republished_missing:
                 continue
+            # Record terminal operator-cancelled state for unreleased
+            # cancelled registrations exactly once per cancellation, before
+            # any release selection. Released work is not re-labelled here:
+            # cancellation of already-released work is chain business and the
+            # dispatcher applies it at chain boundaries.
+            cancellation_applied_ids = {
+                normalize_event_id(document["causationid"])
+                for document in self._documents
+                if isinstance(document, dict)
+                and document.get("type") == CANCELLATION_APPLIED_TYPE
+                and isinstance(document.get("causationid"), str)
+                and _is_uuid(document.get("causationid"))
+            }
+            published_cancellation_record = False
+            for key in sorted(states):
+                state = states[key]
+                if not state.cancelled or state.release_event is not None:
+                    continue
+                cancellation = state.cancellation_event
+                if normalize_event_id(cancellation["id"]) in cancellation_applied_ids:
+                    continue
+                applied = construct_event(
+                    type=CANCELLATION_APPLIED_TYPE,
+                    source=REACTOR_SOURCE,
+                    actor=REACTOR_ACTOR,
+                    caused_by=cancellation,
+                    subject=f"work-cancellation/{cancellation['data']['work_id']}",
+                    data={
+                        "work_id": str(cancellation["data"]["work_id"]),
+                        "boundary": "reactor-release",
+                    },
+                )
+                self._publish_and_observe(applied)
+                self.log(
+                    "registration-cancelled-terminal",
+                    registration_id=state.registration_id,
+                    cancellation_event_id=cancellation["id"],
+                    cancellation_applied_event_id=applied["id"],
+                )
+                published_cancellation_record = True
+            if published_cancellation_record:
+                continue
             plans = select_release_plans(states)
             if not plans:
                 return released
@@ -1008,6 +1069,9 @@ class Reactor:
         self.observe(event)
         if event.get("type") == REACTOR_WORK_REGISTERED:
             return self.process_registration(event)
+        if event.get("type") == CANCELLATION_REQUESTED_TYPE:
+            self.evaluate_releases()
+            return "cancellation-applied"
         if event.get("type") in MERGE_COMPLETED_TYPES or event.get("type") in REACTOR_FACT_TYPES:
             self.evaluate_releases()
             return "release-evaluated"

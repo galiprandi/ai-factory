@@ -34,6 +34,8 @@ MP-26 migrates the operational default ACP harness for builder, auditor, merger,
 
 MP-28 adds the deterministic event-driven Reactor: a persistent control-plane service that holds submitted work outside the intake path until declared dependencies reach terminal merge completion, then releases that work as a contract-valid `intake.submitted` fact into the unchanged gatekeeper → builder → auditor → merger chain. Dependency release is the first exposed use case of a deliberately general deterministic automation core (declarative triggers, typed actions); it contains no LLM, no stochastic judgment, no timeouts or rescue policies, and no arbitrary external side effects. Kafka remains truth; the Reactor's state is a rebuildable projection, and restart/replay reconciliation scans the bus before any publication so ordinary restarts cannot duplicate releases or intake submissions.
 
+MP-32 adds operator cancellation semantics: a contract-valid, operator-only `work_cancellation.requested` fact keyed by work identifier truthfully withdraws submitted or in-flight work at defined machinery boundaries — never launching cancelled triggers, never continuing cancelled chains after the running job completes its boundary, never releasing cancelled registrations, and never killing a job mid-execution. Cancellation is idempotent and irreversible; the machinery-applied terminal fact records the boundary at which the withdrawal was honored.
+
 ## MP-28 event-driven Reactor
 
 ### What the Reactor is (and is not)
@@ -111,6 +113,41 @@ The Reactor operates against the operational topic (`ai-factory.events.v1`) or t
 ### Explicitly not implemented in MP-28
 
 Webhooks, notifications, dynamic actor manifests, dashboards/graph visualization, actor galleries, batch aliases, dependency timeouts, arbitrary custom automation-rule authoring, and arbitrary external side effects are future increments. The v1 public surface is dependency-generated rules only.
+
+## MP-32 operator cancellation — truthful withdrawal of in-flight work
+
+MP-32 adds the factory's operator-only terminal control for healthy-but-unwanted work: the `ai_factory.work_cancellation.requested.v1` fact. An operator can withdraw a submission before it starts, a chain mid-flight, or reactor-registered work before release. Cancellation is **idempotent**, **irreversible** (re-submission is always possible as new work), and honored at defined boundaries only — the factory never kills a running job mid-execution.
+
+### Semantics
+
+- **Keyed by work identifier**: the cancellation payload carries `work_id` — the intake submission event id, the chain correlation root id, or the reactor registration event id — plus a human-readable `reason`.
+- **Operator-only actor discipline**: only facts whose `actor` carries the `urn:ai-factory:actor:operator` identity prefix count as cancellations. Machine actors can never validly cancel work; non-operator facts of the type are inert in every projection.
+- **Before job launch**: a trigger whose chain is cancelled never launches; the machinery records the terminal operator-cancelled state through a `work_cancellation.applied.v1` fact with boundary `pre-launch`.
+- **Between chain steps**: when a running job completes, its output fact is bus truth — but the chain does not continue. The terminal state is recorded with boundary `chain-progression`, and no downstream consequence (audit dispatch, gatekeeper transposition) propagates.
+- **Never mid-job**: running jobs complete their current job boundary naturally. The operator already has raw docker access if a true emergency kill is needed; the factory semantics stay boundary-clean.
+- **Reactor**: a cancelled registration is never released — even when its dependencies later become satisfied — and the terminal state is recorded with boundary `reactor-release`. Work already released before the cancellation follows ordinary chain cancellation in the dispatcher.
+- **Merged work stays merged**: cancellation stops propagation, never history. No already-published fact is edited or negated.
+
+### Operator procedure
+
+Publish the cancellation fact through the domain-agnostic CLI publish path. Example payload file:
+
+```json
+{
+  "work_id": "<intake submission id | chain correlation id | registration id>",
+  "reason": "superseded by sharper re-entry"
+}
+```
+
+```sh
+python3 scripts/events/event_cli.py publish \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
+  --type ai_factory.work_cancellation.requested.v1 \
+  --actor operator.<your-operator-identity> \
+  --data-file cancellation.json
+```
+
+The machinery-applied `work_cancellation.applied.v1` fact — caused by the cancellation and carrying the same `work_id` plus the boundary at which it was applied — is the queryable terminal evidence that the factory honored the withdrawal. Duplicate cancellation facts are harmless: exactly one applied fact is ever recorded per cancellation.
 
 ## MP-26 goose operational harness
 
