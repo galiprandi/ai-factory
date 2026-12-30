@@ -1,0 +1,38 @@
+# MP-31 factory liveness supervisor — systemd user unit TEMPLATE.
+#
+# Operator enablement is deliberate and manual: repository custody ends here,
+# the bootstrap root stays with the operator by design (same custody pattern
+# as the dispatcher/reactor watcher scaffolds). To enable:
+#
+#   1. Copy this unit to ~/.config/systemd/user/ai-factory-liveness-watch.service
+#   2. Edit the Environment/WorkingDirectory lines below for the deployment
+#      (repository checkout path, broker bootstrap servers).
+#   3. systemctl --user daemon-reload
+#   4. systemctl --user enable --now ai-factory-liveness-watch.service
+#   5. Optionally: loginctl enable-linger "$USER" so supervision survives logout.
+#
+# The unit restarts the supervisor process when it dies (process custody).
+# It never restarts or otherwise mutates the dispatcher or the broker: this
+# supervisor is detection-and-alert only by pitch design.
+
+[Unit]
+Description=AI factory liveness supervisor (heartbeat staleness detection and operator alerting)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# EDIT for the deployment: absolute path of the ai-factory repository checkout.
+WorkingDirectory=/home/operator/ai-factory
+# EDIT for the deployment: explicit broker bootstrap configuration.
+Environment=AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS=lenovo.local:9092
+ExecStart=%h/ai-factory/.venv/bin/python scripts/events/liveness_supervisor.py run \
+  --heartbeat-file .factory/dispatcher-state/heartbeat.json \
+  --state-file .factory/dispatcher-state/liveness-supervisor-state.json \
+  --stale-seconds 120 \
+  --check-seconds 15
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,21 @@
+{
+  "demonstration": "mp31-simulated-silence-offline",
+  "phases": [
+    {
+      "alerts": 0,
+      "phase": "healthy-heartbeating-factory"
+    },
+    {
+      "intervention_count": 1,
+      "intervention_valid": true,
+      "phase": "simulated-silence-five-supervision-cycles",
+      "summary": "Factory silence detected: dispatcher heartbeat is stale"
+    },
+    {
+      "phase": "heartbeat-recovery",
+      "resolution_caused_by_intervention": true,
+      "resolution_count": 1
+    }
+  ],
+  "verdict": true
+}

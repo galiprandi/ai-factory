@@ -637,6 +637,7 @@ class AcpDockerRuntime:
         delivery: DeliveryContext | None = None,
         mediator_url: str | None = None,
         checkpoint: JobCheckpointWriter | None = None,
+        progress_callback: Any = None,
     ) -> dict[str, Any]:
         client = RecordingClient()
         protocol_messages: list[dict[str, Any]] = []
@@ -718,7 +719,17 @@ class AcpDockerRuntime:
             }
 
         write_checkpoint("acp-spawn-prepared")
-        client.checkpoint_callback = lambda: write_checkpoint("acp-session-progress")
+
+        def on_session_progress() -> None:
+            write_checkpoint("acp-session-progress")
+            if progress_callback is not None:
+                try:
+                    progress_callback()
+                except Exception:
+                    # Liveness reporting must never perturb the job itself.
+                    pass
+
+        client.checkpoint_callback = on_session_progress
         stderr_task: asyncio.Task[str] | None = None
         stderr_text = ""
         timed_out = False
@@ -946,6 +957,7 @@ class AcpDockerRuntime:
         delivery: DeliveryContext | None = None,
         mediator_url: str | None = None,
         job_id: str | None = None,
+        progress_callback: Any = None,
     ) -> JobResult:
         """Run exactly one ephemeral job and retain a structured local JSON log."""
 
@@ -973,6 +985,7 @@ class AcpDockerRuntime:
                     delivery=delivery,
                     mediator_url=mediator_url,
                     checkpoint=checkpoint,
+                    progress_callback=progress_callback,
                 )
             )
         except Exception as error:
