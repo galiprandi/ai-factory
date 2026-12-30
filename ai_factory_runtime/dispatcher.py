@@ -70,6 +70,7 @@ from ai_factory_runtime.gatekeeper import (
     read_verdict_artifact as read_gatekeeper_verdict_artifact,
     validate_verdict_artifact as validate_gatekeeper_verdict_artifact,
 )
+from ai_factory_runtime.heartbeat import HeartbeatEmitter
 from ai_factory_runtime.mediator import HelpRequestMediator
 from ai_factory_runtime.merger import (
     MERGEABILITY_ABSENT_PR,
@@ -128,6 +129,22 @@ CAUSED_OUTPUT_FACT_TYPES = frozenset(
     | INTAKE_VERDICT_TYPES
 )
 GENERATION_BOUNDARY_UNSET = object()
+
+
+class _LazyPublisherProxy:
+    """Resolve the owning dispatcher's publisher lazily at publish time.
+
+    The real EventPublisher is constructed on first use; binding it lazily
+    keeps offline unit tests (which never reach a publish) free of broker
+    configuration while production dispatchers publish through the exact
+    same SDK path as every other dispatcher fact.
+    """
+
+    def __init__(self, dispatcher: Any) -> None:
+        self._dispatcher = dispatcher
+
+    def publish(self, event: dict[str, Any]) -> Any:
+        return self._dispatcher.publisher.publish(event)
 
 
 class DispatcherError(RuntimeError):
@@ -355,6 +372,8 @@ class DispatcherConfig:
     fixture_mode: str = "success"
     job_log_root: Path = Path(".factory/dispatcher-state/job-logs")
     workdir_root: Path = Path(".factory/dispatcher-state/workdirs")
+    heartbeat_interval_seconds: float = 30.0
+    heartbeat_path: Path = Path(".factory/dispatcher-state/heartbeat.json")
 
 
 class Dispatcher:
@@ -406,6 +425,24 @@ class Dispatcher:
         self._assigned_at_end = False
         self._closed = False
         self._caused_output_index: dict[str, dict[str, dict[str, Any]]] | None = None
+        # MP-31 liveness heartbeat. The emitter is deliberately passive: the
+        # poll loop and the runtime progress callback drive it, so heartbeats
+        # continue both in healthy idle periods and while a long job is
+        # actively progressing. Emission failures never propagate.
+        self.heartbeat = HeartbeatEmitter(
+            file_path=config.heartbeat_path,
+            interval_seconds=config.heartbeat_interval_seconds,
+            publisher=_LazyPublisherProxy(self),
+            now=now,
+            output=self._output,
+        )
+
+    def _heartbeat_progress(self) -> None:
+        """Runtime progress callback: heartbeat emission driven by session updates."""
+        try:
+            self.heartbeat.maybe_emit()
+        except Exception:
+            pass
 
     def log(self, event: str, **fields: Any) -> None:
         payload = {"time_unix": self._now(), "component": "actor-dispatcher", "event": event, **fields}
@@ -1187,7 +1224,7 @@ class Dispatcher:
         if actor.gatekeeper is not None:
             return self._run_gatekeeper_lifecycle(actor, triggering_event, attempt=attempt)
         if actor.git is None:
-            return self.runtime.run_job(actor, triggering_event, attempt=attempt), None
+            return self.runtime.run_job(actor, triggering_event, attempt=attempt, progress_callback=self._heartbeat_progress), None
 
         correction = (record or {}).get("correction")
         event_key = str(triggering_event["id"])
@@ -1293,6 +1330,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -2004,6 +2042,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -2853,6 +2892,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -3086,6 +3126,7 @@ class Dispatcher:
                     delivery=context,
                     mediator_url=mediator_url,
                     job_id=job_id,
+                    progress_callback=self._heartbeat_progress,
                 )
             finally:
                 mediator.stop()
@@ -3459,7 +3500,12 @@ class Dispatcher:
             attempt=attempt,
             actor=actor.catalog_identity,
         )
-        result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt, record=record)
+        self.heartbeat.note_job_started(f"{record['event_id']}-attempt-{attempt}")
+        try:
+            result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt, record=record)
+        finally:
+            self.heartbeat.note_job_finished()
+            self.heartbeat.maybe_emit()
         if (
             actor.merger is not None
             and isinstance(delivery_receipt, dict)
@@ -3625,12 +3671,20 @@ class Dispatcher:
             if error.code() == KafkaError._PARTITION_EOF:
                 return "partition-eof"
             raise DispatcherError(f"broker consumption failed closed: {error}")
+        try:
+            self.heartbeat.note_consumed(offset=message.offset())
+        except Exception:
+            pass
         return self.handle_kafka_message(message)
 
     def run_forever(self, *, stop: Callable[[], bool] | None = None) -> None:
         self.startup_validate()
+        # Emit immediately at startup: supervision must observe liveness from
+        # the first bounded window, not only after one full cadence.
+        self.heartbeat.maybe_emit(force=True)
         should_stop = stop or (lambda: False)
         while not should_stop():
+            self.heartbeat.maybe_emit()
             self.poll_once()
             self.process_one_due_job()
 

@@ -35,7 +35,7 @@ class FakeRuntime:
         self.results = list(results)
         self.calls = []
 
-    def run_job(self, actor, triggering_event, *, attempt):
+    def run_job(self, actor, triggering_event, *, attempt, progress_callback=None):
         self.calls.append((triggering_event["id"], attempt))
         outcome, exit_code = self.results.pop(0)
         path = Path(f"/tmp/fake-job-{attempt}.json")
@@ -118,8 +118,9 @@ class DispatcherOfflineTest(unittest.TestCase):
             record["next_attempt_at"] = 100.0
             self.assertEqual(dispatcher.process_one_due_job(), "escalated")
             self.assertEqual(runtime.calls, [(trigger["id"], 1), (trigger["id"], 2), (trigger["id"], 3)])
-            self.assertEqual(len(publisher.published), 1)
-            request = publisher.published[0]
+            interventions = [event for event in publisher.published if event["type"] == INTERVENTION_REQUESTED]
+            self.assertEqual(len(interventions), 1)
+            request = interventions[0]
             self.assertEqual(request["type"], INTERVENTION_REQUESTED)
             self.assertEqual(request["causationid"], trigger["id"])
             record = dispatcher.store.records[trigger["id"]]

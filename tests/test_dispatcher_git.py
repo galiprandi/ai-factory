@@ -37,7 +37,7 @@ class FakeRuntime:
         self.results = list(results)
         self.calls = []
 
-    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None, progress_callback=None):
         self.calls.append({"attempt": attempt, "delivery": delivery is not None, "mediator_url": mediator_url, "job_id": job_id})
         outcome, exit_code = self.results.pop(0)
         return JobResult(
@@ -54,7 +54,7 @@ class FakeRuntime:
 class MetadataRuntime(FakeRuntime):
     metadata = {"session/prompt": {"stopReason": "end_turn", "usage": {"inputTokens": 10, "harnessRaw": {"x": 1}}}}
 
-    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None):
+    def run_job(self, actor, triggering_event, *, attempt, delivery=None, mediator_url=None, job_id=None, progress_callback=None):
         result = super().run_job(actor, triggering_event, attempt=attempt, delivery=delivery, mediator_url=mediator_url, job_id=job_id)
         return replace(result, acp_session_metadata=self.metadata)
 

@@ -494,7 +494,8 @@ class MergerLifecycleTest(unittest.TestCase):
                 outcome = dispatcher.process_one_due_job()
             self.assertEqual(outcome, "already-merged")
             self.assertEqual(runtime.calls, [], "risk arbitration never fires for already-integrated work")
-            self.assertEqual(pub.published, [], "no duplicate merge or escalation publication")
+            domain_publications = [event for event in pub.published if event["type"] != "ai_factory.liveness.heartbeat.v1"]
+            self.assertEqual(domain_publications, [], "no duplicate merge or escalation publication")
             record = dispatcher.store.records[duplicate_audit["id"]]
             self.assertEqual(record["status"], "succeeded")
             self.assertEqual(record["completion_event_id"], merge["id"])

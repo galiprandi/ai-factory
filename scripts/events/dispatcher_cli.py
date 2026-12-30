@@ -47,6 +47,8 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--poll-seconds", type=float, default=0.2)
         command.add_argument("--start-at-end", action="store_true")
         command.add_argument("--fixture-mode", choices=["success", "crash", "hang", "no-fact"], default="success")
+        command.add_argument("--heartbeat-interval-seconds", type=float, default=30.0)
+        command.add_argument("--heartbeat-path", default=".factory/dispatcher-state/heartbeat.json")
     return parser
 
 
@@ -63,6 +65,8 @@ def make_dispatcher(args: argparse.Namespace) -> Dispatcher:
         fixture_mode=args.fixture_mode,
         job_log_root=Path(args.job_log_root),
         workdir_root=Path(args.workdir_root),
+        heartbeat_interval_seconds=args.heartbeat_interval_seconds,
+        heartbeat_path=Path(args.heartbeat_path),
     )
     return Dispatcher(config)
 
