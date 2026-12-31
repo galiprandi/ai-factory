@@ -1,0 +1,37 @@
+{
+  "schema_version": "v1",
+  "assets": [
+    {
+      "identity": "reactor",
+      "description": "MP-28 deterministic event-driven Reactor: a persistent control-plane service that holds submitted work outside the intake path until declared dependencies reach terminal merge completion, then releases that work as a contract-valid intake.submitted fact into the unchanged gatekeeper, builder, auditor, merger chain. Packaged as a container image satisfying this asset contract; functional behavior is unchanged from the MP-28 host-venv deployment.",
+      "image": {
+        "name": "ai-factory-reactor",
+        "dockerfile": "actors/reactor/Dockerfile"
+      },
+      "event_types_consumed": [
+        "ai_factory.reactor.work_registered.v1",
+        "ai_factory.merge.completed.v1",
+        "ai_factory.merge.completed.v2"
+      ],
+      "event_types_emitted": [
+        "ai_factory.reactor.registration_accepted.v1",
+        "ai_factory.reactor.registration_rejected.v1",
+        "ai_factory.reactor.work_released.v1",
+        "ai_factory.intake.submitted.v1"
+      ],
+      "required_config": [
+        "topic",
+        "bootstrap_servers"
+      ],
+      "config_env_mapping": {
+        "topic": "AI_FACTORY_REACTOR_TOPIC",
+        "bootstrap_servers": "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
+      },
+      "resource_needs": {
+        "memory_mb": 512,
+        "cpu_shares": 512
+      },
+      "lifecycle_class": "permanent"
+    }
+  ]
+}

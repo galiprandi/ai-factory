@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.actor_retracted.v1",
+  "title": "provisioner.actor_retracted v1 payload",
+  "description": "Strict payload contract for retraction of a previously declared permanent actor. Retraction is a bus fact, not a deletion: the desired-state projection applies latest-declaration-wins semantics in bus order and retraction makes the actor not desired.",
+  "type": "object",
+  "required": [
+    "actor_type"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "actor_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    }
+  }
+}

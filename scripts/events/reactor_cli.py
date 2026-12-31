@@ -46,6 +46,13 @@ EXIT_USAGE = 2
 EXIT_ERROR = 70
 EXIT_INTERRUPTED = 130
 
+#: MP-30 container-packaging addition: the Reactor asset contract
+#: (contracts/assets/assets.v1.json) injects the bus topic through this
+#: environment variable. The ``--topic`` argument keeps precedence; when the
+#: variable is absent the pre-existing default is unchanged, so host-venv
+#: operation is unaffected.
+REACTOR_TOPIC_ENV = "AI_FACTORY_REACTOR_TOPIC"
+
 
 def bootstrap_servers(value: str | None) -> tuple[str, ...]:
     raw = value if value is not None else os.environ.get(BOOTSTRAP_SERVERS_ENV, "")
@@ -69,7 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
     subcommands = parser.add_subparsers(dest="command", required=True)
 
     run = subcommands.add_parser("run", help="run the singleton deterministic Reactor service")
-    run.add_argument("--topic", default=FACTORY_EVENTS_TOPIC, choices=sorted({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC}))
+    run.add_argument(
+        "--topic",
+        default=os.environ.get(REACTOR_TOPIC_ENV, FACTORY_EVENTS_TOPIC),
+        choices=sorted({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC}),
+    )
     run.add_argument("--bootstrap-servers")
     run.add_argument("--group-id", default="ai-factory-reactor")
     run.add_argument("--poll-seconds", type=float, default=0.5)

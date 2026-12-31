@@ -1,0 +1,36 @@
+{
+  "specversion": "1.0",
+  "id": "7a8b9c0d-1e2f-4a3b-8c5d-6e7f8a9b0c1d",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "time": "2026-01-02T03:04:05Z",
+  "datacontenttype": "application/json",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "type": "ai_factory.provisioner.reconcile_completed.v1",
+  "dataschema": "urn:ai-factory:schema:provisioner.reconcile_completed.v1",
+  "data": {
+    "trigger": "declaration",
+    "trigger_event_ids": [
+      "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+    ],
+    "desired_actor_types": [
+      "reactor"
+    ],
+    "actions": [
+      {
+        "actor_type": "reactor",
+        "action": "created",
+        "container_id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "detail": "fixture action detail"
+      },
+      {
+        "actor_type": "reactor",
+        "action": "none",
+        "container_id": null,
+        "detail": "no corrective action required"
+      }
+    ],
+    "surprise_field": "x"
+  },
+  "causationid": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+  "correlationid": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+}

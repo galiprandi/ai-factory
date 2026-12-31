@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.instance_created.v1",
+  "title": "provisioner.instance_created v1 payload",
+  "description": "Strict payload contract recording the Provisioner creation of one managed actor-instance container for a declared permanent actor. The fact is caused by the reconciliation pass that performed the creation. The provisioner never adopts containers it did not create.",
+  "type": "object",
+  "required": [
+    "actor_type",
+    "container_id",
+    "container_name",
+    "image_ref",
+    "config"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "actor_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "container_id": {
+      "type": "string",
+      "minLength": 12
+    },
+    "container_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "image_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minProperties": 1
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:provisioner.reconcile_completed.v1",
+  "title": "provisioner.reconcile_completed v1 payload",
+  "description": "Strict payload contract recording the completion of one deterministic reconciliation pass and the corrective action set it executed. The fact is caused by the corresponding reconcile_started fact.",
+  "type": "object",
+  "required": [
+    "trigger",
+    "trigger_event_ids",
+    "desired_actor_types",
+    "actions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "declaration",
+        "retraction",
+        "scan",
+        "startup"
+      ]
+    },
+    "trigger_event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "uniqueItems": true
+    },
+    "desired_actor_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "actor_type",
+          "action",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "actor_type": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "started",
+              "restarted",
+              "healthy",
+              "degraded",
+              "stopped",
+              "removed",
+              "blocked",
+              "replaced",
+              "none"
+            ]
+          },
+          "container_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

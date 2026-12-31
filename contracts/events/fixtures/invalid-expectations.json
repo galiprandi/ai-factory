@@ -608,6 +608,174 @@
       "required_codes": [
         "payload-unknown-field"
       ]
+    },
+    "provisioner-actor-declared-missing-config.json": {
+      "covers": "provisioner.actor_declared payload missing required config",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-actor-declared-unknown-field.json": {
+      "covers": "provisioner.actor_declared payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-actor-retracted-missing-actor-type.json": {
+      "covers": "provisioner.actor_retracted payload missing required actor_type",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-actor-retracted-unknown-field.json": {
+      "covers": "provisioner.actor_retracted payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-declaration-accepted-missing-lifecycle-class.json": {
+      "covers": "provisioner.declaration_accepted payload missing required lifecycle_class",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-declaration-accepted-unknown-field.json": {
+      "covers": "provisioner.declaration_accepted payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-declaration-rejected-missing-rejection-reason.json": {
+      "covers": "provisioner.declaration_rejected payload missing required rejection_reason",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-declaration-rejected-unknown-field.json": {
+      "covers": "provisioner.declaration_rejected payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-reconcile-started-missing-trigger.json": {
+      "covers": "provisioner.reconcile_started payload missing required trigger",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-reconcile-started-unknown-field.json": {
+      "covers": "provisioner.reconcile_started payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-reconcile-completed-missing-actions.json": {
+      "covers": "provisioner.reconcile_completed payload missing required actions",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-reconcile-completed-unknown-field.json": {
+      "covers": "provisioner.reconcile_completed payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-instance-created-missing-container-id.json": {
+      "covers": "provisioner.instance_created payload missing required container_id",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-instance-created-unknown-field.json": {
+      "covers": "provisioner.instance_created payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-instance-started-missing-restart-attempt.json": {
+      "covers": "provisioner.instance_started payload missing required restart_attempt",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-instance-started-unknown-field.json": {
+      "covers": "provisioner.instance_started payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-instance-healthy-missing-restart-count.json": {
+      "covers": "provisioner.instance_healthy payload missing required restart_count",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-instance-healthy-unknown-field.json": {
+      "covers": "provisioner.instance_healthy payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-instance-degraded-missing-detail.json": {
+      "covers": "provisioner.instance_degraded payload missing required detail",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-instance-degraded-unknown-field.json": {
+      "covers": "provisioner.instance_degraded payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-instance-stopped-missing-detail.json": {
+      "covers": "provisioner.instance_stopped payload missing required detail",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-instance-stopped-unknown-field.json": {
+      "covers": "provisioner.instance_stopped payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-instance-removed-missing-detail.json": {
+      "covers": "provisioner.instance_removed payload missing required detail",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-instance-removed-unknown-field.json": {
+      "covers": "provisioner.instance_removed payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-instance-blocked-missing-detail.json": {
+      "covers": "provisioner.instance_blocked payload missing required detail",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-instance-blocked-unknown-field.json": {
+      "covers": "provisioner.instance_blocked payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
+    },
+    "provisioner-actor-declared-malformed-extra-host-entry.json": {
+      "covers": "provisioner.actor_declared payload with a malformed extra_hosts entry (missing colon-separated host part)",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-actor-declared-extra-hosts-not-array.json": {
+      "covers": "provisioner.actor_declared payload with extra_hosts not an array",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
     }
   }
 }
