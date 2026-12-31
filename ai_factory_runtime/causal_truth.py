@@ -37,13 +37,11 @@ from __future__ import annotations
 
 from typing import Any
 
-INTERVENTION_REQUESTED = "ai_factory.human_intervention.requested.v1"
-INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
-MERGE_COMPLETED_TYPES = frozenset({"ai_factory.merge.completed.v1", "ai_factory.merge.completed.v2"})
-IMPLEMENTATION_COMPLETED_TYPES = frozenset({"ai_factory.implementation.completed.v1", "ai_factory.implementation.completed.v2"})
-AUDIT_COMPLETED_TYPES = frozenset({"ai_factory.audit.completed.v1", "ai_factory.audit.completed.v2"})
-INTAKE_VERDICT_TYPES = frozenset({"ai_factory.intake_verdict.recorded.v1"})
-PITCH_APPROVED = "ai_factory.pitch.approved.v1"
+from ai_factory_events.work_projection import (
+    INTERVENTION_REQUESTED_TYPE as INTERVENTION_REQUESTED,
+    INTERVENTION_RESOLVED_TYPE as INTERVENTION_RESOLVED,
+)
+from ai_factory_runtime.merger import MERGE_COMPLETED_TYPES
 
 # Bounded transitive closure depth. Chains are short (pitch → implementation
 # → audit → merge plus correction cycles and resolution-inserted redispatch
