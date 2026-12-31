@@ -71,18 +71,22 @@ def declaration(
     config: dict[str, str] | None = None,
     *,
     event_id: str | None = None,
+    extra_hosts: list[str] | None = None,
 ) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "actor_type": actor_type,
+        "image_ref": image_ref,
+        "config": dict(config if config is not None else REACTOR_CONFIG),
+    }
+    if extra_hosts is not None:
+        data["extra_hosts"] = list(extra_hosts)
     return construct_event(
         type=PROVISIONER_ACTOR_DECLARED,
         source=SOURCE,
         actor=ACTOR,
         id=event_id or str(uuid.uuid4()),
         time=fixed_time(),
-        data={
-            "actor_type": actor_type,
-            "image_ref": image_ref,
-            "config": dict(config if config is not None else REACTOR_CONFIG),
-        },
+        data=data,
     )
 
 
@@ -163,6 +167,7 @@ class FakeDockerClient:
         environment: dict[str, str],
         memory_mb: int | None,
         cpu_shares: int | None,
+        extra_hosts: tuple[str, ...] = (),
     ) -> str:
         if name in self.by_name:
             raise ProvisionerError(f"container name {name!r} already in use")
@@ -183,6 +188,7 @@ class FakeDockerClient:
                 "image_ref": image_ref,
                 "labels": dict(labels),
                 "environment": dict(environment),
+                "extra_hosts": tuple(extra_hosts),
             }
         )
         return container.container_id
@@ -1135,6 +1141,147 @@ class SubprocessDockerClientTest(unittest.TestCase):
         )
         with self.assertRaises(ProvisionerError):
             SubprocessDockerClient().list_images()
+
+
+
+# ---------------------------------------------------------------------------
+# Contractual extra_hosts (MP-30 continuation)
+# ---------------------------------------------------------------------------
+
+
+class ExtraHostsContractTest(unittest.TestCase):
+    """Offline evidence for the contractual extra_hosts declaration key.
+
+    The key is optional and additive: declarations carrying it are accepted,
+    malformed entries are rejected loudly at the contract boundary, and the
+    entries pass through verbatim into the docker create invocation. Absence
+    of the key produces no declaration-sourced add-host flags.
+    """
+
+    def test_declaration_with_extra_hosts_accepted_end_to_end(self):
+        harness = ProvisionerHarness()
+        decl = declaration(extra_hosts=["lenovo.local:host-gateway"])
+        outcome = harness.handle(decl)
+
+        self.assertEqual("accepted", outcome)
+        # The acceptance fact echoes the pinned mapping verbatim.
+        acceptance = harness.publisher.of_type(PROVISIONER_DECLARATION_ACCEPTED)
+        self.assertEqual(1, len(acceptance))
+        self.assertEqual(["lenovo.local:host-gateway"], acceptance[0]["data"]["extra_hosts"])
+
+        # Pass-through: the docker create invocation carries the mapping.
+        self.assertEqual(1, len(harness.docker.create_calls))
+        self.assertEqual(
+            ("lenovo.local:host-gateway",),
+            harness.docker.create_calls[0]["extra_hosts"],
+        )
+
+    def test_declaration_without_extra_hosts_produces_no_pass_through(self):
+        harness = ProvisionerHarness()
+        decl = declaration()
+        outcome = harness.handle(decl)
+
+        self.assertEqual("accepted", outcome)
+        acceptance = harness.publisher.of_type(PROVISIONER_DECLARATION_ACCEPTED)
+        self.assertEqual(1, len(acceptance))
+        self.assertNotIn("extra_hosts", acceptance[0]["data"])
+        self.assertEqual((), harness.docker.create_calls[0]["extra_hosts"])
+
+    def test_declaration_with_extra_hosts_passes_event_contract(self):
+        issues = validate_event(
+            declaration(extra_hosts=["lenovo.local:host-gateway"]), contract=Contract.load()
+        )
+        self.assertEqual([], [i.code for i in issues])
+
+    def test_malformed_extra_hosts_entry_rejected_by_contract(self):
+        # "lenovo.local" carries no colon-separated host part: the strict
+        # jsonschema pattern rejects the declaration before it ever reaches
+        # the Provisioner.
+        issues = validate_event(
+            declaration(extra_hosts=["lenovo.local"]), contract=Contract.load()
+        )
+        self.assertNotEqual([], [i.code for i in issues])
+
+    def test_extra_hosts_not_array_rejected_by_contract(self):
+        decl = declaration()
+        decl["data"]["extra_hosts"] = "lenovo.local:host-gateway"
+        issues = validate_event(decl, contract=Contract.load())
+        self.assertNotEqual([], [i.code for i in issues])
+
+    def test_desired_state_projection_carries_extra_hosts(self):
+        harness = ProvisionerHarness()
+        decl = declaration(extra_hosts=["lenovo.local:host-gateway", "broker.internal:10.0.0.2"])
+        harness.provisioner.observe(decl)
+        acceptance = harness.provisioner._construct_declaration_accepted(
+            decl, evaluate_declaration(decl, harness.registry)
+        )
+        desired = build_desired_state([decl, acceptance])
+        self.assertEqual(
+            ("lenovo.local:host-gateway", "broker.internal:10.0.0.2"),
+            desired["reactor"].extra_hosts,
+        )
+
+    def test_docker_create_cli_carries_add_host_flags_in_order(self):
+        captured: list[list[str]] = []
+
+        patcher = mock.patch(
+            "ai_factory_runtime.provisioner.subprocess.run",
+            side_effect=lambda argv, **kw: (
+                captured.append(list(argv[1:])),
+                subprocess.CompletedProcess(argv, 0, "abc123\n", ""),
+            )[1],
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        client = SubprocessDockerClient()
+        client.create_container(
+            name="ai-factory-actor-reactor",
+            image_ref="ai-factory-reactor:v1.0.0",
+            labels={"ai-factory.managed": "true"},
+            environment={},
+            memory_mb=None,
+            cpu_shares=None,
+            extra_hosts=["lenovo.local:host-gateway"],
+        )
+        argv = captured[0]
+        self.assertEqual("create", argv[0])
+        flags = [argv[i + 1] for i, token in enumerate(argv) if token == "--add-host"]
+        # The baseline host-gateway mapping comes first (pre-existing
+        # substrate behavior); declared extra_hosts follow verbatim.
+        self.assertEqual(
+            ["host.docker.internal:host-gateway", "lenovo.local:host-gateway"], flags
+        )
+
+    def test_docker_create_cli_without_extra_hosts_carries_no_declared_flags(self):
+        captured: list[list[str]] = []
+
+        patcher = mock.patch(
+            "ai_factory_runtime.provisioner.subprocess.run",
+            side_effect=lambda argv, **kw: (
+                captured.append(list(argv[1:])),
+                subprocess.CompletedProcess(argv, 0, "abc123\n", ""),
+            )[1],
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        client = SubprocessDockerClient()
+        client.create_container(
+            name="ai-factory-actor-reactor",
+            image_ref="ai-factory-reactor:v1.0.0",
+            labels={},
+            environment={},
+            memory_mb=None,
+            cpu_shares=None,
+        )
+        flags = [argv for argv in captured[0] if argv == "lenovo.local:host-gateway"]
+        self.assertEqual([], flags)
+        add_hosts = [
+            captured[0][i + 1] for i, token in enumerate(captured[0]) if token == "--add-host"
+        ]
+        # Only the baseline mapping; absence of the key adds nothing.
+        self.assertEqual(["host.docker.internal:host-gateway"], add_hosts)
 
 
 if __name__ == "__main__":
