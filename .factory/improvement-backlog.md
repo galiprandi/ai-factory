@@ -21,6 +21,10 @@ Status meanings:
 
 ## Registered frictions and defects
 
+### Cancellation does not close the delivery pull request (2026-12-31)
+
+When the MP-30 original chain was operator-cancelled, its delivery PR #8 stayed open on GitHub as a corpse until the operator closed it manually. Cancellation stops factory work but leaves the visible integration surface stale — confusing (an open PR looks like live work) and untruthful. Improvement: when cancellation applies at a boundary where a delivery PR exists, the machinery should close it (with an explanatory comment) or at minimum escalate the dangling-PR fact to the operator. Evidence: PR #8 closed manually 2026-12-31 after user noticed it.
+
 | Item | Status | Evidence | Desired improvement session |
 |---|---|---|---|
 | Merger retries conflicted branches unchanged | registered, covered by MP-29 pitch | `.factory/journal/20261226-115955Z-evidence-merge-conflict-correction-emulation.md` | Implement MP-29. |
