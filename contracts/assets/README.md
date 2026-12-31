@@ -38,6 +38,17 @@ judgments, and no community gallery or dynamic capability manifest exists yet.
 | `resource_needs.cpu_shares` | Optional container CPU shares. |
 | `lifecycle_class` | Exactly `permanent` in v1: singleton permanent actors only. |
 
+## Declaration-level extra_hosts
+
+Desired-actor declarations (`ai_factory.provisioner.actor_declared.v1`) may
+optionally carry `extra_hosts`: a strict-schema list of
+`hostname:gateway-or-ip` mapping strings passed verbatim to `docker create`
+as `--add-host` flags for the managed container. This is declaration data,
+not asset-contract data: it is environment-specific (for this environment
+`lenovo.local:host-gateway`, because the broker advertises the mDNS-only
+`lenovo.local:9092`), and the Provisioner implementation hardcodes none of
+it. Absence of the key produces no declaration-sourced add-host flags.
+
 ## No secrets in v1
 
 The Provisioner injects no credentials into managed actors. Configuration

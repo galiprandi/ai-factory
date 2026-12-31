@@ -196,7 +196,7 @@ MP-30 adds the deterministic **Provisioner**: a desired-state control-plane serv
 
 ### Desired-topology bus contracts
 
-Thirteen additive `ai_factory.provisioner.*` event types (see [contracts/events/README.md](contracts/events/README.md)) cover: declaration and retraction of desired actors (`actor_declared`, `actor_retracted`); loud acceptance/rejection of declarations (`declaration_accepted`, `declaration_rejected`); reconciliation passes (`reconcile_started`, `reconcile_completed`); and instance lifecycle facts (`instance_created`, `instance_started`, `instance_healthy`, `instance_degraded`, `instance_stopped`, `instance_removed`, `instance_blocked`). Invalid declarations — unknown asset, malformed config, contract violation — are rejected loudly as visible facts, never silently ignored. Because CloudEvents causation is singular, reconciliation triggered by multiple inputs records join evidence in the `trigger_event_ids` payload field.
+Thirteen additive `ai_factory.provisioner.*` event types (see [contracts/events/README.md](contracts/events/README.md)) cover: declaration and retraction of desired actors (`actor_declared`, `actor_retracted`); loud acceptance/rejection of declarations (`declaration_accepted`, `declaration_rejected`); reconciliation passes (`reconcile_started`, `reconcile_completed`); and instance lifecycle facts (`instance_created`, `instance_started`, `instance_healthy`, `instance_degraded`, `instance_stopped`, `instance_removed`, `instance_blocked`). Invalid declarations — unknown asset, malformed config, contract violation — are rejected loudly as visible facts, never silently ignored. A declaration may optionally carry `extra_hosts`: a strict-schema list of `hostname:gateway-or-ip` mapping strings the Provisioner passes verbatim to `docker create` as `--add-host` flags. This is how environment-specific resolution data (for this environment: `lenovo.local:host-gateway`, because the broker advertises the mDNS-only `lenovo.local:9092` which is unresolvable inside containers) lives in the declaration — never hardcoded in the Provisioner implementation. Absence of the key produces no declaration-sourced add-host flags. Because CloudEvents causation is singular, reconciliation triggered by multiple inputs records join evidence in the `trigger_event_ids` payload field.
 
 ### Minimal asset contract
 
@@ -223,7 +223,8 @@ python3 scripts/events/provisioner_cli.py declare \
   --actor operator.alice --actor-type reactor \
   --image-ref ai-factory-reactor:v1.0.0 \
   --config topic=ai-factory.events.v1 \
-  --config bootstrap_servers=host.docker.internal:29092
+  --config bootstrap_servers=host.docker.internal:29092 \
+  --extra-host lenovo.local:host-gateway
 
 # retract a declared actor
 python3 scripts/events/provisioner_cli.py retract \

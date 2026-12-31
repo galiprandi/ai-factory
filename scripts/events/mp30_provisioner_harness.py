@@ -42,6 +42,12 @@ Demonstrated evidence (done-criteria behaviors):
 6. redeclaration with a new pinned version replaces the container;
 7. invalid declarations (unknown asset, bad config) produce loud rejection
    facts and no Docker mutation;
+
+The broker advertises ``lenovo.local:9092`` (mDNS-only, unresolvable inside
+containers), so every Reactor declaration the harness publishes pins
+``lenovo.local:host-gateway`` through the contractual ``extra_hosts`` key —
+environment-specific data lives in the declaration, never hardcoded in the
+Provisioner implementation.
 8. the operator inventory output is consistent with reality, including the
    read-only unmanaged-image scan (the superseded v1 actor image appears
    there once the desired state pins v2).
@@ -237,6 +243,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--image-v1", default=IMAGE_V1)
     parser.add_argument("--image-v2", default=IMAGE_V2)
     parser.add_argument("--actor-bootstrap-servers", default="host.docker.internal:29092")
+    parser.add_argument(
+        "--extra-host",
+        action="append",
+        default=["lenovo.local:host-gateway"],
+        help=(
+            "hostname:gateway-or-ip mapping pinned into the harness Reactor declarations "
+            "through the contractual extra_hosts key (repeatable). Default pins "
+            "lenovo.local:host-gateway because the broker advertises lenovo.local:9092, "
+            "which is mDNS-only and unresolvable inside containers."
+        ),
+    )
     args = parser.parse_args(argv)
 
     bootstrap_raw = os.environ.get(BOOTSTRAP_SERVERS_ENV, "")
@@ -321,6 +338,7 @@ def main(argv: list[str] | None = None) -> int:
                 "actor_type": "reactor",
                 "image_ref": args.image_v1,
                 "config": {"topic": topic, "bootstrap_servers": args.actor_bootstrap_servers},
+                "extra_hosts": list(args.extra_host),
             },
         )
         publisher.publish(decl)
@@ -492,6 +510,7 @@ def main(argv: list[str] | None = None) -> int:
                 "actor_type": "reactor",
                 "image_ref": args.image_v1,
                 "config": {"topic": topic, "bootstrap_servers": args.actor_bootstrap_servers},
+                "extra_hosts": list(args.extra_host),
             },
         )
         publisher.publish(decl2)
@@ -589,6 +608,7 @@ def main(argv: list[str] | None = None) -> int:
                 "actor_type": "reactor",
                 "image_ref": args.image_v1,
                 "config": {"topic": topic, "bootstrap_servers": args.actor_bootstrap_servers},
+                "extra_hosts": list(args.extra_host),
             },
         )
         publisher.publish(decl3)
@@ -650,6 +670,7 @@ def main(argv: list[str] | None = None) -> int:
                 "actor_type": "reactor",
                 "image_ref": args.image_v2,
                 "config": {"topic": topic, "bootstrap_servers": args.actor_bootstrap_servers},
+                "extra_hosts": list(args.extra_host),
             },
         )
         publisher.publish(decl4)
