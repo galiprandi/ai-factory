@@ -72,6 +72,7 @@ from ai_factory_runtime.gatekeeper import (
     validate_verdict_artifact as validate_gatekeeper_verdict_artifact,
 )
 from ai_factory_runtime.heartbeat import HeartbeatEmitter
+from ai_factory_runtime.lifecycle import LIFECYCLE_HANDLERS, lifecycle_name_for
 from ai_factory_runtime.mediator import HelpRequestMediator
 from ai_factory_runtime.merger import (
     MERGEABILITY_ABSENT_PR,
@@ -1662,8 +1663,32 @@ class Dispatcher:
         containerized semantic judgment -> mechanical verdict validation ->
         audit.completed emission. Every failure becomes a job failure outcome
         flowing into the unchanged retry/escalation machinery.
+
+        Resolution is registry-first: actors carrying the additive optional
+        ``lifecycle`` catalog field resolve through the declarative
+        LIFECYCLE_HANDLERS registry. Entries without it fall back to the
+        legacy boolean markers with unchanged semantics. An unknown registry
+        name is corrupt declarative data and fails closed before any
+        container runs.
         """
 
+        resolved_lifecycle = lifecycle_name_for(actor)
+        if actor.lifecycle is not None:
+            if resolved_lifecycle not in LIFECYCLE_HANDLERS:
+                job_id = f"{triggering_event['id']}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
+                started = self._now()
+                error = f"unknown lifecycle {actor.lifecycle!r}: not present in the lifecycle registry"
+                log_path = self._write_lifecycle_failure_log(job_id, actor, triggering_event, attempt, "lifecycle-unknown", error)
+                return JobResult(
+                    job_id=job_id,
+                    outcome="lifecycle-unknown",
+                    exit_code=None,
+                    error=error,
+                    log_path=log_path,
+                    started_at=started,
+                    finished_at=self._now(),
+                ), None
+            return LIFECYCLE_HANDLERS[resolved_lifecycle](self, actor, triggering_event, attempt=attempt, record=record)
         if actor.merger is not None:
             return self._run_merger_lifecycle(actor, triggering_event, attempt=attempt, record=record)
         if actor.audit is not None:
@@ -1672,6 +1697,24 @@ class Dispatcher:
             return self._run_gatekeeper_lifecycle(actor, triggering_event, attempt=attempt)
         if actor.git is None:
             return self.runtime.run_job(actor, triggering_event, attempt=attempt, progress_callback=self._heartbeat_progress), None
+
+        return self._run_builder_lifecycle(actor, triggering_event, attempt=attempt, record=record)
+
+    def _run_builder_lifecycle(
+        self,
+        actor: ActorEntry,
+        triggering_event: dict[str, Any],
+        *,
+        attempt: int,
+        record: dict[str, Any] | None = None,
+    ) -> tuple[JobResult, dict[str, Any] | None]:
+        """Git-delivery lifecycle wrapper: routing parse (fail closed, never
+        guesses) -> prepare_workdir through the MP-11 adapter -> mount and run
+        the containerized agent -> credential re-scan -> inspect_diff ->
+        push_branch -> open_pr -> mechanical completion emission. Every
+        failure becomes a job failure outcome flowing into the unchanged
+        retry/escalation machinery.
+        """
 
         correction = (record or {}).get("correction")
         event_key = str(triggering_event["id"])
