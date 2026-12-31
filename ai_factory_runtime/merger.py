@@ -462,7 +462,7 @@ CI_CORRECTION_PROMPT_TEMPLATE = """You are the AI factory builder agent. You are
 
 {pitch_text}
 
-# Continuous-validation failure output from the delivered commit (correction cycle {cycle})
+{operator_guidance_section}# Continuous-validation failure output from the delivered commit (correction cycle {cycle})
 
 {findings}
 
@@ -479,11 +479,18 @@ CI_CORRECTION_PROMPT_TEMPLATE = """You are the AI factory builder agent. You are
 """
 
 
-def build_ci_correction_prompt(*, pitch_text: str, failure_output: str, cycle: int) -> str:
-    """Compose the CI-failure correction prompt: original pitch + check failure output."""
+def build_ci_correction_prompt(*, pitch_text: str, failure_output: str, cycle: int, operator_guidance: str | None = None) -> str:
+    """Compose the CI-failure correction prompt: original pitch + check failure output.
+
+    Resolution-armed redispatches render the operator guidance prominently as
+    instructions that complement — never replace — the failure output.
+    """
+
+    from ai_factory_runtime.delivery import operator_guidance_section
 
     return CI_CORRECTION_PROMPT_TEMPLATE.format(
         pitch_text=pitch_text,
+        operator_guidance_section=operator_guidance_section(operator_guidance),
         findings=failure_output,
         cycle=cycle,
         workdir="/work",
@@ -599,7 +606,7 @@ MERGE_CONFLICT_CORRECTION_PROMPT_TEMPLATE = """You are the AI factory builder ag
 
 {pitch_text}
 
-# Merge-conflict evidence from GitHub (correction cycle {cycle})
+{operator_guidance_section}# Merge-conflict evidence from GitHub (correction cycle {cycle})
 
 {findings}
 
@@ -625,6 +632,7 @@ def build_merge_conflict_correction_prompt(
     branch: str,
     base_branch: str,
     cycle: int,
+    operator_guidance: str | None = None,
 ) -> str:
     """Compose the merge-conflict correction prompt.
 
@@ -636,8 +644,11 @@ def build_merge_conflict_correction_prompt(
     fetch, never history rewriting, never a new pull request.
     """
 
+    from ai_factory_runtime.delivery import operator_guidance_section
+
     return MERGE_CONFLICT_CORRECTION_PROMPT_TEMPLATE.format(
         pitch_text=pitch_text,
+        operator_guidance_section=operator_guidance_section(operator_guidance),
         findings=findings,
         branch=branch,
         base_branch=base_branch,

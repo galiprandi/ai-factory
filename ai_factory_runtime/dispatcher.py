@@ -968,6 +968,7 @@ class Dispatcher:
                     correction_cycle=(record.get("correction") or {}).get("cycle"),
                 )
                 continue
+            self._arm_operator_guidance(record, resolution)
             self.store.clear_for_redispatch(record, now=self._now(), consumed_resolution_id=str(resolution.get("id")))
             self.log(
                 "stalled-escalation-redispatched-after-restart",
@@ -1062,6 +1063,33 @@ class Dispatcher:
         text = f"{data.get('chosen_option', '')} {data.get('resolution', '')}".lower()
         return "abandon" not in text
 
+    def _arm_operator_guidance(self, record: dict[str, Any], resolution: dict[str, Any]) -> None:
+        """Carry the human resolution's guidance text into the re-armed dispatch.
+
+        The resolution is the only channel through which an operator can
+        instruct the correction/redispatch builder. The binary redispatch
+        classification consumes the fact as a yes/no signal; without this
+        wiring the guidance text evaporated and correction builders re-spun
+        the same findings. The guidance is additive context: it never alters
+        the redispatch classification, the escalation contracts, or the audit
+        findings — it only enriches the correction record (or plain retry
+        record) so the rendered builder prompt carries it.
+        """
+
+        data = resolution.get("data", {}) if isinstance(resolution.get("data"), dict) else {}
+        guidance = str(data.get("resolution", "") or "").strip()
+        if not guidance:
+            return
+        correction = record.get("correction")
+        if isinstance(correction, dict) and str(correction.get("operator_guidance") or "") != guidance:
+            correction["operator_guidance"] = guidance
+            self.store.update_record(str(record["event_id"]), correction=correction)
+        elif correction is None and str(record.get("operator_guidance") or "") != guidance:
+            # Plain retry-exhaustion redispatch: no correction context exists,
+            # so the guidance travels on the record itself and is injected
+            # into the dispatch preparation below.
+            self.store.update_record(str(record["event_id"]), operator_guidance=guidance)
+
     def _intervention_terminal_resolution(self, intervention_id: str) -> dict[str, Any] | None:
         """Latest resolution fact for one intervention request, from bus truth."""
 
@@ -1096,6 +1124,7 @@ class Dispatcher:
                 redispatch_count=redispatch_count,
             )
             return True
+        self._arm_operator_guidance(record, event)
         self.store.clear_for_redispatch(record, now=self._now(), consumed_resolution_id=str(event["id"]))
         self.log(
             "intervention-resolution-applied",
@@ -1689,6 +1718,11 @@ class Dispatcher:
                     workdir_root=self.config.workdir_root,
                     secret=secret,
                     correction=correction,
+                    **(
+                        {"operator_guidance": (record or {}).get("operator_guidance")}
+                        if correction is None and (record or {}).get("operator_guidance")
+                        else {}
+                    ),
                 )
             except RoutingBlockError as error:
                 return pre_failure("routing-invalid", str(error))

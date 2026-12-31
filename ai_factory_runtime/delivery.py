@@ -94,6 +94,7 @@ def prepare_delivery(
     workdir_root: Path,
     secret: PatSecret,
     correction: dict[str, Any] | None = None,
+    operator_guidance: str | None = None,
 ) -> DeliveryContext:
     """Parse the routing block and clone the credential-free workdir.
 
@@ -156,6 +157,10 @@ def prepare_delivery(
         pitch_title=str(triggering_event.get("data", {}).get("title", "approved pitch")),
     )
     context.diff_base_ref = f"origin/{routing.base_branch}" if correction is not None else None
+    operator_guidance_raw = (correction or {}).get("operator_guidance")
+    if operator_guidance_raw is None:
+        operator_guidance_raw = operator_guidance
+    operator_guidance = str(operator_guidance_raw) if operator_guidance_raw is not None else None
     if correction is not None:
         if correction.get("feedback_kind") == "merge-conflict":
             # MP-29: integration-stale feedback composes its own correction
@@ -170,6 +175,7 @@ def prepare_delivery(
                 branch=branch,
                 base_branch=routing.base_branch,
                 cycle=int(correction["cycle"]),
+                operator_guidance=operator_guidance,
             )
         elif correction.get("feedback_kind") == "ci-failure":
             # MP-16/17: mechanical CI failure feedback composes a different
@@ -181,6 +187,7 @@ def prepare_delivery(
                 pitch_text=pitch_text,
                 failure_output=str(correction["findings"]),
                 cycle=int(correction["cycle"]),
+                operator_guidance=operator_guidance,
             )
         else:
             from ai_factory_runtime.audit import build_correction_prompt
@@ -189,12 +196,13 @@ def prepare_delivery(
                 pitch_text=pitch_text,
                 findings=str(correction["findings"]),
                 cycle=int(correction["cycle"]),
+                operator_guidance=operator_guidance,
             )
         context.causation_event = correction.get("causation_event")
         context.pre_agent_head = receipt.get("checkout_sha") or None
         context.correction_cycle = int(correction["cycle"])
     else:
-        context.prompt = build_prompt(pitch_text=pitch_text)
+        context.prompt = build_prompt(pitch_text=pitch_text, operator_guidance=operator_guidance)
     return context
 
 
@@ -400,7 +408,33 @@ PROMPT_TEMPLATE = """You are the AI factory builder agent. You implement exactly
 """
 
 
-def build_prompt(*, pitch_text: str) -> str:
-    """Construct the builder prompt: approved pitch text plus working instructions."""
+def operator_guidance_section(operator_guidance: str | None) -> str:
+    """Render the operator-guidance prompt section, or nothing when absent.
 
-    return PROMPT_TEMPLATE.format(pitch_text=pitch_text, workdir=CONTAINER_WORKDIR)
+    When a human resolution armed the redispatch carrying guidance text, the
+    correction/redispatch prompt renders it prominently as operator
+    instructions that complement — never replace — the audit findings or
+    mechanical failure feedback. Absent or blank guidance produces no section
+    at all, so pre-guidance prompts render byte-identically.
+    """
+
+    if operator_guidance is None or not str(operator_guidance).strip():
+        return ""
+    return (
+        "# Operator guidance from the human who approved this re-dispatch (binding instructions)\n\n"
+        "A human operator reviewed the escalation and approved re-dispatch of this work with the following guidance. "
+        "This guidance is binding operator instruction: it complements the pitch and the findings/failure output below — "
+        "it never replaces them, and the pitch remains the full specification.\n\n"
+        f"{str(operator_guidance).strip()}\n\n"
+    )
+
+
+def build_prompt(*, pitch_text: str, operator_guidance: str | None = None) -> str:
+    """Construct the builder prompt: approved pitch text plus working instructions.
+
+    ``operator_guidance`` is only ever set on resolution-armed redispatches of
+    a plain (non-correction) dispatch; when present it is prepended as binding
+    operator instructions.
+    """
+
+    return operator_guidance_section(operator_guidance) + PROMPT_TEMPLATE.format(pitch_text=pitch_text, workdir=CONTAINER_WORKDIR)
