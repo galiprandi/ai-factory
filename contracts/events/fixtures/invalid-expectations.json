@@ -764,6 +764,18 @@
       "required_codes": [
         "payload-unknown-field"
       ]
+    },
+    "provisioner-actor-declared-malformed-extra-host-entry.json": {
+      "covers": "provisioner.actor_declared payload with a malformed extra_hosts entry (missing colon-separated host part)",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "provisioner-actor-declared-extra-hosts-not-array.json": {
+      "covers": "provisioner.actor_declared payload with extra_hosts not an array",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
     }
   }
 }
