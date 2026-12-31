@@ -86,6 +86,11 @@ class HeartbeatEmitter:
         self._active_job_started_at = None
         self._window_completed += 1
 
+    @property
+    def active_job_id(self) -> str | None:
+        """The currently running job id, or None when the dispatcher is idle."""
+        return self._active_job_id
+
     def note_consumed(self, *, offset: int | None) -> None:
         if offset is not None:
             self._last_consumed_offset = int(offset)

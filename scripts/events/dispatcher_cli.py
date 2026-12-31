@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import sys
 from pathlib import Path
 
@@ -71,6 +72,49 @@ def make_dispatcher(args: argparse.Namespace) -> Dispatcher:
     return Dispatcher(config)
 
 
+class _DrainController:
+    """MP-XX SIGTERM graceful-drain state machine for the dispatcher CLI.
+
+    First SIGTERM: enter draining — the poll loop stops scheduling new work
+    while any job currently inside ``execute_record()`` finishes its natural
+    boundary. Second SIGTERM while draining: operator emergency override —
+    restore the default handler and re-raise so the process terminates
+    immediately with a non-zero exit instead of hanging.
+    """
+
+    def __init__(self, dispatcher: Dispatcher) -> None:
+        self._dispatcher = dispatcher
+        self._draining = False
+        self._forced = False
+
+    @property
+    def draining(self) -> bool:
+        return self._draining
+
+    def stop(self) -> bool:
+        return self._draining
+
+    def install(self) -> None:
+        signal.signal(signal.SIGTERM, self._on_sigterm)
+
+    def _on_sigterm(self, signum: int, frame: object) -> None:
+        if self._draining:
+            # Second SIGTERM: emergency-stop path. Re-raise through the
+            # default disposition so the process dies immediately (non-zero).
+            self._forced = True
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            os.kill(os.getpid(), signal.SIGTERM)
+            return
+        self._draining = True
+        active_job = self._dispatcher.heartbeat.active_job_id
+        self._dispatcher.log(
+            "drain-started",
+            signal="SIGTERM",
+            job_active=active_job is not None,
+            active_job_id=active_job,
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -80,10 +124,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"catalog-ok actors={len(catalog.actors)} docker-ok")
             return 0
         dispatcher = make_dispatcher(args)
+        drain = _DrainController(dispatcher)
+        drain.install()
         try:
-            dispatcher.run_forever()
+            dispatcher.run_forever(stop=drain.stop)
         finally:
             dispatcher.close()
+        if drain.draining:
+            dispatcher.log("drain-completed", exit_code=0)
         return 0
     except KeyboardInterrupt:
         print("dispatcher-cli: interrupted", file=sys.stderr)
