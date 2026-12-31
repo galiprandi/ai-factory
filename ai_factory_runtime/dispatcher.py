@@ -1291,7 +1291,13 @@ class Dispatcher:
         # can be committed immediately. If a crash lands in the narrow
         # store-written/commit-missing window, redelivery is folded into the
         # same dedup record rather than becoming independent duplicate work.
-        if outcome in {"accepted", "deduplicated", "type-unmatched", "caused-fact-ignored", "resolution-applied", "resolution-unmatched", "cancellation-observed", "cancelled"}:
+        # "deduplicated-terminal-chain" is terminal-safe to commit: the fold is
+        # derived entirely from bus history already durably published (the
+        # terminal fact and its causal cone are bus reality before the event
+        # is consumed). Replaying the folded event after a restart would only
+        # re-derive the same fold, so committing the offset loses nothing and
+        # avoids re-scanning the duplicate on every boot.
+        if outcome in {"accepted", "deduplicated", "deduplicated-terminal-chain", "type-unmatched", "caused-fact-ignored", "resolution-applied", "resolution-unmatched", "cancellation-observed", "cancelled"}:
             self.commit_message(message)
         return outcome
 
