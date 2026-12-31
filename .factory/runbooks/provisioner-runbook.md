@@ -55,7 +55,8 @@ python3 scripts/events/provisioner_cli.py declare \
   --actor-type reactor \
   --image-ref ai-factory-reactor:v1.0.0 \
   --config topic=ai-factory.events.v1 \
-  --config bootstrap_servers=host.docker.internal:29092
+  --config bootstrap_servers=host.docker.internal:29092 \
+  --extra-host lenovo.local:host-gateway
 
 # retract a declared actor (managed container is stopped and removed)
 python3 scripts/events/provisioner_cli.py retract \
@@ -118,6 +119,14 @@ container occupying the managed identity produces a visible
   (see `contracts/assets/assets.v1.json`) with a pinned image reference
   (never `latest`, never tagless) and exactly the required non-secret config
   keys (for the Reactor: `topic`, `bootstrap_servers`).
+- A declaration may optionally carry `extra_hosts`: a strict-schema list of
+  `hostname:gateway-or-ip` mapping strings the Provisioner passes verbatim to
+  `docker create` as `--add-host` flags; absence of the key produces no
+  declaration-sourced add-host flags. In this environment the Reactor
+  declaration pins `lenovo.local:host-gateway` because the broker advertises
+  the mDNS-only `lenovo.local:9092`, unresolvable inside containers.
+  Environment-specific data belongs in the declaration — the Provisioner
+  implementation hardcodes no environment-specific hostnames.
 - Invalid declarations (unknown asset, missing/extra config keys, unpinned
   image, image/asset mismatch) are rejected loudly as
   `provisioner.declaration_rejected` bus facts and never enter desired state.
