@@ -122,6 +122,12 @@ class ActorEntry:
     audit: AuditSpec | None = None
     merger: MergerSpec | None = None
     gatekeeper: GatekeeperSpec | None = None
+    # Additive optional lifecycle name resolving through the dispatcher's
+    # declarative LIFECYCLE_HANDLERS registry. Entries without this field
+    # behave exactly as before: dispatch falls back to the legacy boolean
+    # markers above. The string is declarative data only; it names an entry
+    # in the registry, it is never evaluated.
+    lifecycle: str | None = None
 
     @property
     def actor_urn(self) -> str:
@@ -216,7 +222,7 @@ def load_actor_catalog(
             "expected_completion_fact_types",
             "runtime",
         }
-        allowed_actor = required_actor | {"git", "audit", "merger", "gatekeeper"}
+        allowed_actor = required_actor | {"git", "audit", "merger", "gatekeeper", "lifecycle"}
         unknown_actor = sorted(set(actor_doc) - allowed_actor)
         if unknown_actor:
             _fail(catalog_path, f"{label} has unknown fields: {', '.join(unknown_actor)}")
@@ -346,6 +352,11 @@ def load_actor_catalog(
             if git_spec is not None or audit_spec is not None or gatekeeper_spec is not None:
                 _fail(catalog_path, f"{label} cannot combine the merger lifecycle with git/audit/gatekeeper lifecycles")
             merger_spec = MergerSpec()
+        lifecycle_name: str | None = None
+        if "lifecycle" in actor_doc:
+            lifecycle_name = _nonempty_string(actor_doc["lifecycle"], f"{label}.lifecycle", catalog_path)
+            if _CATALOG_IDENTITY_RE.fullmatch(lifecycle_name) is None:
+                _fail(catalog_path, f"{label}.lifecycle has unsupported syntax")
 
         actors.append(
             ActorEntry(
@@ -357,6 +368,7 @@ def load_actor_catalog(
                 audit=audit_spec,
                 merger=merger_spec,
                 gatekeeper=gatekeeper_spec,
+                lifecycle=lifecycle_name,
                 runtime=RuntimeSpec(
                     image=image,
                     command=command,
