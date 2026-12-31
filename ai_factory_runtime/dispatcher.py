@@ -4197,6 +4197,12 @@ class Dispatcher:
         while not should_stop():
             self.heartbeat.maybe_emit()
             self.poll_once()
+            # Re-check the stop predicate between polling and due-job
+            # execution: a drain requested by SIGTERM (delivered at any
+            # bytecode boundary) must never launch a new job after it
+            # starts, even when the signal arrives mid-iteration.
+            if should_stop():
+                break
             self.process_one_due_job()
 
     def close(self) -> None:
