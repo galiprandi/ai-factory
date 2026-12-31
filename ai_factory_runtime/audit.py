@@ -383,7 +383,7 @@ CORRECTION_PROMPT_TEMPLATE = """You are the AI factory builder agent. You are im
 
 {pitch_text}
 
-# Auditor findings from the rejected audit (correction cycle {cycle})
+{operator_guidance_section}# Auditor findings from the rejected audit (correction cycle {cycle})
 
 {findings}
 
@@ -400,11 +400,19 @@ CORRECTION_PROMPT_TEMPLATE = """You are the AI factory builder agent. You are im
 """
 
 
-def build_correction_prompt(*, pitch_text: str, findings: str, cycle: int) -> str:
-    """Compose the correction prompt: original pitch + audit findings + continuation instructions."""
+def build_correction_prompt(*, pitch_text: str, findings: str, cycle: int, operator_guidance: str | None = None) -> str:
+    """Compose the correction prompt: original pitch + audit findings + continuation instructions.
+
+    When the redispatch was armed by a human resolution carrying operator
+    guidance, that guidance is rendered prominently as operator instructions
+    that complement — never replace — the audit findings.
+    """
+
+    from ai_factory_runtime.delivery import operator_guidance_section
 
     return CORRECTION_PROMPT_TEMPLATE.format(
         pitch_text=pitch_text,
+        operator_guidance_section=operator_guidance_section(operator_guidance),
         findings=findings,
         cycle=cycle,
         workdir="/work",
