@@ -53,12 +53,13 @@ class LifecycleHandler(Protocol):
     ) -> tuple["JobResult", dict[str, Any] | None]: ...
 
 
-def _bind(method_name: str) -> LifecycleHandler:
-    """Bind one dispatcher method into the common handler interface lazily.
+def _extracted(module_name: str, func_name: str, *, accepts_record: bool) -> LifecycleHandler:
+    """Bind one extracted lifecycle module function into the registry lazily.
 
-    The method is resolved on the dispatcher instance at call time, never at
-    import time, so the extraction order of the underlying methods is
-    irrelevant to the registry definition.
+    The function is imported at first call time, never at registry definition
+    time, keeping this module free of the dispatcher's heavy import graph and
+    free of any load-time circularity: lifecycle_<name> modules resolve their
+    globals through the dispatcher namespace at call time.
     """
 
     def handler(
@@ -69,32 +70,21 @@ def _bind(method_name: str) -> LifecycleHandler:
         attempt: int,
         record: dict[str, Any] | None = None,
     ) -> tuple["JobResult", dict[str, Any] | None]:
-        return getattr(dispatcher, method_name)(actor, triggering_event, attempt=attempt, record=record)
+        import importlib
 
-    return handler
-
-
-def _bind_without_record(method_name: str) -> LifecycleHandler:
-    """Bind a lifecycle method that predates the correction-record parameter."""
-
-    def handler(
-        dispatcher: Any,
-        actor: ActorEntry,
-        triggering_event: dict[str, Any],
-        *,
-        attempt: int,
-        record: dict[str, Any] | None = None,
-    ) -> tuple["JobResult", dict[str, Any] | None]:
-        return getattr(dispatcher, method_name)(actor, triggering_event, attempt=attempt)
+        function = getattr(importlib.import_module(module_name), func_name)
+        if accepts_record:
+            return function(dispatcher, actor, triggering_event, attempt=attempt, record=record)
+        return function(dispatcher, actor, triggering_event, attempt=attempt)
 
     return handler
 
 
 LIFECYCLE_HANDLERS: dict[str, LifecycleHandler] = {
-    "merger": _bind("_run_merger_lifecycle"),
-    "audit": _bind_without_record("_run_audit_lifecycle"),
-    "gatekeeper": _bind_without_record("_run_gatekeeper_lifecycle"),
-    "builder": _bind("_run_builder_lifecycle"),
+    "merger": _extracted("ai_factory_runtime.lifecycle_merger", "run_merger_lifecycle", accepts_record=True),
+    "audit": _extracted("ai_factory_runtime.lifecycle_audit", "run_audit_lifecycle", accepts_record=False),
+    "gatekeeper": _extracted("ai_factory_runtime.lifecycle_gatekeeper", "run_gatekeeper_lifecycle", accepts_record=False),
+    "builder": _extracted("ai_factory_runtime.lifecycle_builder", "run_builder_lifecycle", accepts_record=True),
 }
 
 #: Lifecycle name resolved for each legacy boolean marker, in the exact

@@ -135,17 +135,28 @@ class LifecycleDispatchResolutionCharacterizationTest(unittest.TestCase):
         self.assertFalse(runtime.calls[0]["delivery"])
 
     def test_marker_precedence_merger_beats_audit_beats_gatekeeper_beats_git(self):
-        """The current if-chain resolves in merger/audit/gatekeeper/git order.
+        """Resolution order merger/audit/gatekeeper/git is pinned.
 
         The production catalog never combines markers (the loader forbids
         it); this pins the resolution order on synthetic entries so any
-        extraction regression in precedence is caught.
+        extraction regression in precedence is caught. Pre-extraction this
+        order lived in the if/elif chain of ``_run_job_lifecycle``;
+        post-extraction it lives in ``LEGACY_MARKER_LIFECYCLES`` resolution,
+        with dispatch flowing through the registry either way — the
+        observable precedence is unchanged, which is what this pins.
         """
         builder = catalog().actor_for_type("ai_factory.pitch.approved.v1")
         assert builder is not None
         from dataclasses import replace as dc_replace
 
         from ai_factory_runtime.catalog import AuditSpec, GatekeeperSpec, MergerSpec
+        from ai_factory_runtime.lifecycle import LEGACY_MARKER_LIFECYCLES, lifecycle_name_for
+
+        # exact precedence order of the legacy marker resolution
+        self.assertEqual(
+            LEGACY_MARKER_LIFECYCLES,
+            (("merger", "merger"), ("audit", "audit"), ("gatekeeper", "gatekeeper"), ("git", "builder")),
+        )
 
         with tempfile.TemporaryDirectory() as tmp:
             runtime = FakeRuntime([])
@@ -164,31 +175,63 @@ class LifecycleDispatchResolutionCharacterizationTest(unittest.TestCase):
 
                 return _impl
 
+            def registry_with_spies(names):
+                import ai_factory_runtime.lifecycle as lifecycle_module
+
+                original = dict(lifecycle_module.LIFECYCLE_HANDLERS)
+                for name in names:
+                    lifecycle_module.LIFECYCLE_HANDLERS[name] = spy(name)
+                return original
+
+            def restore(original):
+                import ai_factory_runtime.lifecycle as lifecycle_module
+
+                lifecycle_module.LIFECYCLE_HANDLERS.clear()
+                lifecycle_module.LIFECYCLE_HANDLERS.update(original)
+
             combined = dc_replace(
                 builder,
                 merger=MergerSpec(),
                 audit=AuditSpec(),
                 gatekeeper=GatekeeperSpec(),
             )
-            with unittest.mock.patch.object(dispatcher, "_run_merger_lifecycle", spy("merger")), \
-                 unittest.mock.patch.object(dispatcher, "_run_audit_lifecycle", spy("audit")), \
-                 unittest.mock.patch.object(dispatcher, "_run_gatekeeper_lifecycle", spy("gatekeeper")):
+            original = registry_with_spies(["merger", "audit", "gatekeeper", "builder"])
+            try:
                 dispatcher._run_job_lifecycle(combined, trigger, attempt=1)
+            finally:
+                restore(original)
             self.assertEqual(calls, ["merger"])
+            self.assertEqual(lifecycle_name_for(combined), "merger")
 
             calls.clear()
             no_merger = dc_replace(builder, merger=None, audit=AuditSpec(), gatekeeper=GatekeeperSpec())
-            with unittest.mock.patch.object(dispatcher, "_run_merger_lifecycle", spy("merger")), \
-                 unittest.mock.patch.object(dispatcher, "_run_audit_lifecycle", spy("audit")), \
-                 unittest.mock.patch.object(dispatcher, "_run_gatekeeper_lifecycle", spy("gatekeeper")):
+            original = registry_with_spies(["merger", "audit", "gatekeeper", "builder"])
+            try:
                 dispatcher._run_job_lifecycle(no_merger, trigger, attempt=1)
+            finally:
+                restore(original)
             self.assertEqual(calls, ["audit"])
+            self.assertEqual(lifecycle_name_for(no_merger), "audit")
 
             calls.clear()
             gatekeeper_only = dc_replace(builder, merger=None, audit=None, gatekeeper=GatekeeperSpec())
-            with unittest.mock.patch.object(dispatcher, "_run_gatekeeper_lifecycle", spy("gatekeeper")):
+            original = registry_with_spies(["merger", "audit", "gatekeeper", "builder"])
+            try:
                 dispatcher._run_job_lifecycle(gatekeeper_only, trigger, attempt=1)
+            finally:
+                restore(original)
             self.assertEqual(calls, ["gatekeeper"])
+            self.assertEqual(lifecycle_name_for(gatekeeper_only), "gatekeeper")
+
+            calls.clear()
+            git_only = dc_replace(builder, merger=None, audit=None, gatekeeper=None)
+            original = registry_with_spies(["merger", "audit", "gatekeeper", "builder"])
+            try:
+                dispatcher._run_job_lifecycle(git_only, trigger, attempt=1)
+            finally:
+                restore(original)
+            self.assertEqual(calls, ["builder"])
+            self.assertEqual(lifecycle_name_for(git_only), "builder")
 
 
 class BuilderLifecycleCharacterizationTest(unittest.TestCase):

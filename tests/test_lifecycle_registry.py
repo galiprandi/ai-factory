@@ -175,3 +175,93 @@ class UnknownLifecycleFailClosedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MockLifecycleExtensionTest(unittest.TestCase):
+    """Done criterion: adding a new lifecycle requires only one catalog entry
+    plus one handler module — demonstrated here with a test-only mock
+    lifecycle registered in the test suite, never in the production catalog.
+
+    The mock handler module lives entirely inside this test file: the
+    registry maps names to callables behind the common interface, so the
+    "module" aspect is demonstrated by registering a handler defined at
+    module scope below (the same shape a one-file module export would have).
+    """
+
+    def test_mock_lifecycle_dispatches_through_registry_with_only_catalog_entry_and_handler(self):
+        from ai_factory_runtime.lifecycle import LIFECYCLE_HANDLERS
+
+        observed = []
+
+        def mock_triage_handler(dispatcher, actor, triggering_event, *, attempt, record=None):
+            """Test-only mock lifecycle handler behind the common interface."""
+            observed.append(
+                {
+                    "actor": actor.catalog_identity,
+                    "trigger": triggering_event["id"],
+                    "attempt": attempt,
+                    "record": record,
+                }
+            )
+            return (
+                JobResult(
+                    job_id=f"mock-triage-{attempt}",
+                    outcome="exited",
+                    exit_code=0,
+                    error=None,
+                    log_path=Path(tempfile.gettempdir()) / "mock-triage.json",
+                    started_at=100.0,
+                    finished_at=101.0,
+                ),
+                {"mock_outcome": "triaged"},
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # one catalog entry: the ONLY declarative data needed
+            path = write_catalog(tmp, [minimal_actor(lifecycle="mock-triage")])
+            catalog = load_actor_catalog(path)
+            actor = catalog.actors[0]
+            self.assertEqual(actor.lifecycle, "mock-triage")
+            # no legacy markers on the entry: the lifecycle is purely declarative
+            self.assertIsNone(actor.git)
+            self.assertIsNone(actor.audit)
+            self.assertIsNone(actor.merger)
+            self.assertIsNone(actor.gatekeeper)
+
+            store = DispatcherStore(Path(tmp) / "dedup.json")
+            runtime = FakeRuntime([("exited", 0)])
+            dispatcher = Dispatcher(
+                DispatcherConfig(
+                    topic="ai-factory.smoke.v1",
+                    bootstrap_servers=("offline.invalid:9092",),
+                    backoff_seconds=(2.0, 4.0),
+                    state_path=Path(tmp) / "dedup.json",
+                    job_log_root=Path(tmp) / "job-logs",
+                    workdir_root=Path(tmp) / "workdirs",
+                ),
+                store=store,
+                runtime=runtime,
+                consumer=object(),
+                publisher=FakePublisher(),
+                replay_scanner=lambda: iter(()),
+                now=lambda: 100.0,
+                output=io.StringIO(),
+            )
+            trigger = {"id": fixed_uuid(31337), "type": "ai_factory.contract_fixture.recorded.v1", "data": {}}
+            # one handler registration: the ONLY wiring needed
+            LIFECYCLE_HANDLERS["mock-triage"] = mock_triage_handler
+            try:
+                result, receipt = dispatcher._run_job_lifecycle(actor, trigger, attempt=3)
+            finally:
+                del LIFECYCLE_HANDLERS["mock-triage"]
+
+            # the registry dispatched the mock handler with the common
+            # interface arguments — never the bare runtime.
+            self.assertEqual(len(observed), 1)
+            self.assertEqual(observed[0]["actor"], "test.actor.v1")
+            self.assertEqual(observed[0]["trigger"], fixed_uuid(31337))
+            self.assertEqual(observed[0]["attempt"], 3)
+            self.assertEqual(result.outcome, "exited")
+            self.assertEqual(result.job_id, "mock-triage-3")
+            self.assertEqual(receipt, {"mock_outcome": "triaged"})
+            self.assertEqual(runtime.calls, [], "registry dispatch never fell through to the bare runtime")

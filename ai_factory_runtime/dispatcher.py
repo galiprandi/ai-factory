@@ -1677,32 +1677,29 @@ class Dispatcher:
         """
 
         resolved_lifecycle = lifecycle_name_for(actor)
-        if actor.lifecycle is not None:
-            if resolved_lifecycle not in LIFECYCLE_HANDLERS:
-                job_id = f"{triggering_event['id']}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
-                started = self._now()
-                error = f"unknown lifecycle {actor.lifecycle!r}: not present in the lifecycle registry"
-                log_path = self._write_lifecycle_failure_log(job_id, actor, triggering_event, attempt, "lifecycle-unknown", error)
-                return JobResult(
-                    job_id=job_id,
-                    outcome="lifecycle-unknown",
-                    exit_code=None,
-                    error=error,
-                    log_path=log_path,
-                    started_at=started,
-                    finished_at=self._now(),
-                ), None
-            return LIFECYCLE_HANDLERS[resolved_lifecycle](self, actor, triggering_event, attempt=attempt, record=record)
-        if actor.merger is not None:
-            return self._run_merger_lifecycle(actor, triggering_event, attempt=attempt, record=record)
-        if actor.audit is not None:
-            return self._run_audit_lifecycle(actor, triggering_event, attempt=attempt)
-        if actor.gatekeeper is not None:
-            return self._run_gatekeeper_lifecycle(actor, triggering_event, attempt=attempt)
-        if actor.git is None:
+        if resolved_lifecycle is None:
+            # Plain actors without any lifecycle wrapper run bare through the
+            # runtime, exactly as before the registry existed.
             return self.runtime.run_job(actor, triggering_event, attempt=attempt, progress_callback=self._heartbeat_progress), None
-
-        return self._run_builder_lifecycle(actor, triggering_event, attempt=attempt, record=record)
+        handler = LIFECYCLE_HANDLERS.get(resolved_lifecycle)
+        if handler is None:
+            # An explicit lifecycle name absent from the registry is corrupt
+            # declarative data and must fail closed before any container runs
+            # — never silently degrade into a plain runtime run.
+            job_id = f"{triggering_event['id']}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
+            started = self._now()
+            error = f"unknown lifecycle {actor.lifecycle!r}: not present in the lifecycle registry"
+            log_path = self._write_lifecycle_failure_log(job_id, actor, triggering_event, attempt, "lifecycle-unknown", error)
+            return JobResult(
+                job_id=job_id,
+                outcome="lifecycle-unknown",
+                exit_code=None,
+                error=error,
+                log_path=log_path,
+                started_at=started,
+                finished_at=self._now(),
+            ), None
+        return handler(self, actor, triggering_event, attempt=attempt, record=record)
 
     def _run_builder_lifecycle(
         self,
