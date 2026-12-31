@@ -379,6 +379,7 @@ class DesiredActor:
     config: dict[str, str]
     declaration_event_id: str
     declared_at: str
+    extra_hosts: tuple[str, ...] = ()
 
 
 def _payload_of(document: dict[str, Any]) -> dict[str, Any]:
@@ -427,12 +428,19 @@ def build_desired_state(
             config = payload.get("config")
             if not isinstance(config, dict):
                 continue
+            hosts = payload.get("extra_hosts")
+            extra_hosts = (
+                tuple(str(entry) for entry in hosts)
+                if isinstance(hosts, list)
+                else ()
+            )
             desired[actor_type] = DesiredActor(
                 actor_type=actor_type,
                 image_ref=str(payload.get("image_ref") or ""),
                 config={str(k): str(v) for k, v in config.items()},
                 declaration_event_id=str(event_id),
                 declared_at=str(document.get("time") or ""),
+                extra_hosts=extra_hosts,
             )
         elif event_type == PROVISIONER_ACTOR_RETRACTED:
             desired.pop(actor_type, None)
@@ -610,6 +618,7 @@ class DockerClient(Protocol):
         environment: Mapping[str, str],
         memory_mb: int | None,
         cpu_shares: int | None,
+        extra_hosts: Iterable[str] = (),
     ) -> str: ...
     def start_container(self, container_id: str) -> None: ...
     def stop_container(self, container_id: str, timeout_seconds: int) -> None: ...
@@ -691,8 +700,15 @@ class SubprocessDockerClient:
         environment: Mapping[str, str],
         memory_mb: int | None,
         cpu_shares: int | None,
+        extra_hosts: Iterable[str] = (),
     ) -> str:
         args = ["create", "--name", name, "--add-host", "host.docker.internal:host-gateway"]
+        # Contractual extra_hosts entries are passed through verbatim as
+        # --add-host flags. They are declaration data, never provisioner
+        # implementation constants: absence of the key produces no
+        # declaration-sourced add-host flags here.
+        for entry in extra_hosts:
+            args += ["--add-host", entry]
         for key in sorted(labels):
             args += ["--label", f"{key}={labels[key]}"]
         for key in sorted(environment):
@@ -1136,6 +1152,11 @@ class Provisioner:
                 "image_ref": str(payload.get("image_ref") or ""),
                 "config": {str(k): str(v) for k, v in (payload.get("config") or {}).items()},
                 "lifecycle_class": asset.lifecycle_class,
+                **(
+                    {"extra_hosts": [str(entry) for entry in payload["extra_hosts"]]}
+                    if isinstance(payload.get("extra_hosts"), list)
+                    else {}
+                ),
             },
         )
 
@@ -1422,6 +1443,7 @@ class Provisioner:
             environment=environment,
             memory_mb=asset.memory_mb,
             cpu_shares=asset.cpu_shares,
+            extra_hosts=desired.extra_hosts,
         )
         created_info = self._docker.inspect(expected_name)
         if created_info is None:

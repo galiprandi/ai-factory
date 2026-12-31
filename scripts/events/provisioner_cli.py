@@ -90,6 +90,12 @@ def build_parser() -> argparse.ArgumentParser:
     declare.add_argument("--actor-type", required=True, help="repository-registered asset identity (e.g. reactor)")
     declare.add_argument("--image-ref", required=True, help="pinned image reference (never a floating tag)")
     declare.add_argument("--config", action="append", default=[], help="KEY=VALUE operational config; repeatable")
+    declare.add_argument(
+        "--extra-host",
+        action="append",
+        default=[],
+        help="hostname:gateway-or-ip host mapping passed to docker create as --add-host; repeatable",
+    )
 
     retract = subcommands.add_parser("retract", help="publish one desired-actor retraction")
     retract.add_argument("--topic", default=FACTORY_EVENTS_TOPIC, choices=sorted({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC}))
@@ -159,6 +165,8 @@ def command_declare(args: argparse.Namespace) -> int:
         "image_ref": args.image_ref,
         "config": config,
     }
+    if args.extra_host:
+        data["extra_hosts"] = list(args.extra_host)
     event = construct_event(
         type=PROVISIONER_ACTOR_DECLARED,
         source=CLI_SOURCE,
