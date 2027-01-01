@@ -565,3 +565,14 @@ class TailRenderingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# MP-operator-flows: the resolve-intervention and lint-intake subcommand tests
+# live in the shared offline-fixture style module and are re-exported here so
+# they execute as part of the canonical event CLI test module as well.
+from tests.test_operator_cli_extensions import (  # noqa: E402,F401
+    ComposeResolutionTest,
+    FindOpenInterventionsTest,
+    LintIntakeCommandTest,
+    ResolveInterventionCommandTest,
+)
