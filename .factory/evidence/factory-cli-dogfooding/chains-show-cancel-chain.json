@@ -1,0 +1,42 @@
+{
+  "command": "chains show",
+  "data": {
+    "chain": {
+      "actors": [
+        "urn:ai-factory:actor:operator.human"
+      ],
+      "correlation_id": "308cba37-c9e3-4f2f-9b5b-08dd402031f9",
+      "events": [
+        {
+          "actor": "urn:ai-factory:actor:operator.human",
+          "causationid": null,
+          "data": {
+            "reason": "dogfooding evidence for unified operator CLI acceptance (correction cycle 1): validating truthful cancellation publication against the live factory; the correlation id is synthetic and matches no real work, so cancellation is a no-op for every actor",
+            "work_id": "d98d43c5-32f0-4639-94ff-7e5c4a26ad95"
+          },
+          "id": "308cba37-c9e3-4f2f-9b5b-08dd402031f9",
+          "projection": {
+            "decode_error": null,
+            "history_note": null,
+            "retained_in_broker": true,
+            "valid": true,
+            "validation_codes": []
+          },
+          "time": "2027-01-01T13:37:27.720000Z",
+          "type": "ai_factory.work_cancellation.requested.v1"
+        }
+      ],
+      "first_time": "2027-01-01T13:37:27.720000Z",
+      "jobs": [],
+      "last_time": "2027-01-01T13:37:27.720000Z",
+      "roles": [
+        "operator.human"
+      ],
+      "state": "in-flight"
+    },
+    "not_found": false
+  },
+  "error": null,
+  "schema_version": 1,
+  "status": "ok"
+}

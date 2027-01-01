@@ -1,0 +1,72 @@
+{
+  "command": "events tail",
+  "data": {
+    "events": [
+      {
+        "actor": "urn:ai-factory:actor:liveness-supervisor",
+        "correlationid": "f1a153e1-8e5b-4786-809b-bde082c9ba65",
+        "data": {
+          "resolution": "Factory silence episode closed automatically: dispatcher heartbeat emission resumed (last emitted at unix 1798810544.0376277). The silence intervention required no human remediation; verify the factory processed no duplicate work during the gap."
+        },
+        "decode_error": null,
+        "id": "fbbec879-52e3-4964-a61a-cc6dca049503",
+        "offset": 7528,
+        "partition": 0,
+        "subject": "liveness/actor-dispatcher-silence",
+        "time": "2027-01-01T13:35:58.961413Z",
+        "type": "ai_factory.human_intervention.resolved.v1",
+        "valid": true
+      },
+      {
+        "actor": "urn:ai-factory:actor:dispatcher",
+        "correlationid": "023d6d12-9523-4bff-b642-05166b728a86",
+        "data": {
+          "active_job_id": "669f367e-d4c1-4c4c-8192-84714ec1b485-attempt-2",
+          "active_job_started_at_unix": 1798809535.410621,
+          "component": "actor-dispatcher",
+          "emitted_at_unix": 1798810576.7289708,
+          "jobs_completed_in_window": 0,
+          "last_consumed_at_unix": 1798809317.3563473,
+          "last_consumed_offset": 7449,
+          "status": "busy"
+        },
+        "decode_error": null,
+        "id": "023d6d12-9523-4bff-b642-05166b728a86",
+        "offset": 7529,
+        "partition": 0,
+        "subject": "liveness/actor-dispatcher",
+        "time": "2027-01-01T13:36:16.734471Z",
+        "type": "ai_factory.liveness.heartbeat.v1",
+        "valid": true
+      },
+      {
+        "actor": "urn:ai-factory:actor:dispatcher",
+        "correlationid": "69bffe5a-2a73-4238-9bd3-88ea2b18c0be",
+        "data": {
+          "active_job_id": "669f367e-d4c1-4c4c-8192-84714ec1b485-attempt-2",
+          "active_job_started_at_unix": 1798809535.410621,
+          "component": "actor-dispatcher",
+          "emitted_at_unix": 1798810615.4809937,
+          "jobs_completed_in_window": 0,
+          "last_consumed_at_unix": 1798809317.3563473,
+          "last_consumed_offset": 7449,
+          "status": "busy"
+        },
+        "decode_error": null,
+        "id": "69bffe5a-2a73-4238-9bd3-88ea2b18c0be",
+        "offset": 7530,
+        "partition": 0,
+        "subject": "liveness/actor-dispatcher",
+        "time": "2027-01-01T13:36:55.486525Z",
+        "type": "ai_factory.liveness.heartbeat.v1",
+        "valid": true
+      }
+    ],
+    "returned": 3,
+    "topic": "ai-factory.events.v1",
+    "total_replayed": 7416
+  },
+  "error": null,
+  "schema_version": 1,
+  "status": "ok"
+}

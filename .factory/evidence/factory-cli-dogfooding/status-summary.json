@@ -1,0 +1,18 @@
+{
+ "command": "status",
+ "status": "ok",
+ "schema_version": 1,
+ "chain_count": 6886,
+ "data_keys": [
+  "chains",
+  "generated_at",
+  "in_flight_chain_count",
+  "pending_intervention_count",
+  "pending_interventions",
+  "recent_merges",
+  "visibility_note"
+ ],
+ "concatenated_extra_bytes": 72,
+ "rest_unparsed": "OK: status\n  in_flight_chain_count: 6886\n  pending_intervention_count: 1",
+ "note": "evidence files are SAMPLED (first few chains) to keep the repository small; counts and structure are verbatim from the live capture"
+}

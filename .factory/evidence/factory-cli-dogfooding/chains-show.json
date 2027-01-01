@@ -1,0 +1,48 @@
+{
+  "command": "chains show",
+  "data": {
+    "chain": {
+      "actors": [
+        "urn:ai-factory:actor:dispatcher"
+      ],
+      "correlation_id": "023d6d12-9523-4bff-b642-05166b728a86",
+      "events": [
+        {
+          "actor": "urn:ai-factory:actor:dispatcher",
+          "causationid": null,
+          "data": {
+            "active_job_id": "669f367e-d4c1-4c4c-8192-84714ec1b485-attempt-2",
+            "active_job_started_at_unix": 1798809535.410621,
+            "component": "actor-dispatcher",
+            "emitted_at_unix": 1798810576.7289708,
+            "jobs_completed_in_window": 0,
+            "last_consumed_at_unix": 1798809317.3563473,
+            "last_consumed_offset": 7449,
+            "status": "busy"
+          },
+          "id": "023d6d12-9523-4bff-b642-05166b728a86",
+          "projection": {
+            "decode_error": null,
+            "history_note": null,
+            "retained_in_broker": true,
+            "valid": true,
+            "validation_codes": []
+          },
+          "time": "2027-01-01T13:36:16.734471Z",
+          "type": "ai_factory.liveness.heartbeat.v1"
+        }
+      ],
+      "first_time": "2027-01-01T13:36:16.734471Z",
+      "jobs": [],
+      "last_time": "2027-01-01T13:36:16.734471Z",
+      "roles": [
+        "dispatcher"
+      ],
+      "state": "in-flight"
+    },
+    "not_found": false
+  },
+  "error": null,
+  "schema_version": 1,
+  "status": "ok"
+}

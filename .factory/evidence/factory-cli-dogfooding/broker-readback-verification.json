@@ -1,0 +1,19 @@
+{
+ "verified": true,
+ "offset": 7532,
+ "partition": 0,
+ "topic": "ai-factory.events.v1",
+ "key": "308cba37-c9e3-4f2f-9b5b-08dd402031f9",
+ "headers": [
+  [
+   "content-type",
+   "application/cloudevents+json; charset=UTF-8"
+  ]
+ ],
+ "event_id": "308cba37-c9e3-4f2f-9b5b-08dd402031f9",
+ "event_type": "ai_factory.work_cancellation.requested.v1",
+ "event_correlationid": "308cba37-c9e3-4f2f-9b5b-08dd402031f9",
+ "event_actor": "urn:ai-factory:actor:operator.human",
+ "event_time": "2027-01-01T13:37:27.720000Z",
+ "reason": "dogfooding evidence for unified operator CLI acceptance (correction cycle 1): validating truthful cancellation publication against the live factory; the correlation id is synthetic and matches no real work, so cancellation is a no-op for every actor"
+}

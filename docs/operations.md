@@ -22,6 +22,50 @@ No broker, no Docker, no network:
 ./validate.sh
 ```
 
+## Unified operator CLI (`factory`)
+
+`scripts/factory` is the machine-first unified operator entry point over the `ai_factory_ops` SDK; the legacy single-purpose scripts beneath it remain working. Its canonical output contract is one versioned JSON envelope per invocation (`schema_version`, `command`, `status`, `data`, `error`); `--human` appends a human summary. The interface is self-discoverable in flight — the complete machine-readable manifest (every command, parameter, enum, example) is generated from the same registry that implements the parser:
+
+```sh
+python3 scripts/factory discover        # complete JSON interface manifest
+python3 scripts/factory status          # live board: in-flight chains, pending escalations, recent merges
+python3 scripts/factory chains list [--state escalated]
+python3 scripts/factory chains show <correlation-id>
+python3 scripts/factory events tail [--count 25]
+python3 scripts/factory events query --type ai_factory.merge.completed.v2
+```
+
+Write verbs validate-first through the event SDK and support `--dry-run` (validate without publishing):
+
+```sh
+# ingest one approved pitch file (complete UTF-8 text becomes pitch_text)
+python3 scripts/factory pitch submit pitch.md --title 'My pitch' --dry-run   # validate
+python3 scripts/factory pitch submit pitch.md --title 'My pitch'             # publish
+
+# operator cancellation keyed by work id (intake submission id, chain root, or registration id)
+python3 scripts/factory cancel <work-uuid> --reason 'superseded' --dry-run
+python3 scripts/factory cancel <work-uuid> --reason 'superseded'
+
+# resolve one open human intervention; discover what it expects first
+python3 scripts/factory resolve <intervention-uuid> --show
+python3 scripts/factory resolve <intervention-uuid> \
+  --resolution 'restarted the dispatcher' --option '<verbatim declared option>'
+
+# declare a merge fact for a merge performed outside the machinery
+python3 scripts/factory merge declare --pr 27 --commit <merged-head-sha> --dry-run
+python3 scripts/factory merge declare --pr 27 --commit <merged-head-sha>
+```
+
+Misuse exits non-zero and prints the error, the correct usage pattern, and a pointer to `factory discover` — never a bare traceback for user error. Operator identity defaults to `urn:ai-factory:actor:operator.human`; override per invocation with `--actor <suffix-or-urn>`.
+
+**Sandboxed-environment note:** the shared Redpanda broker currently advertises the single listener `lenovo.local` (mDNS). On normal operator hosts this resolves fine and no special setup is needed. In restricted containers where it does not resolve (read-only `/etc/hosts`, no mDNS), the repository carries `kafka_shim/` — a pure-Python API-compatible transport shim over `kafka-python` with a process-local DNS fallback bridge to the bootstrap IP. It is activated only by a `PYTHONPATH` override and changes no validation or publication semantics:
+
+```sh
+PYTHONPATH=<repo>/kafka_shim python3 scripts/factory status
+```
+
+This is an environment compatibility layer, not a runtime dependency; the pinned `confluent-kafka` client remains the canonical transport wherever advertised-listener resolution works.
+
 ## goose-acp actor image
 
 Build the pinned, hash-verified operational actor image:

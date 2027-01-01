@@ -1,0 +1,6 @@
+{
+ "command": "chains list",
+ "status": "ok",
+ "chain_count": 6937,
+ "note": "evidence files are SAMPLED (first few chains) to keep the repository small; counts and structure are verbatim from the live capture"
+}

@@ -1,0 +1,564 @@
+{
+  "binary": "/work/scripts/factory",
+  "steps": {
+    "discover": "ok",
+    "status": "truthful-environment-error",
+    "write_dry_run": "ai_factory.work_cancellation.requested.v1"
+  },
+  "transcript": [
+    {
+      "argv": [
+        "/work/scripts/factory",
+        "discover"
+      ],
+      "exit_code": 0,
+      "stderr_tail": "",
+      "stdout_json": {
+        "command": "discover",
+        "data": {
+          "cli": "factory",
+          "commands": [
+            {
+              "examples": [
+                "factory discover"
+              ],
+              "invocation": "factory discover",
+              "name": "discover",
+              "output_schema": "urn:ai-factory:cli:discover-manifest.v1",
+              "parameters": [],
+              "synopsis": "Print the complete machine-readable interface manifest as one JSON document: every command and subcommand with parameters, types, required/defaults, enum values, output schema references, and invocation examples. This is the canonical entry point for an agent learning this CLI in flight.",
+              "write": false
+            },
+            {
+              "examples": [
+                "factory status",
+                "factory status --human"
+              ],
+              "invocation": "factory status",
+              "name": "status",
+              "output_schema": "urn:ai-factory:cli:factory-status.v1",
+              "parameters": [
+                {
+                  "default": ".factory/projections/operational.sqlite",
+                  "description": "SQLite projection path used for bus catch-up and queries.",
+                  "name": "--database",
+                  "positional": false,
+                  "required": false,
+                  "type": "path"
+                },
+                {
+                  "default": 30.0,
+                  "description": "Finite broker replay timeout in seconds.",
+                  "name": "--timeout-seconds",
+                  "positional": false,
+                  "required": false,
+                  "type": "number"
+                }
+              ],
+              "synopsis": "Live board: chains in flight with current phase and lane occupancy signals, pending human-intervention escalations, and recent merges. Concise by default; read-only, derived from bus facts through the persistent projection.",
+              "write": false
+            },
+            {
+              "examples": [
+                "factory chains list",
+                "factory chains list --state escalated"
+              ],
+              "invocation": "factory chains list",
+              "name": "chains list",
+              "output_schema": "urn:ai-factory:cli:chains-list.v1",
+              "parameters": [
+                {
+                  "default": null,
+                  "description": "Optional chain-state filter.",
+                  "enum": [
+                    "in-flight",
+                    "escalated",
+                    "completed"
+                  ],
+                  "name": "--state",
+                  "positional": false,
+                  "required": false,
+                  "type": "enum"
+                },
+                {
+                  "default": ".factory/projections/operational.sqlite",
+                  "description": "SQLite projection path.",
+                  "name": "--database",
+                  "positional": false,
+                  "required": false,
+                  "type": "path"
+                },
+                {
+                  "default": 30.0,
+                  "description": "Finite broker replay timeout in seconds.",
+                  "name": "--timeout-seconds",
+                  "positional": false,
+                  "required": false,
+                  "type": "number"
+                }
+              ],
+              "synopsis": "List correlation chains known to the bus-derived projection, most recent first.",
+              "write": false
+            },
+            {
+              "examples": [
+                "factory chains show 3fa85f64-5717-4562-b3fc-2c963f66afa6"
+              ],
+              "invocation": "factory chains show",
+              "name": "chains show",
+              "output_schema": "urn:ai-factory:cli:chains-show.v1",
+              "parameters": [
+                {
+                  "default": null,
+                  "description": "Chain correlation root UUID. Find candidates with: factory chains list",
+                  "name": "correlation_id",
+                  "positional": true,
+                  "required": true,
+                  "type": "string"
+                },
+                {
+                  "default": ".factory/projections/operational.sqlite",
+                  "description": "SQLite projection path.",
+                  "name": "--database",
+                  "positional": false,
+                  "required": false,
+                  "type": "path"
+                },
+                {
+                  "default": 30.0,
+                  "description": "Finite broker replay timeout in seconds.",
+                  "name": "--timeout-seconds",
+                  "positional": false,
+                  "required": false,
+                  "type": "number"
+                }
+              ],
+              "synopsis": "Per-chain timeline and state from bus facts: every event in the correlation chain, ordered.",
+              "write": false
+            },
+            {
+              "examples": [
+                "factory pitch submit pitch.md --title 'My pitch' --dry-run",
+                "factory pitch submit pitch.md --title 'My pitch'"
+              ],
+              "invocation": "factory pitch submit",
+              "name": "pitch submit",
+              "output_schema": "urn:ai-factory:cli:publication-result.v1",
+              "parameters": [
+                {
+                  "default": null,
+                  "description": "Path to the approved pitch file.",
+                  "name": "file",
+                  "positional": true,
+                  "required": true,
+                  "type": "path"
+                },
+                {
+                  "default": null,
+                  "description": "Human-readable pitch title (default: the file name stem).",
+                  "name": "--title",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Operator identity: bare suffix ('alice'), 'operator.alice', or full URN. Default: urn:ai-factory:actor:operator.human",
+                  "name": "--actor",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": false,
+                  "description": "Construct and contract-validate the event without publishing anything.",
+                  "name": "--dry-run",
+                  "positional": false,
+                  "required": false,
+                  "type": "flag"
+                }
+              ],
+              "synopsis": "Ingest one approved pitch file: the complete UTF-8 file text becomes the pitch.approved payload pitch_text. Validate-first publication through the event SDK.",
+              "write": true
+            },
+            {
+              "examples": [
+                "factory cancel 3fa85f64-5717-4562-b3fc-2c963f66afa6 --reason 'superseded' --dry-run",
+                "factory cancel 3fa85f64-5717-4562-b3fc-2c963f66afa6 --reason 'superseded by a sharper pitch'"
+              ],
+              "invocation": "factory cancel",
+              "name": "cancel",
+              "output_schema": "urn:ai-factory:cli:publication-result.v1",
+              "parameters": [
+                {
+                  "default": null,
+                  "description": "UUID of the work to cancel. Find it with: factory chains list",
+                  "name": "correlation_id",
+                  "positional": true,
+                  "required": true,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Non-empty human-readable cancellation reason.",
+                  "name": "--reason",
+                  "positional": false,
+                  "required": true,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Operator identity suffix or URN (default: operator.human).",
+                  "name": "--actor",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": false,
+                  "description": "Validate the cancellation event without publishing.",
+                  "name": "--dry-run",
+                  "positional": false,
+                  "required": false,
+                  "type": "flag"
+                }
+              ],
+              "synopsis": "Truthful operator cancellation: publish work_cancellation.requested keyed by work id (intake submission event id, chain correlation root id, or reactor registration id). Idempotent, irreversible, honored at machinery boundaries only \u2014 never mid-job.",
+              "write": true
+            },
+            {
+              "examples": [
+                "factory resolve 3fa85f64-5717-4562-b3fc-2c963f66afa6 --show",
+                "factory resolve 3fa85f64-5717-4562-b3fc-2c963f66afa6 --resolution 'restarted dispatcher' --option 'restart the dispatcher process' --dry-run",
+                "factory resolve 3fa85f64-5717-4562-b3fc-2c963f66afa6 --resolution 'investigated: broker was down' --guidance 'no further action needed'"
+              ],
+              "invocation": "factory resolve",
+              "name": "resolve",
+              "output_schema": "urn:ai-factory:cli:publication-result.v1",
+              "parameters": [
+                {
+                  "default": null,
+                  "description": "UUID of the human_intervention.requested event. Find pending ones with: factory status",
+                  "name": "intervention_id",
+                  "positional": true,
+                  "required": true,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Non-empty resolution statement. Required unless --show is used.",
+                  "name": "--resolution",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Chosen option from the original request, verbatim. Discover valid values with: factory resolve --show <intervention-id>",
+                  "name": "--option",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Optional operator guidance text carried as a CloudEvents extension attribute.",
+                  "name": "--guidance",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": false,
+                  "description": "Live enum discovery: describe the intervention (context, valid options, whether already resolved) instead of resolving it. No write is performed.",
+                  "name": "--show",
+                  "positional": false,
+                  "required": false,
+                  "type": "flag"
+                },
+                {
+                  "default": null,
+                  "description": "Operator identity suffix or URN (default: operator.human).",
+                  "name": "--actor",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": ".factory/projections/operational.sqlite",
+                  "description": "SQLite projection path.",
+                  "name": "--database",
+                  "positional": false,
+                  "required": false,
+                  "type": "path"
+                },
+                {
+                  "default": 30.0,
+                  "description": "Finite broker replay timeout in seconds.",
+                  "name": "--timeout-seconds",
+                  "positional": false,
+                  "required": false,
+                  "type": "number"
+                },
+                {
+                  "default": false,
+                  "description": "Validate the resolution event without publishing.",
+                  "name": "--dry-run",
+                  "positional": false,
+                  "required": false,
+                  "type": "flag"
+                }
+              ],
+              "synopsis": "Resolve one open human intervention: publish human_intervention.resolved caused by the original request. Discover what a specific intervention expects \u2014 including the verbatim valid --option values \u2014 in flight with: factory resolve --show <id>",
+              "write": true
+            },
+            {
+              "examples": [
+                "factory merge declare --pr 27 --commit 0123456789abcdef0123456789abcdef01234567 --dry-run",
+                "factory merge declare --pr 27 --commit 0123456789abcdef0123456789abcdef01234567 --merge-commit aaaaaaaa00000000aaaaaaaa00000000aaaaaaaa"
+              ],
+              "invocation": "factory merge declare",
+              "name": "merge declare",
+              "output_schema": "urn:ai-factory:cli:publication-result.v1",
+              "parameters": [
+                {
+                  "default": null,
+                  "description": "Pull request number (positive integer).",
+                  "name": "--pr",
+                  "positional": false,
+                  "required": true,
+                  "type": "integer"
+                },
+                {
+                  "default": null,
+                  "description": "The validated head commit SHA that was merged.",
+                  "name": "--commit",
+                  "positional": false,
+                  "required": true,
+                  "type": "string"
+                },
+                {
+                  "default": "galiprandi/ai-factory",
+                  "description": "Target repository slug owner/name.",
+                  "name": "--repository",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Human-readable merge summary (default: generated from the PR number).",
+                  "name": "--summary",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Resulting commit on the base branch, when known.",
+                  "name": "--merge-commit",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "The merged delivery branch, when relevant.",
+                  "name": "--branch",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Operator identity suffix or URN (default: operator.human).",
+                  "name": "--actor",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": false,
+                  "description": "Validate the merge fact without publishing.",
+                  "name": "--dry-run",
+                  "positional": false,
+                  "required": false,
+                  "type": "flag"
+                }
+              ],
+              "synopsis": "Declare a merge fact for a merge performed outside the machinery: publish merge.completed v2 recording the pull request and validated head commit.",
+              "write": true
+            },
+            {
+              "examples": [
+                "factory events tail",
+                "factory events tail --count 25 --topic ai-factory.events.v1"
+              ],
+              "invocation": "factory events tail",
+              "name": "events tail",
+              "output_schema": "urn:ai-factory:cli:events-read.v1",
+              "parameters": [
+                {
+                  "default": 10,
+                  "description": "Number of most recent facts to return.",
+                  "name": "--count",
+                  "positional": false,
+                  "required": false,
+                  "type": "integer"
+                },
+                {
+                  "default": "ai-factory.events.v1",
+                  "description": "Approved factory topic to inspect.",
+                  "enum": [
+                    "ai-factory.events.v1",
+                    "ai-factory.smoke.v1",
+                    "ai-factory.deadletter.v1"
+                  ],
+                  "name": "--topic",
+                  "positional": false,
+                  "required": false,
+                  "type": "enum"
+                },
+                {
+                  "default": 10.0,
+                  "description": "Finite broker replay timeout in seconds.",
+                  "name": "--timeout-seconds",
+                  "positional": false,
+                  "required": false,
+                  "type": "number"
+                }
+              ],
+              "synopsis": "Finite read-only inspection of the most recent bus facts in an approved factory topic.",
+              "write": false
+            },
+            {
+              "examples": [
+                "factory events query --type ai_factory.human_intervention.requested.v1",
+                "factory events query --correlation-id 3fa85f64-5717-4562-b3fc-2c963f66afa6"
+              ],
+              "invocation": "factory events query",
+              "name": "events query",
+              "output_schema": "urn:ai-factory:cli:events-read.v1",
+              "parameters": [
+                {
+                  "default": "ai-factory.events.v1",
+                  "description": "Approved factory topic to replay.",
+                  "enum": [
+                    "ai-factory.events.v1",
+                    "ai-factory.smoke.v1"
+                  ],
+                  "name": "--topic",
+                  "positional": false,
+                  "required": false,
+                  "type": "enum"
+                },
+                {
+                  "default": null,
+                  "description": "Exact event type filter, e.g. ai_factory.merge.completed.v2",
+                  "name": "--type",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": null,
+                  "description": "Correlation id filter.",
+                  "name": "--correlation-id",
+                  "positional": false,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "default": 10.0,
+                  "description": "Finite broker replay timeout in seconds.",
+                  "name": "--timeout-seconds",
+                  "positional": false,
+                  "required": false,
+                  "type": "number"
+                }
+              ],
+              "synopsis": "Full read-only replay of one approved topic with optional type/correlation filters.",
+              "write": false
+            }
+          ],
+          "envelope": {
+            "description": "Every command prints exactly one JSON document with keys: schema_version (int), command (str), status ('ok' or 'error'), data (object, command-specific, see output_schema), error (object or null).",
+            "schema_version": 1
+          },
+          "envelope_schema_version": 1,
+          "environment": [
+            {
+              "description": "Required for any command that touches the bus. host:port list; no default exists.",
+              "name": "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
+            }
+          ],
+          "global_options": [
+            {
+              "description": "Render a human-friendly summary after the JSON document instead of JSON only.",
+              "name": "--human",
+              "type": "flag"
+            }
+          ],
+          "manifest_schema_version": 1,
+          "purpose": "Unified operator CLI over the ai_factory_ops SDK. JSON output is the canonical contract; every write verb supports --dry-run for validation without publication; misuse errors always print corrective usage and point back to this manifest."
+        },
+        "error": null,
+        "schema_version": 1,
+        "status": "ok"
+      }
+    },
+    {
+      "argv": [
+        "/work/scripts/factory",
+        "status"
+      ],
+      "exit_code": 3,
+      "stderr_tail": "",
+      "stdout_json": {
+        "command": "status",
+        "data": null,
+        "error": {
+          "code": "configuration-error",
+          "hint": "set AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS=host:port before bus-touching commands",
+          "message": "Missing required broker configuration: set AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS explicitly. No default bootstrap URL is provided."
+        },
+        "schema_version": 1,
+        "status": "error"
+      }
+    },
+    {
+      "argv": [
+        "/work/scripts/factory",
+        "cancel",
+        "27ef66fc-e55a-4a64-a671-c1682739bc31",
+        "--reason",
+        "agent-generated reason text",
+        "--dry-run"
+      ],
+      "exit_code": 0,
+      "stderr_tail": "",
+      "stdout_json": {
+        "command": "cancel",
+        "data": {
+          "dry_run": true,
+          "event": {
+            "actor": "urn:ai-factory:actor:operator.human",
+            "causationid": null,
+            "correlationid": "d70cb61f-0888-4eab-bc99-870389aa8821",
+            "id": "d70cb61f-0888-4eab-bc99-870389aa8821",
+            "type": "ai_factory.work_cancellation.requested.v1"
+          },
+          "published": false,
+          "validation": {
+            "failure_count": 0,
+            "status": "valid"
+          }
+        },
+        "error": null,
+        "schema_version": 1,
+        "status": "ok"
+      }
+    }
+  ],
+  "verdict": "pass"
+}

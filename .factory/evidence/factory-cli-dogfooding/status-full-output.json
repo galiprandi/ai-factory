@@ -1,0 +1,106 @@
+{
+ "command": "status",
+ "data": {
+  "chains": {
+   "000b3098-eedc-47f1-a234-5e229b5b9c7c": {
+    "actors": [
+     "urn:ai-factory:actor:dispatcher"
+    ],
+    "correlation_id": "000b3098-eedc-47f1-a234-5e229b5b9c7c",
+    "event_count": 1,
+    "first_time": "2027-01-01T00:06:40.216600Z",
+    "jobs": [],
+    "last_time": "2027-01-01T00:06:40.216600Z",
+    "roles": [
+     "dispatcher"
+    ],
+    "state": "in-flight"
+   },
+   "00163034-83a4-4827-be8d-72d97fdf2566": {
+    "actors": [
+     "urn:ai-factory:actor:dispatcher"
+    ],
+    "correlation_id": "00163034-83a4-4827-be8d-72d97fdf2566",
+    "event_count": 1,
+    "first_time": "2026-12-31T20:18:53.158217Z",
+    "jobs": [],
+    "last_time": "2026-12-31T20:18:53.158217Z",
+    "roles": [
+     "dispatcher"
+    ],
+    "state": "in-flight"
+   },
+   "0017f770-c5bc-45cd-861a-cd0eea13853e": {
+    "actors": [
+     "urn:ai-factory:actor:dispatcher"
+    ],
+    "correlation_id": "0017f770-c5bc-45cd-861a-cd0eea13853e",
+    "event_count": 1,
+    "first_time": "2026-12-30T20:04:51.830389Z",
+    "jobs": [],
+    "last_time": "2026-12-30T20:04:51.830389Z",
+    "roles": [
+     "dispatcher"
+    ],
+    "state": "in-flight"
+   }
+  },
+  "generated_at": "2027-01-01T13:37:02.497590Z",
+  "in_flight_chain_count": 6886,
+  "pending_intervention_count": 1,
+  "pending_interventions": [
+   {
+    "correlationid": "1c613320-52e3-4d20-b667-67b18b9a7f85",
+    "intervention_id": "ca5559b1-5fc4-442b-8413-5659c8449353",
+    "options": [
+     "approve re-dispatch of the original triggering event",
+     "abandon this work item"
+    ],
+    "summary": "Automated actor retries exhausted",
+    "time": "2027-01-01T12:15:45.009391Z"
+   }
+  ],
+  "recent_merges": [
+   {
+    "correlationid": "62802266-0272-467b-aa56-6f83d34256b0",
+    "id": "20e5f2b5-7ec6-4f26-8e0d-f1c1faec4657",
+    "repository": "galiprandi/sudoku",
+    "summary": "Merger risk arbitration verdict auto-merge: validated squash merge of pull request #55 (https://github.com/galiprandi/sudoku/pull/55) from branch ai-factory/fdf47f0c-d993-46e1-a31b-9d848d234f36 at verified commit 318c660f7b4f2d608b4aca90681174d58e973c99 into the base branch as merge commit a2a92bb2803e045d00085b1cc55bef90022a3df4. Both signals re-verified at merge time: audit pass same-commit same-chain, repository validation green. Arbiter rationale: Small, localized, additive change to a client-side Sudoku web app (~137 diff lines). The only production code touched is resultShareText() in app.js, which appends a cached givens count and zero-padded local date to a share string, plus one line caching the givens count in applyGeneratedGame. Remaining changes are documentation (DESIGN.md, PRODUCT.md) and additive test coverage in test-offline.js.",
+    "time": "2027-01-01T13:04:33.583899Z"
+   },
+   {
+    "correlationid": "b53bfed2-ca3b-4f53-9997-926bb2367193",
+    "id": "750c88d8-53b2-4a6b-bcb1-8297dafa6feb",
+    "repository": "galiprandi/sudoku",
+    "summary": "Merger risk arbitration verdict auto-merge: validated squash merge of pull request #52 (https://github.com/galiprandi/sudoku/pull/52) from branch ai-factory/d18c32d5-8a16-4ca3-b0f7-0ee5577a5e4e at verified commit 9764d8c961b61e8fb25e1e8f4296850e570a887c into the base branch as merge commit 391033b4224057bc8ea3572bdb5bbf51f43d70df. Both signals re-verified at merge time: audit pass same-commit same-chain, repository validation green. Arbiter rationale: The diff is a localized, additive client-side feature in a static, framework-free Sudoku web app: game-state persistence via a single localStorage key ('sudoku.game'). Blast radius is confined to app.js, test-offline.js, and documentation (DESIGN.md, PRODUCT.md). No authentication, secrets, network, infrastructure, deployment, or data-migration logic is touched; localStorage is per-browser conveni",
+    "time": "2027-01-01T12:52:31.119283Z"
+   },
+   {
+    "correlationid": "6eec91b7-b6eb-4003-b030-ee69cd4e763f",
+    "id": "2e1d6cb5-f447-4170-b21a-1cb39eea4b8c",
+    "repository": "galiprandi/ai-factory",
+    "summary": "Merged manually as human decision after merger risk arbitration escalation. Self-healing actor images: pre-flight validation and bounded rebuild. Audit pass, CI green, scope verified against pitch.",
+    "time": "2027-01-01T06:18:01.934908Z"
+   },
+   {
+    "correlationid": "d1e3332b-3f20-4b23-a985-41228778a1c9",
+    "id": "af7ce3a8-701f-4a6a-ba88-7329965855fc",
+    "repository": "galiprandi/sudoku",
+    "summary": "Merger risk arbitration verdict auto-merge: validated squash merge of pull request #50 (https://github.com/galiprandi/sudoku/pull/50) from branch ai-factory/27b754af-dd36-4f04-8633-b971328b8c21 at verified commit 534c493bdf0835d98723bc93fc9b3648743f303d into the base branch as merge commit 0c728628512bab7316044dfcd43123ddd247240e. Both signals re-verified at merge time: audit pass same-commit same-chain, repository validation green. Arbiter rationale: Small, additive, localized change to a client-side Sudoku game. The diff (183 lines total) adds a pure in-memory helper clearPeerCandidates() in app.js that only deletes digits from candidates Sets of empty peer cells, plus a single conditional call in the correct-digit path of enterDigit, one-sentence doc updates in DESIGN.md and PRODUCT.md, and additive test coverage in test-offline.js. No authe",
+    "time": "2027-01-01T05:54:35.520614Z"
+   },
+   {
+    "correlationid": "9b6d4237-e9b3-45f4-9f3c-76633bec5b8b",
+    "id": "e7bfefed-2e4b-44ed-8601-65b835757c76",
+    "repository": "galiprandi/sudoku",
+    "summary": "Merger risk arbitration verdict auto-merge: validated squash merge of pull request #49 (https://github.com/galiprandi/sudoku/pull/49) from branch ai-factory/9e3ec76b-5f72-47ce-b492-0e8618b4f664 at verified commit a880deb03ada3c9ffe3527a486c986960bd91e4d into the base branch as merge commit c787cd5445341949a60d453199f51114c4970734. Both signals re-verified at merge time: audit pass same-commit same-chain, repository validation green. Arbiter rationale: Small, additive, self-contained feature: a new 'Master' difficulty level for a client-side Sudoku PWA. The diff (~220 lines) adds a singles-only solver helper and a technique gate inside puzzle.js generation logic, one new display-name entry in app.js, one additional button in index.html, matching test coverage in test-generator.js, and doc updates in DESIGN.md/PRODUCT.md. No authentication, secre",
+    "time": "2027-01-01T05:41:57.128878Z"
+   }
+  ],
+  "visibility_note": "Live means live according to bus facts. Actor-internal progress is not on the bus; absence of completion is the only honest in-flight signal.",
+  "_note": "sampled: 3 of 6886 chains retained in evidence; full output verified live; trailing human summary: OK: status\n  in_flight_chain_count: 6886\n  pending_intervention_count: 1"
+ },
+ "error": null,
+ "schema_version": 1,
+ "status": "ok"
+}

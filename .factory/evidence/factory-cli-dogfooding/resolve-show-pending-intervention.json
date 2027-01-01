@@ -1,0 +1,23 @@
+{
+  "command": "resolve",
+  "data": {
+    "already_resolved": false,
+    "context": "Dispatch record 20e2418a-c92e-47b4-9054-c7f9e24a32b3 driven by triggering event 20e2418a-c92e-47b4-9054-c7f9e24a32b3 of type ai_factory.pitch.approved.v1 failed after three attempts. Final failure class: policy-violation: push refused: deterministic diff policy did not pass (1 violation(s)). Retained job logs: .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-1-7c136909.checkpoint.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-1-7c136909.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-1-7c136909.lifecycle.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-2-9bf0d6a1.checkpoint.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-2-9bf0d6a1.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-2-9bf0d6a1.lifecycle.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-3-0d9b2030.checkpoint.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-3-0d9b2030.json, .factory/dispatcher-state/stress-mobile/job-logs/20e2418a-c92e-47b4-9054-c7f9e24a32b3-attempt-3-0d9b2030.lifecycle.json.",
+    "correlationid": "1c613320-52e3-4d20-b667-67b18b9a7f85",
+    "how_to_resolve": "factory resolve ca5559b1-5fc4-442b-8413-5659c8449353 --resolution '<text>' --option '<one of the listed options, verbatim>' --dry-run   # validate first, then republish without --dry-run",
+    "intervention_id": "ca5559b1-5fc4-442b-8413-5659c8449353",
+    "options": [
+      "approve re-dispatch of the original triggering event",
+      "abandon this work item"
+    ],
+    "resolution_contract": {
+      "chosen_option": "optional; when the request declared options, pass exactly one of them verbatim",
+      "resolution": "required free-text resolution statement (min length 1)"
+    },
+    "summary": "Automated actor retries exhausted",
+    "time": "2027-01-01T12:15:45.009391Z"
+  },
+  "error": null,
+  "schema_version": 1,
+  "status": "ok"
+}
