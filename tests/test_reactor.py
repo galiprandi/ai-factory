@@ -15,6 +15,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from ai_factory_events import Contract, construct_event, validate_event
+from ai_factory_runtime.concurrency_policy import (
+    FIXTURE_POLICY_PATH,
+    ConcurrencyPolicyError,
+    load_concurrency_policy,
+    repository_limit,
+)
 from ai_factory_runtime.reactor import (
     INTAKE_SUBMITTED,
     REACTOR_REGISTRATION_ACCEPTED,
@@ -25,6 +31,8 @@ from ai_factory_runtime.reactor import (
     Reactor,
     ReactorConfig,
     build_projection,
+    count_active_chains,
+    deferred_release_candidates,
     detect_dependency_cycle,
     operator_projection_rows,
     select_release_plans,
@@ -43,17 +51,19 @@ def registration(
     dependencies: list[str] | None = None,
     *,
     event_id: str | None = None,
+    target_repository: str = "example/repository",
+    time_value: str | None = None,
 ) -> dict[str, Any]:
     return construct_event(
         type=REACTOR_WORK_REGISTERED,
         source=SOURCE,
         actor=ACTOR,
         id=event_id or str(uuid.uuid4()),
-        time=fixed_time(),
+        time=time_value or fixed_time(),
         data={
             "title": title,
             "work_text": f"Implement {title}.",
-            "target_repository": "example/repository",
+            "target_repository": target_repository,
             "base_branch": "main",
             "dependencies": dependencies or [],
         },
@@ -229,13 +239,20 @@ class FakePublisher:
         pass
 
 
-def make_reactor(bus: list[dict[str, Any]]) -> tuple[Reactor, FakePublisher]:
+def make_reactor(
+    bus: list[dict[str, Any]],
+    policy: dict[str, int] | None = None,
+) -> tuple[Reactor, FakePublisher]:
     def scanner() -> list[dict[str, Any]]:
         return list(bus)
 
     publisher = FakePublisher(bus)
     reactor = Reactor(
-        ReactorConfig(topic="ai-factory.smoke.v1", bootstrap_servers=("fake:9092",)),
+        ReactorConfig(
+            topic="ai-factory.smoke.v1",
+            bootstrap_servers=("fake:9092",),
+            concurrency_policy=policy,
+        ),
         publisher=publisher,
         replay_scanner=scanner,
     )
@@ -547,6 +564,325 @@ class ServiceBehaviorTest(unittest.TestCase):
         self.assertEqual("rejected", statuses["bad"])
         # A is accepted candidate — status held (no acceptance fact in bus yet).
         self.assertIn(statuses["A"], {"held", "seen"})
+
+
+def continue_chain_documents(intake: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Continue a released chain from the reactor-published intake fact.
+
+    Unlike ``merge_chain_documents`` (which simulates release+intake for
+    dependency parents the reactor never released in-test), this helper starts
+    at the genuine bus-visible intake so no duplicate release or intake facts
+    enter the bus.
+    """
+
+    pitch = caused_event(
+        "ai_factory.pitch.approved.v1",
+        intake,
+        {"title": intake["data"]["title"], "pitch_text": "pitch"},
+    )
+    impl = caused_event(
+        "ai_factory.implementation.completed.v2",
+        pitch,
+        {"outcome": "completed", "summary": "done", "repository": intake["data"]["target_repository"]},
+    )
+    audit = caused_event(
+        "ai_factory.audit.completed.v2",
+        impl,
+        {"verdict": "pass", "findings": "ok"},
+    )
+    merge = caused_event(
+        MERGE_COMPLETED_V2,
+        audit,
+        {"repository": intake["data"]["target_repository"], "summary": "merged"},
+    )
+    return [pitch, impl, audit, merge], merge
+
+
+def not_buildable_verdict_for(intake: dict[str, Any]) -> dict[str, Any]:
+    return caused_event(
+        "ai_factory.intake.verdict_recorded.v1",
+        intake,
+        {
+            "verdict": "not-buildable",
+            "summary": "not buildable",
+            "feedback": [{"kind": "ambiguity", "message": "unclear", "action": "sharpen"}],
+            "mechanical_checks": {
+                "input_characters": 10,
+                "explicit_references": [],
+                "hard_failures": [],
+            },
+            "submission_title": intake["data"]["title"],
+            "target_repository": intake["data"]["target_repository"],
+            "base_branch": intake["data"]["base_branch"],
+            "base_commit": "deadbeef",
+        },
+    )
+
+
+def operator_cancellation_for(work_id: str) -> dict[str, Any]:
+    return construct_event(
+        type="ai_factory.work_cancellation.requested.v1",
+        source=SOURCE,
+        actor="urn:ai-factory:actor:operator.test",
+        id=str(uuid.uuid4()),
+        time=fixed_time(),
+        caused_by=None,
+        data={"work_id": work_id},
+    )
+
+
+class ConcurrencyPolicyLoadingTest(unittest.TestCase):
+    def test_absent_configuration_is_empty_all_defaults_policy(self):
+        self.assertEqual({}, load_concurrency_policy(None))
+        self.assertEqual(1, repository_limit({}, "any/repository"))
+
+    def test_fixture_policy_loads_and_overrides_default(self):
+        policy = load_concurrency_policy(FIXTURE_POLICY_PATH)
+        self.assertEqual(3, repository_limit(policy, "fixture/parallel-repository"))
+        self.assertEqual(1, repository_limit(policy, "fixture/serial-repository"))
+        self.assertEqual(1, repository_limit(policy, "unconfigured/repository"))
+
+    def test_malformed_policy_fails_closed(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.json"
+            bad.write_text('{"repository_limits": {"a/b": 0}}', encoding="utf-8")
+            with self.assertRaises(ConcurrencyPolicyError):
+                load_concurrency_policy(bad)
+            missing = Path(tmp) / "missing.json"
+            with self.assertRaises(ConcurrencyPolicyError):
+                load_concurrency_policy(missing)
+            nonint = Path(tmp) / "nonint.json"
+            nonint.write_text('{"repository_limits": {"a/b": "two"}}', encoding="utf-8")
+            with self.assertRaises(ConcurrencyPolicyError):
+                load_concurrency_policy(nonint)
+
+
+class ActiveChainConcurrencyTest(unittest.TestCase):
+    """MP active-chain concurrency limit evidence, offline and deterministic."""
+
+    def test_default_limit_one_defers_second_same_repository_chain(self):
+        bus: list[dict[str, Any]] = []
+        reactor, publisher = make_reactor(bus)  # no policy: default 1 everywhere
+        reg_a = registration("first")
+        reg_b = registration("second")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        intakes = [e for e in bus if e["type"] == INTAKE_SUBMITTED]
+        titles = sorted(e["data"]["title"] for e in intakes)
+        # Exactly one chain released; the other is deferred, not rejected.
+        self.assertEqual(["first"], titles)
+        self.assertEqual(
+            [], [e for e in bus if e["type"] == REACTOR_REGISTRATION_REJECTED],
+        )
+        acceptances = [e for e in bus if e["type"] == REACTOR_REGISTRATION_ACCEPTED]
+        # Both registrations are accepted — deferral is upstream of nothing.
+        self.assertEqual(2, len(acceptances))
+        # The deferral is visible in service logs as a non-terminal condition.
+        states = build_projection(bus)
+        rows = deferred_release_candidates(states, {})
+        self.assertEqual(1, len(rows))
+        self.assertEqual(str(uuid.UUID(reg_b["id"])), rows[0]["registration_id"])
+        self.assertEqual(1, rows[0]["concurrency_limit"])
+        self.assertEqual(1, rows[0]["active_chains"])
+
+    def test_explicit_limit_greater_than_one_allows_parallel_chains(self):
+        bus: list[dict[str, Any]] = []
+        policy = {"example/repository": 2}
+        reactor, publisher = make_reactor(bus, policy)
+        reg_a = registration("first")
+        reg_b = registration("second")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        intakes = sorted(
+            (e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED),
+        )
+        self.assertEqual(["first", "second"], intakes)
+        # But a third chain still exceeds the limit and defers.
+        reg_c = registration("third")
+        bus.append(reg_c)
+        reactor.process_registration(reg_c)
+        intakes_after = sorted(
+            (e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED),
+        )
+        self.assertEqual(["first", "second"], intakes_after)
+
+    def test_different_repositories_do_not_share_slots(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        reg_a = registration("first", target_repository="one/repo")
+        reg_b = registration("second", target_repository="two/repo")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        intakes = sorted(e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED)
+        self.assertEqual(["first", "second"], intakes)
+
+    def test_terminal_merge_frees_the_slot_and_deferred_chain_releases(self):
+        bus: list[dict[str, Any]] = []
+        reactor, publisher = make_reactor(bus)
+        reg_a = registration("first")
+        reg_b = registration("second")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        self.assertEqual(
+            ["first"],
+            sorted(e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED),
+        )
+        # First chain merges (terminal) — slot frees; evaluation reconsiders.
+        intake_a = next(
+            e for e in bus if e["type"] == INTAKE_SUBMITTED and e["data"]["title"] == "first"
+        )
+        chain_a, merge_a = continue_chain_documents(intake_a)
+        bus.extend(chain_a)
+        reactor.handle_event(merge_a)
+        intakes = sorted(e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED)
+        self.assertEqual(["first", "second"], intakes)
+        # No duplication: exactly one release and one intake per registration.
+        self.assertEqual(
+            2, len([e for e in bus if e["type"] == REACTOR_WORK_RELEASED]),
+        )
+        # Terminal evidence is visible in operator rows.
+        rows = operator_projection_rows(bus, {})
+        row_a = next(row for row in rows if row["title"] == "first")
+        self.assertEqual("terminal", row_a["status"])
+        self.assertTrue(row_a["chain_terminal"])
+        self.assertIn("merge.completed", row_a["chain_terminal_evidence"])
+
+    def test_gatekeeper_not_buildable_verdict_frees_the_slot(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        reg_a = registration("first")
+        reg_b = registration("second")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        intake_a = next(
+            e for e in bus if e["type"] == INTAKE_SUBMITTED and e["data"]["title"] == "first"
+        )
+        verdict = not_buildable_verdict_for(intake_a)
+        bus.append(verdict)
+        reactor.handle_event(verdict)
+        intakes = sorted(e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED)
+        self.assertEqual(["first", "second"], intakes)
+
+    def test_operator_cancellation_frees_the_slot(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        reg_a = registration("first")
+        reg_b = registration("second")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        intake_a = next(
+            e for e in bus if e["type"] == INTAKE_SUBMITTED and e["data"]["title"] == "first"
+        )
+        cancellation = operator_cancellation_for(intake_a["id"])
+        bus.append(cancellation)
+        reactor.handle_event(cancellation)
+        intakes = sorted(e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED)
+        self.assertEqual(["first", "second"], intakes)
+
+    def test_first_come_first_served_ordering_by_original_intake_fact_time(self):
+        bus: list[dict[str, Any]] = []
+        policy = {"example/repository": 2}
+        reactor, _publisher = make_reactor(bus, policy)
+        # Fill both slots.
+        reg_x = registration("blocker-one", time_value="2026-12-26T00:00:01Z")
+        reg_y = registration("blocker-two", time_value="2026-12-26T00:00:02Z")
+        bus.extend([reg_x, reg_y])
+        reactor.process_registration(reg_x)
+        reactor.process_registration(reg_y)
+        # Three deferred candidates registered out of order in processing but
+        # with distinct original intake fact times.
+        reg_late = registration("late", time_value="2026-12-26T00:00:05Z")
+        reg_early = registration("early", time_value="2026-12-26T00:00:03Z")
+        reg_mid = registration("mid", time_value="2026-12-26T00:00:04Z")
+        bus.extend([reg_late, reg_early, reg_mid])
+        for reg in (reg_late, reg_early, reg_mid):
+            reactor.process_registration(reg)
+        states = build_projection(bus)
+        rows = deferred_release_candidates(states, policy)
+        titles_by_position = {
+            row["deferred_position"]: row["registration_id"] for row in rows
+        }
+        # Positions follow original intake fact time, not processing order.
+        self.assertEqual(str(uuid.UUID(reg_early["id"])), titles_by_position[1])
+        self.assertEqual(str(uuid.UUID(reg_mid["id"])), titles_by_position[2])
+        self.assertEqual(str(uuid.UUID(reg_late["id"])), titles_by_position[3])
+        # Free exactly one slot: the earliest deferred chain must win it.
+        intake_x = next(
+            e for e in bus if e["type"] == INTAKE_SUBMITTED and e["data"]["title"] == "blocker-one"
+        )
+        chain_x, merge_x = continue_chain_documents(intake_x)
+        bus.extend(chain_x)
+        reactor.handle_event(merge_x)
+        intakes = sorted(e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED)
+        self.assertIn("early", intakes)
+        self.assertNotIn("mid", intakes)
+        self.assertNotIn("late", intakes)
+
+    def test_deferral_state_observable_in_operator_rows(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        reg_a = registration("first")
+        reg_b = registration("second")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        rows = operator_projection_rows(bus, {})
+        row_b = next(row for row in rows if row["title"] == "second")
+        # Deferral is explicit, non-terminal, and machine-queryable.
+        self.assertTrue(row_b["deferred"])
+        self.assertEqual("active-chain-concurrency-limit", row_b["deferred_reason"])
+        self.assertEqual(1, row_b["concurrency_limit"])
+        self.assertEqual(1, row_b["active_chains"])
+        self.assertIsNotNone(row_b["deferred_position"])
+        # Deferred rows are not terminal vocabulary: status stays non-terminal.
+        self.assertNotEqual("terminal", row_b["status"])
+        row_a = next(row for row in rows if row["title"] == "first")
+        self.assertFalse(row_a["deferred"])
+        # Once the first chain terminates, deferral clears from the projection.
+        intake_a = next(
+            e for e in bus if e["type"] == INTAKE_SUBMITTED and e["data"]["title"] == "first"
+        )
+        chain_a, merge_a = continue_chain_documents(intake_a)
+        bus.extend(chain_a)
+        reactor.handle_event(merge_a)
+        rows_after = operator_projection_rows(bus, {})
+        row_b_after = next(row for row in rows_after if row["title"] == "second")
+        self.assertFalse(row_b_after["deferred"])
+        self.assertEqual("released", row_b_after["status"])
+
+    def test_deferral_does_not_reorder_or_duplicate_across_reconciliations(self):
+        bus: list[dict[str, Any]] = []
+        reactor, publisher = make_reactor(bus)
+        reg_a = registration("first")
+        reg_b = registration("second")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        # Repeated evaluation while the slot is occupied must not duplicate
+        # or reorder anything: no facts at all are published for the deferral.
+        reactor.evaluate_releases()
+        reactor.evaluate_releases()
+        self.assertEqual(
+            1, len([e for e in bus if e["type"] == REACTOR_WORK_RELEASED]),
+        )
+        # A fresh reactor (restart) derives the same deferral from the bus.
+        reactor2, _publisher2 = make_reactor(bus)
+        reactor2.evaluate_releases()
+        self.assertEqual(
+            1, len([e for e in bus if e["type"] == REACTOR_WORK_RELEASED]),
+        )
+        states = build_projection(bus)
+        rows = deferred_release_candidates(states, {})
+        self.assertEqual(1, len(rows))
 
 
 if __name__ == "__main__":

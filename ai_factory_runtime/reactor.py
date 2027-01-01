@@ -823,6 +823,12 @@ def deferred_release_candidates(
                     satisfying_trigger_event_ids=state.satisfying_trigger_events,
                 )
             )
+    dependency_ready.sort(
+        key=lambda plan: (
+            str(plan.state.registration.get("time") or ""),
+            plan.state.registration_id,
+        )
+    )
     released_ids = {plan.state.registration_id for plan in select_release_plans(states, effective_policy)}
     active_counts: dict[str, int] = {}
     for state in states.values():
@@ -1390,6 +1396,13 @@ class Reactor:
             self.evaluate_releases()
             return "cancellation-applied"
         if event.get("type") in MERGE_COMPLETED_TYPES or event.get("type") in REACTOR_FACT_TYPES:
+            self.evaluate_releases()
+            return "release-evaluated"
+        if event.get("type") == INTAKE_VERDICT_RECORDED_TYPE or event.get("type") in CANCELLATION_APPLIED_TYPES:
+            # Gatekeeper verdicts and machinery-applied cancellation facts
+            # decide active-chain terminality exactly like merge completion:
+            # a rejected-terminal or cancelled chain frees its concurrency
+            # slot, so deferred releases must be reconsidered immediately.
             self.evaluate_releases()
             return "release-evaluated"
         return "observed"
