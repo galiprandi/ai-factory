@@ -108,6 +108,14 @@
       "purpose": "Record the integration of a verified implementation chain into the target repository base branch by the Merger as a self-contained immutable factory fact, with optional verbatim ACP protocol-level session metadata."
     },
     {
+      "type": "ai_factory.merge.reconciliation_recorded.v1",
+      "dataschema": "urn:ai-factory:schema:merge.reconciliation_recorded.v1",
+      "payload_schema_file": "schemas/payloads/merge.reconciliation_recorded.v1.schema.json",
+      "operational": true,
+      "status": "operational",
+      "purpose": "Record one deterministic pre-merge mechanical reconciliation attempt, its conservative mechanical/semantic classification, and its truthful outcome, causally rooted in the merge arbitration cycle that attempted it, so mechanical branch aging never enters the agent correction budget invisibly and semantic conflicts reach the corrector with exact hunk evidence."
+    },
+    {
       "type": "ai_factory.reactor.work_registered.v1",
       "dataschema": "urn:ai-factory:schema:reactor.work_registered.v1",
       "payload_schema_file": "schemas/payloads/reactor.work_registered.v1.schema.json",

@@ -1,0 +1,28 @@
+{
+  "repository": "ai-factory/penguin",
+  "branch": "ai-factory/contract-fixture",
+  "base_branch": "main",
+  "audited_commit": "0123456789abcdef0123456789abcdef01234567",
+  "classification": "mechanical",
+  "outcome": "reconciled",
+  "summary": "Fixture reconciliation fact proving merge.reconciliation_recorded contract validation mechanics only.",
+  "reconciled_head": "abcdef0123456789abcdef0123456789abcdef01",
+  "base_tip_sha": "aaaaaa0123456789abcdef0123456789abcdef01",
+  "resolutions": [
+    {
+      "path": "src/module.py",
+      "hunks": [
+        {
+          "index": 0,
+          "replacement_line_count": 7
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "validated": true,
+    "command": "bash validate.sh",
+    "exit_code": 0,
+    "output_tail": "validation passed"
+  }
+}
