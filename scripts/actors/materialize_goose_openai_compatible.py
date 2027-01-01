@@ -19,6 +19,7 @@ from pathlib import Path
 
 DEFAULT_ROOT = "~/.ai-factory/goose-openai-compatible"
 CONTAINER_AUTH_PATH = "/run/auth/openai-compatible-credential"
+THINKING_EFFORT_CHOICES = ("off", "low", "medium", "high", "max")
 
 
 def write_private(path: Path, data: bytes) -> None:
@@ -44,6 +45,11 @@ def main() -> int:
     parser.add_argument("--provider-name", default="operator_openai_compatible")
     parser.add_argument("--root", default=DEFAULT_ROOT, help="transient host material root")
     parser.add_argument("--context-limit", type=int, default=200000)
+    parser.add_argument(
+        "--thinking-effort",
+        choices=THINKING_EFFORT_CHOICES,
+        help="optional goose unified thinking effort (GOOSE_THINKING_EFFORT) applied uniformly by all goose roles; omit to leave reasoning unset",
+    )
     args = parser.parse_args()
 
     secret_path = Path(args.sops_secret).expanduser()
@@ -75,20 +81,20 @@ def main() -> int:
     os.chmod(root, 0o700)
 
     write_private(auth_path, credential + b"\n")
+    config_lines = [
+        f"active_provider: {args.provider_name}",
+        "providers:",
+        f"  {args.provider_name}:",
+        "    enabled: true",
+        f"    model: {args.model}",
+        "    configured: true",
+        "GOOSE_DISABLE_KEYRING: true",
+    ]
+    if args.thinking_effort is not None:
+        config_lines.append(f"GOOSE_THINKING_EFFORT: {args.thinking_effort}")
     write_text_private(
         config_dir / "config.yaml",
-        "\n".join(
-            [
-                f"active_provider: {args.provider_name}",
-                "providers:",
-                f"  {args.provider_name}:",
-                "    enabled: true",
-                f"    model: {args.model}",
-                "    configured: true",
-                "GOOSE_DISABLE_KEYRING: true",
-                "",
-            ]
-        ),
+        "\n".join(config_lines) + "\n",
     )
     provider_document = {
         "name": args.provider_name,
@@ -130,6 +136,7 @@ def main() -> int:
                 "credential_bytes": len(credential),
                 "mode": "0600",
                 "model": args.model,
+                "thinking_effort": args.thinking_effort,
                 "provider_name": args.provider_name,
                 "secret_at_rest": "sops-encrypted operator file; plaintext material is transient deployment state",
             },

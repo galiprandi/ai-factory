@@ -1,0 +1,68 @@
+{
+  "bootstrap_servers": [
+    "lenovo.local:9092"
+  ],
+  "failure": "TimeoutError: timed out waiting for instance_removed fact caused by this retraction",
+  "harness": "mp30-provisioner",
+  "isolation": "isolated smoke topic only; no operational-topic publication; no Redpanda/Coolify mutation; the only non-harness container touched is the explicitly constructed foreign-conflict fixture, removed by the harness itself",
+  "run_label": "3f043514",
+  "started_at": "20270101-010347Z",
+  "status": "fail",
+  "steps": [
+    {
+      "step": "docker-available"
+    },
+    {
+      "step": "preflight-no-conflicting-container"
+    },
+    {
+      "leftover_desired_actor_types": [
+        "reactor"
+      ],
+      "step": "bus-preconditioned"
+    },
+    {
+      "instance": "first",
+      "step": "provisioner-started"
+    },
+    {
+      "declaration_id": "9c282711-ae3b-480b-bad5-80a3758a07a0",
+      "image_ref": "ai-factory-reactor:v1.0.0",
+      "step": "declaration-published"
+    },
+    {
+      "container_id": "5e49b7f7bebfb2772a4f6b9f5662d7adf63adcbb32a9d896a49f370bfa9195f6",
+      "labels_managed": true,
+      "step": "container-running"
+    },
+    {
+      "acceptance_causation": true,
+      "created_correlation_rooted_in_declaration": true,
+      "healthy_fact_id": "804a866c-f897-48a2-8704-e7e294330a68",
+      "log_positions": {
+        "acceptance": 357,
+        "created": 359,
+        "healthy": 363,
+        "started": 360
+      },
+      "step": "causal-order-verified"
+    },
+    {
+      "container_id": "5e49b7f7bebfb2772a4f6b9f5662d7adf63adcbb32a9d896a49f370bfa9195f6",
+      "step": "container-killed-externally"
+    },
+    {
+      "container_id": "5e49b7f7bebfb2772a4f6b9f5662d7adf63adcbb32a9d896a49f370bfa9195f6",
+      "restart_attempt": 1,
+      "step": "bounded-restart-verified"
+    },
+    {
+      "step": "retraction-published"
+    }
+  ],
+  "steps_passed": [
+    "declare-running-causal-facts",
+    "kill-bounded-restart"
+  ],
+  "topic": "ai-factory.smoke.v1"
+}
