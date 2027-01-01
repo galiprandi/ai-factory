@@ -451,6 +451,132 @@ def inspect_diff(
     }
 
 
+def fetch_remote_refs(
+    *,
+    workdir: Path,
+    secret: PatSecret,
+) -> None:
+    """Refresh ``origin/*`` remote-tracking refs through the credentialed boundary.
+
+    Used by the mechanical reconciliation layer: the ephemeral clone's
+    ``origin/main`` ref ages while sibling chains merge, so a fresh fetch is
+    required before comparing the delivery branch base against the CURRENT
+    base branch tip. Read-only with respect to the remote: ``git fetch``
+    never mutates remote state. Never raises on its own behalf beyond a
+    mechanical transport failure.
+    """
+
+    workdir_p = Path(workdir)
+    remote_url = _run_git(["remote", "get-url", "origin"], cwd=workdir_p).stdout.strip()
+    result = _run_git(
+        ["fetch", "--no-tags", "origin"],
+        cwd=workdir_p,
+        secret=secret if remote_url.startswith("https://") else None,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise AdapterError(
+            f"git fetch failed while refreshing remote refs (exit {result.returncode}): "
+            f"{secret.redact(result.stderr.strip())}"
+        )
+
+
+def ref_commit_sha(*, workdir: Path, ref: str) -> str | None:
+    """Resolve ``ref`` to a commit sha inside the workdir, or None when absent.
+
+    Read-only local inspection. A ref that cannot be resolved is reported as
+    None — the caller decides what absence means; this helper never guesses.
+    """
+
+    workdir_p = Path(workdir)
+    if not (workdir_p / ".git").exists():
+        raise AdapterError(f"{workdir_p} is not a git workdir")
+    result = _run_git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=workdir_p, check=False)
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    return result.stdout.strip()
+
+
+def try_merge_ref(
+    *,
+    workdir: Path,
+    merge_ref: str,
+    actor_name: str,
+    actor_email: str,
+    message: str,
+) -> dict:
+    """Attempt a purely mechanical ``git merge`` of ``merge_ref`` into HEAD.
+
+    No agent involvement, no history rewriting: this is an ordinary merge
+    commit created with the actor identity, never a rebase, never an amend.
+    The caller decides what a clean merge means; this helper only reports the
+    mechanical outcome. On conflict the in-progress merge state is aborted so
+    the workdir is never left in a half-merged state the next step cannot
+    interpret.
+
+    Returns a machine-readable receipt: ``{"outcome": ..., "head_sha": ...,
+    "merge_ref_sha": ..., "detail": ...}`` where outcome is one of
+    ``already-up-to-date``, ``merged-clean``, or ``conflict``.
+    """
+
+    workdir_p = Path(workdir)
+    if not (workdir_p / ".git").exists():
+        raise AdapterError(f"{workdir_p} is not a git workdir")
+    ref_sha = ref_commit_sha(workdir=workdir_p, ref=merge_ref)
+    if ref_sha is None:
+        raise AdapterError(f"merge ref {merge_ref!r} does not resolve to a commit; cannot attempt a mechanical merge")
+    pre_head = _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()
+    # Defensive deterministic input validation on the ref: it is composed
+    # host-side, never agent-controlled, but the merge command line must
+    # never carry option-shaped input.
+    if merge_ref.startswith("-") or ".." in merge_ref or " " in merge_ref:
+        raise AdapterError(f"merge ref {merge_ref!r} has unsupported syntax; refusing to merge")
+    result = _run_git(
+        ["merge", "--no-ff", "-m", message, merge_ref],
+        cwd=workdir_p,
+        check=False,
+    )
+    if result.returncode == 0:
+        post_head = _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()
+        if post_head == pre_head:
+            outcome = "already-up-to-date"
+        else:
+            outcome = "merged-clean"
+        return {
+            "outcome": outcome,
+            "head_sha": post_head,
+            "pre_merge_head_sha": pre_head,
+            "merge_ref_sha": ref_sha,
+            "detail": result.stderr.strip() or result.stdout.strip(),
+        }
+    output = f"{result.stdout}\n{result.stderr}"
+    conflicted = "CONFLICT" in output or "Automatic merge failed" in output
+    if not conflicted:
+        raise AdapterError(
+            f"git merge of {merge_ref!r} failed for a non-conflict reason (exit {result.returncode}): "
+            f"{result.stderr.strip() or result.stdout.strip()}"
+        )
+    # Never leave a half-merged workdir behind: abort restores the pre-merge
+    # head exactly (ordinary working-tree operation, no history rewriting).
+    abort = _run_git(["merge", "--abort"], cwd=workdir_p, check=False)
+    detail_lines = [
+        "git merge stopped on conflicts; the in-progress merge was aborted mechanically",
+        f"merge output: {(result.stdout.strip() or result.stderr.strip())[:1500]}",
+    ]
+    if abort.returncode != 0:
+        raise AdapterError(
+            "git merge conflicted AND the mechanical merge --abort failed "
+            f"(exit {abort.returncode}): {abort.stderr.strip()}; workdir state uncertain"
+        )
+    return {
+        "outcome": "conflict",
+        "head_sha": pre_head,
+        "pre_merge_head_sha": pre_head,
+        "merge_ref_sha": ref_sha,
+        "detail": "\n".join(detail_lines),
+    }
+
+
 def remote_branch_sha(
     *,
     workdir: Path,

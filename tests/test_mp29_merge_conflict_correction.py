@@ -346,10 +346,16 @@ class MergerConflictLifecycleTest(unittest.TestCase):
         dispatcher._replay_scanner = dynamic_scanner
         return dispatcher, pub, p, impl, audit, context, workdir
 
-    def _patches(self, context, *, check_state="pass", pr_state=None, merge_pr_side_effect=None):
+    def _patches(self, context, *, check_state="pass", pr_state=None, merge_pr_side_effect=None, reconciliation=None):
         report = green_report(check_state)
         if check_state != "pass":
             report["signals"] = []
+        # The mechanical reconciliation seam. Pre-reconciliation tests in this
+        # module exercise the correction/escalation choreography, so the
+        # default fixture is a CONFLICTED mechanical merge: the genuinely
+        # semantic case that routes into the builder correction loop unchanged.
+        if reconciliation is None:
+            reconciliation = {"outcome": "conflict", "merge": {"detail": "fixture: mechanical merge conflicted"}}
         merge_kwargs = (
             {"side_effect": merge_pr_side_effect}
             if merge_pr_side_effect is not None
@@ -374,6 +380,10 @@ class MergerConflictLifecycleTest(unittest.TestCase):
                 return_value={"number": 7, "url": "https://x/7", "head_sha": COMMIT},
             ),
             unittest.mock.patch("ai_factory_runtime.dispatcher.merge_pr", **merge_kwargs),
+            unittest.mock.patch(
+                "ai_factory_runtime.dispatcher.attempt_mechanical_reconciliation",
+                return_value=reconciliation,
+            ),
         ]
 
     def _run(self, dispatcher, patches):
@@ -631,6 +641,67 @@ class MergerConflictLifecycleTest(unittest.TestCase):
             self.assertEqual(merges, [])
 
     def test_conflict_budget_exhaustion_escalates_exactly_once(self):
+        """Merge-conflict-class budget: 4 correction cycles, then exactly one automatic
+        re-dispatch; only exhaustion of the second chance escalates.
+
+        This chain already carries the re-dispatch marker (the one automatic
+        re-dispatch was consumed) and has reached 5 builder runs in a chain
+        driven exclusively by mechanical merge-conflict feedback — no semantic
+        reject anywhere. Both budgets are spent: escalation is terminal.
+        """
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            p = pitch_event()
+            i1 = implementation_event(3001, p)
+            a1 = audit_event(3002, i1, verdict="pass")
+            i2 = implementation_event(3003, a1)
+            a2 = audit_event(3004, i2, verdict="pass")
+            i3 = implementation_event(3005, a2)
+            a3 = audit_event(3006, i3, verdict="pass")
+            i4 = implementation_event(3007, a3)
+            a4 = audit_event(3008, i4, verdict="pass")
+            i5 = implementation_event(3009, a4)
+            a5 = audit_event(3010, i5, verdict="pass")
+            # The one automatic re-dispatch this chain is entitled to has
+            # already been consumed: a re-published pitch fact carrying the
+            # additive redispatch marker for the original pitch id exists on
+            # the bus.
+            redispatch = dict(p)
+            redispatch["id"] = fixed_uuid(3999)
+            redispatch["causationid"] = p["id"]
+            redispatch["data"] = dict(p["data"])
+            redispatch["data"]["merge_conflict_redispatch_of"] = p["id"]
+            chain = {"audit": a5, "impl": i5, "seed": [p, i1, a1, i2, a2, i3, a3, i4, a4, i5, redispatch]}
+            dispatcher, pub, p2, impl, audit, context, workdir = self._setup(tmp, runtime, chain=chain)
+            context.implementation_count = 5
+            dispatcher.handle_event(a5)
+            outcome = self._run(
+                dispatcher,
+                self._patches(context, pr_state=make_conflict_pr_state(mergeable=False, number=7)),
+            )
+            self.assertEqual(outcome, "escalated")
+            interventions = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
+            self.assertEqual(len(interventions), 1, "exactly one intervention, no unbounded retries")
+            self.assertIn("merge-conflict", interventions[0]["data"]["summary"].lower())
+            self.assertIn("5 builder runs", interventions[0]["data"]["context"])
+            self.assertIn("both budgets were spent", interventions[0]["data"]["context"].lower())
+            self.assertEqual(interventions[0]["causationid"], a5["id"])
+            record = dispatcher.store.records[a5["id"]]
+            self.assertEqual(record["status"], "escalated")
+            self.assertNotIn("correction", record, "no further automated correction beyond the merge-conflict budget")
+            # A replayed duplicate audit pass must not manufacture a second escalation.
+            pub.published.clear()
+            dispatcher.handle_event(a5)
+            self.assertEqual(
+                [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"],
+                [],
+            )
+
+    def test_merge_conflict_class_budget_allows_four_correction_cycles(self):
+        """Separate budget accounting: a merge-conflict-driven chain is NOT exhausted
+        at 3 builder runs — the merge-conflict class budgets 4 correction cycles."""
+
         with tempfile.TemporaryDirectory() as tmp:
             runtime = FakeRuntime([])
             p = pitch_event()
@@ -648,22 +719,102 @@ class MergerConflictLifecycleTest(unittest.TestCase):
                 dispatcher,
                 self._patches(context, pr_state=make_conflict_pr_state(mergeable=False, number=7)),
             )
-            self.assertEqual(outcome, "escalated")
-            interventions = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
-            self.assertEqual(len(interventions), 1, "exactly one intervention, no unbounded retries")
-            self.assertIn("merge-conflict", interventions[0]["data"]["summary"].lower())
-            self.assertIn("3 builder runs", interventions[0]["data"]["context"])
-            self.assertEqual(interventions[0]["causationid"], a3["id"])
-            record = dispatcher.store.records[a3["id"]]
-            self.assertEqual(record["status"], "escalated")
-            self.assertNotIn("correction", record, "no further automated correction beyond the shared budget")
-            # A replayed duplicate audit pass must not manufacture a second escalation.
-            pub.published.clear()
-            dispatcher.handle_event(a3)
             self.assertEqual(
-                [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"],
-                [],
+                outcome,
+                "correction-dispatched",
+                "the merge-conflict-class budget is 4 correction cycles: 3 builder runs do not exhaust it",
             )
+            correction = dispatcher.store.records[a3["id"]]["correction"]
+            self.assertEqual(correction["feedback_kind"], "merge-conflict")
+            self.assertEqual(correction["cycle"], 3)
+            self.assertEqual(correction["correction_class"], "merge-conflict")
+            self.assertEqual(correction["max_implementation_runs"], 5)
+
+    def test_merge_conflict_budget_exhaustion_auto_redispatches_exactly_once(self):
+        """When the merge-conflict-class correction budget is exhausted, the chain
+        gets exactly one automatic re-dispatch of the original triggering event
+        instead of an immediate human escalation."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            p = pitch_event()
+            i1 = implementation_event(3001, p)
+            a1 = audit_event(3002, i1, verdict="pass")
+            i2 = implementation_event(3003, a1)
+            a2 = audit_event(3004, i2, verdict="pass")
+            i3 = implementation_event(3005, a2)
+            a3 = audit_event(3006, i3, verdict="pass")
+            i4 = implementation_event(3007, a3)
+            a4 = audit_event(3008, i4, verdict="pass")
+            i5 = implementation_event(3009, a4)
+            a5 = audit_event(3010, i5, verdict="pass")
+            chain = {"audit": a5, "impl": i5, "seed": [p, i1, a1, i2, a2, i3, a3, i4, a4, i5]}
+            dispatcher, pub, p2, impl, audit, context, workdir = self._setup(tmp, runtime, chain=chain)
+            context.implementation_count = 5
+            dispatcher.handle_event(a5)
+            outcome = self._run(
+                dispatcher,
+                self._patches(context, pr_state=make_conflict_pr_state(mergeable=False, number=7)),
+            )
+            self.assertEqual(outcome, "redispatched")
+            interventions = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
+            self.assertEqual(interventions, [], "exhaustion of the first budget never escalates directly")
+            redispatches = [
+                e
+                for e in pub.published
+                if e["type"] == "ai_factory.pitch.approved.v1"
+                and e.get("data", {}).get("merge_conflict_redispatch_of") == p["id"]
+            ]
+            self.assertEqual(len(redispatches), 1, "exactly one automatic re-dispatch of the original trigger")
+            redispatch = redispatches[0]
+            self.assertNotEqual(redispatch["id"], p["id"], "the re-dispatch is a new additive fact, never a mutation")
+            self.assertEqual(redispatch["causationid"], p["id"])
+            self.assertEqual(redispatch["data"]["pitch_text"], p["data"]["pitch_text"])
+            record = dispatcher.store.records[a5["id"]]
+            self.assertEqual(record["status"], "redispatched")
+            self.assertNotIn("correction", record)
+            logs = self._log_events(dispatcher)
+            events = [item["event"] for item in logs]
+            self.assertIn("merger-conflict-auto-redispatch", events)
+            self.assertIn("merger-conflict-auto-redispatch-published", events)
+
+    def test_semantic_reject_chain_keeps_the_shared_budget(self):
+        """A chain carrying a semantic audit reject keeps the shared 2-cycle budget:
+        separate accounting means the merge-conflict extension never loosens
+        semantic rejection budgets."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            p = pitch_event()
+            i1 = implementation_event(3001, p)
+            r1 = audit_event(3002, i1, verdict="reject")
+            i2 = implementation_event(3003, r1)
+            a2 = audit_event(3004, i2, verdict="pass")
+            i3 = implementation_event(3005, a2)
+            a3 = audit_event(3006, i3, verdict="pass")
+            chain = {"audit": a3, "impl": i3, "seed": [p, i1, r1, i2, a2, i3]}
+            dispatcher, pub, p2, impl, audit, context, workdir = self._setup(tmp, runtime, chain=chain)
+            context.implementation_count = 3
+            dispatcher.handle_event(a3)
+            outcome = self._run(
+                dispatcher,
+                self._patches(context, pr_state=make_conflict_pr_state(mergeable=False, number=7)),
+            )
+            self.assertEqual(
+                outcome,
+                "escalated",
+                "the semantic-class chain is bounded to 2 correction cycles: 3 builder runs exhaust it",
+            )
+            interventions = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
+            self.assertEqual(len(interventions), 1)
+            self.assertIn("3 builder runs", interventions[0]["data"]["context"])
+            redispatches = [
+                e
+                for e in pub.published
+                if e["type"] == "ai_factory.pitch.approved.v1"
+                and e.get("data", {}).get("merge_conflict_redispatch_of") == p["id"]
+            ]
+            self.assertEqual(redispatches, [], "semantic chains never get the automatic re-dispatch")
 
     def test_conflict_dispatch_is_deduplicated_when_the_audit_pass_is_replayed(self):
         with tempfile.TemporaryDirectory() as tmp:

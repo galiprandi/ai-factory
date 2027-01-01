@@ -188,6 +188,37 @@ def verify_pass_correlation(
     }
 
 
+MERGE_CONFLICT_REDISPATCH_DATA_KEY = "merge_conflict_redispatch_of"
+
+
+def count_merge_conflict_redispatches(
+    events: list[dict[str, Any]],
+    original_pitch_id: str,
+) -> int:
+    """Count the automatic merge-conflict re-dispatches a chain already consumed.
+
+    The counter is a pure function of bus facts, never local state: each
+    automatic re-dispatch republishes the original triggering pitch event as a
+    NEW additive fact whose payload carries the original pitch id under the
+    additive key ``merge_conflict_redispatch_of``. Existing event types and
+    pre-existing payload keys are never mutated — the marker is additive and
+    absent in every pre-existing fact. Counting is keyed by the ORIGINAL pitch
+    id so the budget is exactly one per chain regardless of how the chain
+    unfolded after the re-dispatch.
+    """
+
+    if not original_pitch_id:
+        return 0
+    count = 0
+    for event in events:
+        if not isinstance(event, dict) or event.get("type") != PITCH_APPROVED:
+            continue
+        data = event.get("data", {})
+        if isinstance(data, dict) and str(data.get(MERGE_CONFLICT_REDISPATCH_DATA_KEY, "") or "") == str(original_pitch_id):
+            count += 1
+    return count
+
+
 def find_already_integrated_merge(
     *,
     pitch_event: dict[str, Any],

@@ -36,6 +36,8 @@ from ai_factory_github import (
 )
 from ai_factory_runtime.audit import (
     MAX_IMPLEMENTATION_RUNS,
+    MAX_MERGE_CONFLICT_IMPLEMENTATION_RUNS,
+    MAX_MERGE_CONFLICT_REDISPATCHES,
     VERDICT_FILENAME,
     AuditContext,
     AuditError,
@@ -53,6 +55,7 @@ from ai_factory_runtime.delivery import (
     DeliveryContext,
     DeliveryError,
     NonDeliveryError,
+    attempt_mechanical_reconciliation,
     cleanup_delivery,
     delivery_context_checkpoint,
     delivery_context_from_checkpoint,
@@ -92,6 +95,7 @@ from ai_factory_runtime.merger import (
     cleanup_merger_input,
     classify_open_pr_mergeability,
     find_already_integrated_merge,
+    count_merge_conflict_redispatches,
     merger_context_checkpoint,
     merger_context_from_checkpoint,
     prepare_merger_input,

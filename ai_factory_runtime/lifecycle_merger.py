@@ -141,6 +141,37 @@ def run_merger_lifecycle(
     repository = str(implementation_event.get("data", {}).get("repository", "") or "")
     branch = str(implementation_event.get("data", {}).get("branch", "") or "")
 
+    # Additive correction-class budget accounting. The chain class is a pure
+    # function of the causal bus facts: chains carrying a semantic audit
+    # reject keep the shared budget; chains driven exclusively by mechanical
+    # integration feedback (merge-conflict class) get the extended budget.
+    from ai_factory_runtime.audit import analyze_correction_chain
+
+    try:
+        chain_analysis = analyze_correction_chain(implementation_event, documents)
+    except Exception:
+        # A chain that cannot be analyzed keeps the pre-existing conservative
+        # shared budget; absence of classification never loosens any budget.
+        chain_analysis = {
+            "chain_class": "semantic",
+            "has_semantic_reject": True,
+            "max_implementation_runs": MAX_IMPLEMENTATION_RUNS,
+        }
+    chain_class = str(chain_analysis["chain_class"])
+    max_implementation_runs = int(chain_analysis["max_implementation_runs"])
+    # The pinned merge head starts as the audited commit. A successful
+    # mechanical reconciliation moves ONLY the mechanical integration point
+    # forward to the reconciled head; every causal-chain verification (audit
+    # correlation, verdict commit binding, merge-time re-verification of the
+    # audit chain) stays anchored at the audited commit — the same-commit
+    # causal chain requirements are unchanged.
+    pinned_head = commit
+    redispatches_spent = 0
+    if chain_class == "merge-conflict":
+        redispatches_spent = count_merge_conflict_redispatches(
+            documents, str(pitch_event.get("id", ""))
+        )
+
     def conflict_correction_outcome(
         *,
         result: JobResult | None,
@@ -163,7 +194,7 @@ def run_merger_lifecycle(
         no unbounded conflict retry loop.
         """
 
-        if implementation_count < MAX_IMPLEMENTATION_RUNS:
+        if implementation_count < max_implementation_runs:
             correction = {
                 "findings": findings,
                 "feedback_kind": "merge-conflict",
@@ -175,6 +206,12 @@ def run_merger_lifecycle(
                 "cycle": implementation_count,
                 "causation_event": triggering_event,
                 "conflict_evidence": dict(evidence),
+                # Additive observability fields: the correction class and the
+                # class-specific budget that applies. Existing consumers only
+                # read the pre-existing keys, so this never breaks backward
+                # compatibility.
+                "correction_class": chain_class,
+                "max_implementation_runs": max_implementation_runs,
             }
             dispatcher.log(
                 "merger-conflict-correction-dispatch",
@@ -184,6 +221,8 @@ def run_merger_lifecycle(
                 base_branch=base_branch,
                 commit=commit,
                 conflict_source=str(evidence.get("source", "unknown")),
+                correction_class=chain_class,
+                max_implementation_runs=max_implementation_runs,
             )
             return (result if result is not None else success_result(extra_fields=log_extra)), {
                 "merger_outcome": "correction",
@@ -191,7 +230,40 @@ def run_merger_lifecycle(
                 "pitch_event": pitch_event,
             }
 
-        # Shared budget exhausted: exactly one escalation, terminal.
+        # Budget exhausted. Merge-conflict-class chains get exactly one
+        # bounded automatic re-dispatch of the original triggering event
+        # before any human escalation: the conflict is mechanical branch
+        # aging, so re-driving the original work once is a legitimate second
+        # chance. Only exhaustion of that second chance escalates.
+        if chain_class == "merge-conflict" and redispatches_spent < MAX_MERGE_CONFLICT_REDISPATCHES:
+            dispatcher.log(
+                "merger-conflict-auto-redispatch",
+                triggering_event_id=event_key,
+                implementation_count=implementation_count,
+                max_implementation_runs=max_implementation_runs,
+                redispatches_spent=redispatches_spent,
+                branch=branch,
+                base_branch=base_branch,
+                commit=commit,
+            )
+            return (result if result is not None else success_result(extra_fields=log_extra)), {
+                "merger_outcome": "redispatch",
+                "pitch_event": pitch_event,
+                "reason": "merge-conflict-budget-exhausted-auto-redispatch",
+                "redispatches_spent": redispatches_spent,
+                "conflict_evidence": dict(evidence),
+            }
+
+        # Both budgets spent: exactly one escalation, terminal. The reason
+        # states enriched context: the correction budget AND the automatic
+        # re-dispatch budget were both exhausted.
+        redispatch_note = (
+            f" Additionally the bounded automatic re-dispatch budget was spent "
+            f"({redispatches_spent} of at most {MAX_MERGE_CONFLICT_REDISPATCHES} automatic re-dispatch(es) of the "
+            "original triggering event already consumed by this chain)."
+            if chain_class == "merge-conflict"
+            else ""
+        )
         request = construct_event(
             type=INTERVENTION_REQUESTED,
             source=DISPATCHER_SOURCE,
@@ -201,13 +273,14 @@ def run_merger_lifecycle(
             data={
                 "summary": "Merge-conflict correction budget exhausted: branch still conflicted after maximum builder runs",
                 "context": (
-                    f"Implementation chain rooted at pitch {pitch_event['id']} exhausted its shared correction budget: "
-                    f"{implementation_count} builder runs (maximum {MAX_IMPLEMENTATION_RUNS}) and the delivery branch "
+                    f"Implementation chain rooted at pitch {pitch_event['id']} exhausted its {chain_class}-class correction budget: "
+                    f"{implementation_count} builder runs (maximum {max_implementation_runs}) and the delivery branch "
                     f"at commit {commit} still cannot integrate with the base branch {base_branch}. Both validation "
                     f"signals passed for that commit; the failure is mechanical integration staleness, not a semantic "
                     f"or validation defect. Conflict evidence: {findings[:2000]} "
-                    f"Branch: {branch}. Repository: {repository}. The conflict correction loop is bounded and shared "
-                    "with semantic audit rejects and CI failures; no further automated corrections will be attempted."
+                    f"Branch: {branch}. Repository: {repository}.{redispatch_note} "
+                    "Both budgets were spent: the correction-cycle budget and the bounded automatic re-dispatch "
+                    "budget are exhausted, so no further automated corrections or re-dispatches will be attempted."
                 ),
                 "options": [
                     "integrate the base branch into the delivery branch manually as a human decision, then re-enter the chain",
@@ -243,6 +316,121 @@ def run_merger_lifecycle(
             "intervention_request": request,
             "reason": "merge-conflict-budget-exhausted",
         }
+
+    def mechanical_reconciliation_outcome(
+        *,
+        evidence: dict[str, Any],
+        base_branch: str,
+        log_extra: dict[str, Any] | None = None,
+    ) -> tuple[JobResult, dict[str, Any] | None] | None:
+        """Attempt purely mechanical branch-aging reconciliation before correction.
+
+        When the delivery branch base differs from the current base-branch
+        tip, the conflict may be pure branch aging (sibling chains merged
+        meanwhile). The deterministic delivery layer merges the base branch
+        into the delivery branch inside an ephemeral workdir — no agent
+        involvement, no history rewriting — and pushes the reconciled branch
+        when the merge applies cleanly. Returns the lifecycle outcome when
+        the reconciliation concludes the step, or None when the merger must
+        fall through to the builder correction loop (the merge conflicted:
+        genuinely semantic, or reconciliation was impossible in a way that
+        only the builder can resolve).
+        """
+
+        try:
+            reconciliation = attempt_mechanical_reconciliation(
+                repository=repository,
+                branch=branch,
+                base_branch=base_branch,
+                workdir_root=dispatcher.config.workdir_root,
+                job_id=job_id,
+                secret=secret,
+            )
+        except (AdapterError, DeliveryError, MergerError) as error:
+            # Transport/mechanical failure of the reconciliation attempt
+            # itself is ambiguity, never a conflict and never a clean merge:
+            # degrade to bounded re-verification, the existing loud path for
+            # mechanical ambiguity.
+            dispatcher.log(
+                "merger-mechanical-reconciliation-failed",
+                triggering_event_id=event_key,
+                error=str(error),
+                commit=commit,
+                branch=branch,
+                base_branch=base_branch,
+            )
+            return success_result(extra_fields=log_extra), {
+                "merger_outcome": "recheck",
+                "reason": f"mechanical-reconciliation-failed: {error}",
+                "commit": commit,
+            }
+        outcome = str(reconciliation.get("outcome"))
+        if outcome == "conflict":
+            dispatcher.log(
+                "merger-mechanical-reconciliation-conflicted",
+                triggering_event_id=event_key,
+                commit=commit,
+                branch=branch,
+                base_branch=base_branch,
+                detail=str(reconciliation.get("merge", {}).get("detail", ""))[:400],
+            )
+            return ("correction", None, reconciliation)
+        if outcome == "already-current":
+            # The branch already carries the current base tip: the conflict
+            # is not branch aging a mechanical merge could repair. The
+            # machine mergeability state may simply not have recomputed yet
+            # after upstream movement; bounded re-verification is the honest
+            # degradation — never a merge, never a correction.
+            dispatcher.log(
+                "merger-mechanical-reconciliation-not-stale",
+                triggering_event_id=event_key,
+                commit=commit,
+                branch=branch,
+                base_branch=base_branch,
+            )
+            return ("terminal", (success_result(extra_fields=log_extra), {
+                "merger_outcome": "recheck",
+                "reason": "mechanical-reconciliation-branch-not-stale",
+                "commit": commit,
+            }), reconciliation)
+        # outcome == "reconciled": the updated branch was pushed at its new
+        # head. Re-observe repository checks at the reconciled commit: green
+        # means the mechanical integration is validated and the merger
+        # proceeds with the causal chain requirements unchanged — the audit
+        # correlation stays anchored at the audited commit, while the
+        # delivery head the merge pins becomes the reconciled commit.
+        # Anything else means the new head's own validation story must play
+        # out — never merged on stale or inconclusive evidence.
+        new_head = str(reconciliation.get("head_sha", ""))
+        dispatcher.log(
+            "merger-mechanical-reconciliation-applied",
+            triggering_event_id=event_key,
+            prior_commit=commit,
+            reconciled_head=new_head,
+            branch=branch,
+            base_branch=base_branch,
+        )
+        try:
+            fresh_report = read_check_states(repo=repository, commit=new_head, secret=secret)
+        except AdapterError as error:
+            return ("terminal", (success_result(extra_fields=log_extra), {
+                "merger_outcome": "recheck",
+                "reason": f"post-reconciliation-check-read-failed: {error}",
+                "commit": new_head,
+                "reconciliation": reconciliation,
+            }), reconciliation)
+        if fresh_report["state"] != CHECK_STATE_PASS:
+            # The reconciled commit is not green yet — most commonly because
+            # CI has not run or not finished for a commit pushed seconds ago.
+            # Bounded re-verification, exactly as for any other inconclusive
+            # validation state.
+            return ("terminal", (success_result(extra_fields=log_extra), {
+                "merger_outcome": "recheck",
+                "reason": f"post-reconciliation-check-state-{fresh_report['state']}",
+                "commit": new_head,
+                "reconciliation": reconciliation,
+            }), reconciliation)
+        return ("proceed", new_head, reconciliation)
 
     # Gate 2: already-merged terminality. A merge.completed fact anywhere
     # in this same causal chain is terminal reality. Replayed or duplicated
@@ -448,53 +636,109 @@ def run_merger_lifecycle(
             "mergeability": classification,
         }
     if mergeability == MERGEABILITY_CONFLICT:
-        # mergeable=false for the audited commit: a merge conflict. Feed
-        # the existing bounded Builder correction loop on the same
-        # branch/PR with integration-specific feedback. The semantic audit
-        # pass never authorizes merging a later corrected commit: the
-        # correction produces a NEW implementation completion that needs
-        # its own independent audit and validation.
-        conflict_evidence = {
-            "source": "pre-arbitration-mergeability-gate",
-            "repository": repository,
-            "branch": branch,
-            "base_branch": base_branch,
-            "commit": commit,
-            "pr_number": classification.get("pr_number"),
-            "pr_head_sha": classification.get("pr_head_sha"),
-            "machine_mergeable": classification.get("mergeable"),
-            "http_status": None,
-            "detail": (
-                "GitHub machine mergeability for the audited commit is mergeable=false: "
-                "the delivery branch no longer integrates with the base branch"
-            ),
-        }
-        dispatcher.log(
-            "merger-merge-conflict-classified",
-            triggering_event_id=event_key,
-            conflict_source=conflict_evidence["source"],
-            commit=commit,
-            pr_number=conflict_evidence["pr_number"],
-            base_branch=base_branch,
-            implementation_count=implementation_count,
-        )
-        return conflict_correction_outcome(
-            result=None,
-            findings=render_merge_conflict_findings(
-                repository=repository,
-                branch=branch,
-                base_branch=base_branch,
-                commit=commit,
-                pr_number=classification.get("pr_number"),
-                pr_head_sha=classification.get("pr_head_sha"),
-                machine_mergeable=classification.get("mergeable"),
-                http_status=None,
-                detail=str(conflict_evidence["detail"]),
-            ),
-            evidence=conflict_evidence,
+        # mergeable=false for the audited commit: a merge conflict. Before
+        # any builder involvement, attempt purely mechanical reconciliation:
+        # when the delivery branch base merely differs from the current base
+        # tip because sibling chains merged meanwhile, the integration is
+        # mechanical branch aging and never needs a model cycle. Only a
+        # conflicted mechanical merge — the genuinely semantic case — routes
+        # into the existing bounded Builder correction loop.
+        reconciliation_step = mechanical_reconciliation_outcome(
+            evidence={},
             base_branch=base_branch,
             log_extra={"mergeability": classification},
         )
+        if reconciliation_step is not None and reconciliation_step[0] == "terminal":
+            return reconciliation_step[1]
+        if reconciliation_step is not None and reconciliation_step[0] == "proceed":
+            # The mechanical merge applied cleanly, the reconciled branch was
+            # pushed, and repository checks re-observed at the reconciled
+            # commit are green. The causal chain requirements are unchanged —
+            # the audit correlation stays anchored at the audited commit —
+            # while the delivery head the remainder of the lifecycle pins is
+            # the reconciled commit. This mirrors the pre-existing
+            # foreign-head allowance (the audit already certifies the branch
+            # content; the merger integrates the branch).
+            pinned_head = str(reconciliation_step[1])
+            conflict_evidence = None
+        else:
+            conflict_evidence = {
+                "source": "pre-arbitration-mergeability-gate",
+                "repository": repository,
+                "branch": branch,
+                "base_branch": base_branch,
+                "commit": commit,
+                "pr_number": classification.get("pr_number"),
+                "pr_head_sha": classification.get("pr_head_sha"),
+                "machine_mergeable": classification.get("mergeable"),
+                "http_status": None,
+                "detail": (
+                    "GitHub machine mergeability for the audited commit is mergeable=false: "
+                    "the delivery branch no longer integrates with the base branch"
+                ),
+            }
+        if conflict_evidence is not None:
+            dispatcher.log(
+                "merger-merge-conflict-classified",
+                triggering_event_id=event_key,
+                conflict_source=conflict_evidence["source"],
+                commit=commit,
+                pr_number=conflict_evidence["pr_number"],
+                base_branch=base_branch,
+                implementation_count=implementation_count,
+            )
+            return conflict_correction_outcome(
+                result=None,
+                findings=render_merge_conflict_findings(
+                    repository=repository,
+                    branch=branch,
+                    base_branch=base_branch,
+                    commit=commit,
+                    pr_number=classification.get("pr_number"),
+                    pr_head_sha=classification.get("pr_head_sha"),
+                    machine_mergeable=classification.get("mergeable"),
+                    http_status=None,
+                    detail=str(conflict_evidence["detail"]),
+                ),
+                evidence=conflict_evidence,
+                base_branch=base_branch,
+                log_extra={"mergeability": classification},
+            )
+        # Mechanical reconciliation applied cleanly: fall through to risk
+        # arbitration with the reconciled commit as the pinned merge head.
+        # The re-check below re-reads the PR state for the NEW head, so the
+        # machine mergeability witness is re-verified after the push rather
+        # than trusted from the pre-reconciliation read.
+        try:
+            pr_state = read_open_pr_state(repo=repository, branch=branch, secret=secret)
+        except AdapterError as error:
+            dispatcher.log(
+                "merger-pr-state-read-transient-failure",
+                triggering_event_id=event_key,
+                error=str(error),
+            )
+            return success_result(), {
+                "merger_outcome": "recheck",
+                "reason": f"pr-state-read-transient-failure: {error}",
+                "commit": commit,
+            }
+        reclassified = classify_open_pr_mergeability(pr_state=pr_state, expected_commit=pinned_head)
+        dispatcher.log(
+            "merger-mergeability-reclassified-after-reconciliation",
+            triggering_event_id=event_key,
+            mergeability=reclassified.get("mergeability"),
+            pr_head_sha=reclassified.get("pr_head_sha"),
+            commit=commit,
+        )
+        if reclassified.get("mergeability") != MERGEABILITY_CLEAN:
+            # The reconciled head is not yet machine-clean: bounded
+            # re-verification. Never merged on a stale read, never corrected
+            # — the mechanical integration already succeeded.
+            return success_result(), {
+                "merger_outcome": "recheck",
+                "reason": f"post-reconciliation-mergeability-{reclassified.get('mergeability')}",
+                "commit": pinned_head,
+            }
     if mergeability == MERGEABILITY_ABSENT_PR:
         # No open PR thread for the delivery branch. The merge-time path
         # already refuses loudly on this; the gate logs it for
@@ -741,7 +985,11 @@ def run_merger_lifecycle(
             raise MergerError(
                 f"merge-time re-verification commit drift: {reverified['commit']} != {commit}"
             )
-        fresh_report = read_check_states(repo=repository, commit=commit, secret=secret)
+        # Check-state re-verification reads the pinned merge head: after a
+        # clean mechanical reconciliation the head is the reconciled commit
+        # whose checks were already green; the audited commit's chain
+        # verification above is untouched.
+        fresh_report = read_check_states(repo=repository, commit=pinned_head, secret=secret)
     except MergerError as error:
         cleanup_merger_input(context)
         return success_result(), {"merger_outcome": "noop", "reason": f"merge-time-reverification-failed: {error}"}
@@ -825,7 +1073,7 @@ def run_merger_lifecycle(
             merge = merge_pr(
                 repo=repository,
                 pr_number=int(pr["number"]),
-                expected_head_sha=commit,
+                expected_head_sha=pinned_head,
                 secret=secret,
             )
         except MergeConflictError as error:
@@ -857,7 +1105,62 @@ def run_merger_lifecycle(
                 base_branch=base_branch,
                 implementation_count=implementation_count,
             )
-            return conflict_correction_outcome(
+            # Before any builder involvement, attempt purely mechanical
+            # reconciliation: the refusal may be pure branch aging caused by
+            # sibling chains merging between arbitration and merge time.
+            reconciliation_step = mechanical_reconciliation_outcome(
+                evidence=conflict_evidence,
+                base_branch=base_branch,
+            )
+            if reconciliation_step is not None and reconciliation_step[0] == "terminal":
+                return reconciliation_step[1]
+            if reconciliation_step is not None and reconciliation_step[0] == "proceed":
+                # The mechanical merge applied cleanly and the reconciled
+                # branch is pushed with green checks re-observed at the
+                # reconciled commit. The merger proceeds with the same-commit
+                # causal chain requirements unchanged: the merge-time
+                # re-verification already passed for the audited causal chain
+                # and the checks are green at the reconciled head. The pinned
+                # merge integrates the reconciled head.
+                pinned_head = str(reconciliation_step[1])
+                merge_window.update({"stage": "merge-execution-after-mechanical-reconciliation", "reconciled_head": pinned_head, "updated_at_unix": dispatcher._now()})
+                write_json_atomic(merge_window_path, merge_window)
+                try:
+                    merge = merge_pr(
+                        repo=repository,
+                        pr_number=int(pr["number"]),
+                        expected_head_sha=pinned_head,
+                        secret=secret,
+                    )
+                except MergeConflictError as retry_error:
+                    retry_evidence = dict(retry_error.evidence)
+                    retry_evidence["source"] = "merge-time-refusal-after-reconciliation"
+                    return conflict_correction_outcome(
+                        result=result,
+                        findings=render_merge_conflict_findings(
+                            repository=repository,
+                            branch=branch,
+                            base_branch=base_branch,
+                            commit=commit,
+                            pr_number=retry_evidence.get("pr_number"),
+                            pr_head_sha=retry_evidence.get("commit"),
+                            machine_mergeable=retry_evidence.get("machine_mergeable"),
+                            http_status=retry_evidence.get("http_status"),
+                            detail=str(retry_error),
+                        ),
+                        evidence=retry_evidence,
+                        base_branch=base_branch,
+                    )
+                except AdapterError as retry_error:
+                    merge_window.update({"stage": "merge-execution-failed-or-uncertain", "error": str(retry_error), "updated_at_unix": dispatcher._now()})
+                    write_json_atomic(merge_window_path, merge_window)
+                    return replace(result, outcome="merge-failed", error=str(retry_error)), None
+                merge_window.update({"stage": "merge-execution-returned", "merge": merge, "updated_at_unix": dispatcher._now()})
+                write_json_atomic(merge_window_path, merge_window)
+                # fall through to the shared merge-completion publication below
+                # with ``merge`` bound and the pinned head recorded.
+            else:
+                return conflict_correction_outcome(
                 result=result,
                 findings=render_merge_conflict_findings(
                     repository=repository,
@@ -878,8 +1181,10 @@ def run_merger_lifecycle(
             write_json_atomic(merge_window_path, merge_window)
             cleanup_merger_input(context)
             return replace(result, outcome="merge-failed", error=str(error)), None
-        merge_window.update({"stage": "merge-execution-returned", "merge": merge, "updated_at_unix": dispatcher._now()})
-        write_json_atomic(merge_window_path, merge_window)
+        else:
+            if merge_window.get("stage") != "merge-execution-returned":
+                merge_window.update({"stage": "merge-execution-returned", "merge": merge, "updated_at_unix": dispatcher._now()})
+                write_json_atomic(merge_window_path, merge_window)
 
     merge_window.update({"stage": "merge-completion-publication-started", "updated_at_unix": dispatcher._now()})
     write_json_atomic(merge_window_path, merge_window)
@@ -904,6 +1209,18 @@ def run_merger_lifecycle(
             "commit": commit,
             "pr_number": int(merge["pr_number"]),
             "pr_url": str(merge["pr_url"] or ""),
+            **(
+                {
+                    # Additive observability fields: present only when a
+                    # mechanical reconciliation moved the integration point
+                    # forward from the audited commit. Existing consumers
+                    # reading ``commit`` are unaffected.
+                    "merged_head_sha": pinned_head,
+                    "mechanically_reconciled": True,
+                }
+                if pinned_head != commit
+                else {}
+            ),
             **(
                 {"acp_session_metadata": result.acp_session_metadata}
                 if result.acp_session_metadata is not None
@@ -1039,6 +1356,66 @@ def finalize_merger_record(
             merger_outcome="escalated",
         )
         return "escalated"
+    if outcome == "redispatch":
+        # Bounded automatic re-dispatch of the original triggering event.
+        # Exactly one per chain, enforced by the bus-derived counter: the
+        # republished pitch is a NEW additive event whose payload carries the
+        # original pitch id under the additive merge-conflict-redispatch
+        # marker key. The counter is incremented after every correction
+        # attempt fails in the merge-conflict class — this point is exactly
+        # that: the correction budget was exhausted by failed attempts. The
+        # re-dispatch re-drives the original work through the unchanged
+        # ordinary builder dispatch path.
+        from ai_factory_events import construct_event as _construct
+        from ai_factory_runtime.merger import MERGE_CONFLICT_REDISPATCH_DATA_KEY
+
+        pitch_event = receipt["pitch_event"]
+        original_data = pitch_event.get("data", {}) if isinstance(pitch_event.get("data"), dict) else {}
+        redispatch_data = dict(original_data)
+        redispatch_data[MERGE_CONFLICT_REDISPATCH_DATA_KEY] = str(pitch_event["id"])
+        redispatch_data["redispatch_reason"] = (
+            "merge-conflict correction budget exhausted; bounded automatic re-dispatch "
+            f"of the original triggering event (at most {MAX_MERGE_CONFLICT_REDISPATCHES} per chain)"
+        )
+        redispatch = _construct(
+            type=str(pitch_event["type"]),
+            source=DISPATCHER_SOURCE,
+            actor=DISPATCHER_ACTOR,
+            caused_by=pitch_event,
+            data=redispatch_data,
+        )
+        try:
+            dispatcher._publish_and_observe(redispatch)
+        except Exception as error:
+            # Publication failure is loud bus infrastructure failure, never a
+            # silent drop: the record stays scheduled so the next pass retries
+            # the terminal handling rather than losing the redispatch.
+            dispatcher.log(
+                "merger-conflict-auto-redispatch-publication-failed",
+                triggering_event_id=event_id,
+                error=f"{type(error).__name__}: {error}",
+            )
+            next_attempt = dispatcher._now() + MERGER_RECHECK_BACKOFF_SECONDS
+            dispatcher.store.update_record(
+                event_id,
+                status="scheduled",
+                next_attempt_at=next_attempt,
+                last_failure=f"auto-redispatch publication failed: {type(error).__name__}: {error}",
+            )
+            return "redispatch-publication-failed"
+        dispatcher.store.update_record(
+            event_id,
+            status="redispatched",
+            last_failure=None,
+            redispatch_event_id=redispatch["id"],
+        )
+        dispatcher.log(
+            "merger-conflict-auto-redispatch-published",
+            triggering_event_id=event_id,
+            redispatch_event_id=redispatch["id"],
+            original_pitch_event_id=pitch_event["id"],
+        )
+        return "redispatched"
     if outcome == "correction":
         correction = receipt["correction"]
         pitch_event = receipt["pitch_event"]
