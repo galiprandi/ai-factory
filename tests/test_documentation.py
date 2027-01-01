@@ -149,6 +149,16 @@ def find_undocumented_operational_types(
     return {t for t in operational if t not in documented}
 
 
+def count_lines(path: Path) -> int:
+    """Return the number of lines in the file at ``path``."""
+    return len(path.read_text(encoding="utf-8").splitlines())
+
+
+def is_within_line_budget(path: Path, budget: int) -> bool:
+    """Return True iff the file at ``path`` has at most ``budget`` lines."""
+    return count_lines(path) <= budget
+
+
 def shaper_markdown_files(root: Path) -> list[str]:
     shaper_dir = root / ".agents/agents/shaper"
     if not shaper_dir.is_dir():
@@ -217,6 +227,20 @@ class HelperLogicNegativeFixtureTests(unittest.TestCase):
             )
             self.assertEqual(missing, {"ai_factory.liveness.heartbeat.v1"})
 
+    def test_over_budget_readme_detected(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            over_budget = root / "over.md"
+            over_budget.write_text("line\n" * 151, encoding="utf-8")
+            self.assertFalse(is_within_line_budget(over_budget, README_LINE_BUDGET))
+            self.assertEqual(count_lines(over_budget), 151)
+
+            within_budget = root / "within.md"
+            within_budget.write_text("line\n" * 150, encoding="utf-8")
+            self.assertTrue(is_within_line_budget(within_budget, README_LINE_BUDGET))
+
     def test_event_token_regex_shape(self) -> None:
         text = (
             "ai_factory.intake.submitted.v1 ai_factory.x_y.z-2.v12 "
@@ -232,11 +256,10 @@ class DocumentationDriftTests(unittest.TestCase):
     """Mechanical checks over the real present-tense documentation."""
 
     def test_readme_within_line_budget(self) -> None:
-        lines = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
-        self.assertLessEqual(
-            len(lines),
-            README_LINE_BUDGET,
-            f"README.md has {len(lines)} lines, budget is {README_LINE_BUDGET}",
+        readme = REPOSITORY_ROOT / "README.md"
+        self.assertTrue(
+            is_within_line_budget(readme, README_LINE_BUDGET),
+            f"README.md has {count_lines(readme)} lines, budget is {README_LINE_BUDGET}",
         )
 
     def test_present_tense_doc_links_resolve(self) -> None:
