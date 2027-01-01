@@ -163,6 +163,7 @@ class ImagePreflightRunJobTest(unittest.TestCase):
                 patch("socket.socketpair", _socket.socketpair),
                 patch("acp.spawn_agent_process", fake_spawn),
                 patch("ai_factory_runtime.runtime.subprocess.run", side_effect=fake_docker),
+                patch("ai_factory_runtime.runtime.probe_model_capacity", return_value={"ok": True, "skipped": False, "model": "offline-double"}),
             ):
                 result = runtime.run_job(actor, EVENT, attempt=1, job_id="fastpath")
             self.assertEqual(result.outcome, "exited")
@@ -236,6 +237,7 @@ class ImagePreflightRunJobTest(unittest.TestCase):
                 patch("socket.socketpair", _socket.socketpair),
                 patch("acp.spawn_agent_process", fake_spawn),
                 patch("ai_factory_runtime.runtime.subprocess.run", side_effect=fake_run),
+                patch("ai_factory_runtime.runtime.probe_model_capacity", return_value={"ok": True, "skipped": False, "model": "offline-double"}),
             ):
                 result = runtime.run_job(actor, EVENT, attempt=1, job_id="rebuilt")
             self.assertEqual(result.outcome, "exited")
@@ -271,6 +273,7 @@ class ImagePreflightRunJobTest(unittest.TestCase):
             with (
                 patch("acp.spawn_agent_process", fake_spawn),
                 patch("ai_factory_runtime.runtime.subprocess.run", side_effect=fake_run),
+                patch("ai_factory_runtime.runtime.probe_model_capacity", return_value={"ok": True, "skipped": False, "model": "offline-double"}),
             ):
                 started_result = runtime.run_job(actor, EVENT, attempt=1, job_id="fastfail-rebuild")
             self.assertFalse(launch_attempted["spawned"], "a doomed launch was attempted")
@@ -312,6 +315,7 @@ class ImagePreflightRunJobTest(unittest.TestCase):
             with (
                 patch("acp.spawn_agent_process", fake_spawn),
                 patch("ai_factory_runtime.runtime.subprocess.run", side_effect=fake_run),
+                patch("ai_factory_runtime.runtime.probe_model_capacity", return_value={"ok": True, "skipped": False, "model": "offline-double"}),
             ):
                 result = runtime.run_job(actor, EVENT, attempt=1, job_id="fastfail-noscript")
             self.assertFalse(launch_attempted["spawned"], "a doomed launch was attempted")
