@@ -104,6 +104,43 @@ ai_factory.provisioner.instance_blocked.v1
 
 Their schema URNs are exactly the corresponding `urn:ai-factory:schema:provisioner.<fact>.v1` values. Declarations and retractions are immutable input facts from the architect; the remaining types are Provisioner-published facts. Because CloudEvents causation is singular, reconciliation triggered by multiple inputs records join evidence in the `trigger_event_ids` payload field rather than multiple causation IDs.
 
+The intake pipeline registers two operational event types:
+
+```text
+ai_factory.intake.submitted.v1
+ai_factory.intake.verdict_recorded.v1
+```
+
+`ai_factory.intake.submitted.v1` records source-agnostic submission of arbitrary work-description text plus minimal routing metadata at the factory intake. `ai_factory.intake.verdict_recorded.v1` records the intake gatekeeper's buildability verdict for a work submission. Their schema URNs are exactly `urn:ai-factory:schema:intake.submitted.v1` and `urn:ai-factory:schema:intake.verdict_recorded.v1`.
+
+The implementation, audit, and merge contracts each register a v2 alongside the original v1:
+
+```text
+ai_factory.implementation.completed.v2
+ai_factory.audit.completed.v2
+ai_factory.merge.completed.v1
+ai_factory.merge.completed.v2
+```
+
+The v2 types add the optional `acp_session_metadata` field carrying raw pass-through ACP session metadata verbatim inline per ADR-001; `ai_factory.merge.completed.v1` and `ai_factory.merge.completed.v2` record the integration of a verified implementation chain into the target repository base branch by the Merger. Their schema URNs are exactly the corresponding `urn:ai-factory:schema:<domain>.<fact>.v<major>` values derived from type.
+
+Operator work cancellation registers two operational event types:
+
+```text
+ai_factory.work_cancellation.requested.v1
+ai_factory.work_cancellation.applied.v1
+```
+
+`ai_factory.work_cancellation.requested.v1` records an operator's truthful withdrawal of submitted or in-flight work, keyed by the work identifier; it is idempotent and irreversible. `ai_factory.work_cancellation.applied.v1` records factory machinery applying an operator cancellation at a defined boundary as the terminal operator-cancelled state of the work. Their schema URNs are exactly `urn:ai-factory:schema:work_cancellation.requested.v1` and `urn:ai-factory:schema:work_cancellation.applied.v1`.
+
+The liveness contract registers one operational event type:
+
+```text
+ai_factory.liveness.heartbeat.v1
+```
+
+`ai_factory.liveness.heartbeat.v1` records one periodic dispatcher liveness heartbeat so that heartbeat absence within a bounded window is itself observable evidence of factory death. Its schema URN is exactly `urn:ai-factory:schema:liveness.heartbeat.v1`.
+
 ## Required envelope attributes
 
 Every factory event must be a JSON object containing exactly these required top-level attributes in addition to any optional or valid extension attributes:
