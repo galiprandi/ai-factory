@@ -58,6 +58,14 @@ python3 scripts/factory merge declare --pr 27 --commit <merged-head-sha>
 
 Misuse exits non-zero and prints the error, the correct usage pattern, and a pointer to `factory discover` — never a bare traceback for user error. Operator identity defaults to `urn:ai-factory:actor:operator.human`; override per invocation with `--actor <suffix-or-urn>`.
 
+**Sandboxed-environment note:** the shared Redpanda broker currently advertises the single listener `lenovo.local` (mDNS). On normal operator hosts this resolves fine and no special setup is needed. In restricted containers where it does not resolve (read-only `/etc/hosts`, no mDNS), the repository carries `kafka_shim/` — a pure-Python API-compatible transport shim over `kafka-python` with a process-local DNS fallback bridge to the bootstrap IP. It is activated only by a `PYTHONPATH` override and changes no validation or publication semantics:
+
+```sh
+PYTHONPATH=<repo>/kafka_shim python3 scripts/factory status
+```
+
+This is an environment compatibility layer, not a runtime dependency; the pinned `confluent-kafka` client remains the canonical transport wherever advertised-listener resolution works.
+
 ## goose-acp actor image
 
 Build the pinned, hash-verified operational actor image:
