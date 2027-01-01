@@ -1,0 +1,25 @@
+{
+  "specversion": "1.0",
+  "id": "66666666-7777-4888-8999-000000000011",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.work_cancellation.applied.v2",
+  "time": "2026-01-02T03:04:07Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:work_cancellation.applied.v2",
+  "actor": "urn:ai-factory:actor:dispatcher",
+  "correlationid": "55555555-6666-4777-8888-999999999999",
+  "subject": "work-cancellation/contract-fixture",
+  "data": {
+    "work_id": "44444444-5555-4666-8777-888888888888",
+    "boundary": "chain-progression",
+    "pull_request": {
+      "action": "closed",
+      "detail": "Cancelled by operator fact 55555555-6666-4777-8888-999999999999; the chain's delivery pull request was closed.",
+      "repository": "example/repository",
+      "branch": "actor/example-branch",
+      "pr_number": 8,
+      "pr_url": "https://github.com/example/repository/pull/8"
+    }
+  },
+  "causationid": "55555555-6666-4777-8888-999999999999"
+}

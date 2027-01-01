@@ -998,7 +998,7 @@ class Reactor:
                 normalize_event_id(document["causationid"])
                 for document in self._documents
                 if isinstance(document, dict)
-                and document.get("type") == CANCELLATION_APPLIED_TYPE
+                and document.get("type") in {CANCELLATION_APPLIED_TYPE, "ai_factory.work_cancellation.applied.v2"}
                 and isinstance(document.get("causationid"), str)
                 and _is_uuid(document.get("causationid"))
             }
@@ -1011,7 +1011,7 @@ class Reactor:
                 if normalize_event_id(cancellation["id"]) in cancellation_applied_ids:
                     continue
                 applied = construct_event(
-                    type=CANCELLATION_APPLIED_TYPE,
+                    type="ai_factory.work_cancellation.applied.v2",
                     source=REACTOR_SOURCE,
                     actor=REACTOR_ACTOR,
                     caused_by=cancellation,
@@ -1019,6 +1019,16 @@ class Reactor:
                     data={
                         "work_id": str(cancellation["data"]["work_id"]),
                         "boundary": "reactor-release",
+                        # Unreleased registrations have no delivery by
+                        # construction — the work never launched, so no
+                        # branch or pull request can exist for its chain.
+                        "pull_request": {
+                            "action": "none-existed",
+                            "detail": (
+                                "The cancelled registration was never released, so no delivery "
+                                "pull request exists or can exist for its chain; nothing to clean up."
+                            ),
+                        },
                     },
                 )
                 self._publish_and_observe(applied)

@@ -47,6 +47,15 @@ OPERATOR = "urn:ai-factory:actor:operator.test"
 SOURCE = "urn:ai-factory:producer:test"
 
 
+def applied_facts(events):
+    """Terminal machinery-applied cancellation facts of either payload version."""
+
+    return [
+        e for e in events
+        if e["type"] in {CANCELLATION_APPLIED_TYPE, "ai_factory.work_cancellation.applied.v2"}
+    ]
+
+
 def fixed_uuid(number: int) -> str:
     return str(UUID(int=number))
 
@@ -165,7 +174,7 @@ class PreStartCancellationTest(unittest.TestCase):
             record = dispatcher.store.records[trigger["id"]]
             self.assertEqual("cancelled", record["status"])
             # The machinery-applied terminal fact is on the (fake) bus.
-            applied = [e for e in publisher.published if e["type"] == CANCELLATION_APPLIED_TYPE]
+            applied = applied_facts(publisher.published)
             self.assertEqual(1, len(applied))
             self.assertEqual(trigger["id"], applied[0]["data"]["work_id"])
             self.assertEqual("pre-launch", applied[0]["data"]["boundary"])
@@ -224,7 +233,7 @@ class MidChainCancellationTest(unittest.TestCase):
             self.assertEqual([], runtime.calls)
             record = dispatcher.store.records[trigger["id"]]
             self.assertEqual("cancelled", record["status"])
-            applied = [e for e in publisher.published if e["type"] == CANCELLATION_APPLIED_TYPE]
+            applied = applied_facts(publisher.published)
             self.assertEqual(1, len(applied))
             self.assertEqual("pre-launch", applied[0]["data"]["boundary"])
 
@@ -272,7 +281,7 @@ class MidChainCancellationTest(unittest.TestCase):
             self.assertEqual("cancelled", outcome)
             record = dispatcher.store.records[trigger["id"]]
             self.assertEqual("cancelled", record["status"])
-            applied = [e for e in publisher.published if e["type"] == CANCELLATION_APPLIED_TYPE]
+            applied = applied_facts(publisher.published)
             self.assertEqual(1, len(applied))
             self.assertEqual("chain-progression", applied[0]["data"]["boundary"])
 
@@ -312,11 +321,11 @@ class IdempotenceTest(unittest.TestCase):
             self.assertEqual(dispatcher.handle_event(first), "cancellation-observed")
             self.assertEqual(dispatcher.handle_event(duplicate), "cancellation-observed")
             self.assertEqual(dispatcher.handle_event(trigger), "cancelled")
-            applied = [e for e in publisher.published if e["type"] == CANCELLATION_APPLIED_TYPE]
+            applied = applied_facts(publisher.published)
             self.assertEqual(1, len(applied))
             # Re-handling the trigger does not publish a second applied fact.
             dispatcher.handle_event(trigger)
-            applied_after = [e for e in publisher.published if e["type"] == CANCELLATION_APPLIED_TYPE]
+            applied_after = applied_facts(publisher.published)
             self.assertEqual(1, len(applied_after))
 
     def test_cancellation_is_irreversible_within_projection(self):
@@ -372,14 +381,14 @@ class ReactorCancellationTest(unittest.TestCase):
         self.assertEqual([], releases)
         self.assertEqual([], intakes)
         # Terminal operator-cancelled fact recorded at the reactor boundary.
-        applied = [e for e in bus if e["type"] == CANCELLATION_APPLIED_TYPE]
+        applied = applied_facts(bus)
         self.assertEqual(1, len(applied))
         self.assertEqual("reactor-release", applied[0]["data"]["boundary"])
         self.assertEqual(reg["id"], applied[0]["data"]["work_id"])
         # Repeated evaluation never releases and never duplicates the record.
         reactor.evaluate_releases()
         self.assertEqual([], [e for e in bus if e["type"] == REACTOR_WORK_RELEASED])
-        self.assertEqual(1, len([e for e in bus if e["type"] == CANCELLATION_APPLIED_TYPE]))
+        self.assertEqual(1, len(applied_facts(bus)))
 
     def test_dependency_satisfied_but_cancelled_never_released(self):
         """Cancelled registered work stays unreleased even when its

@@ -24,6 +24,8 @@ from ai_factory_github import (
     MergeConflictError,
     PolicyViolationError,
     SecretUnavailableError,
+    close_pr,
+    comment_on_pr,
     fetch_check_failure_output,
     find_open_pr,
     find_pr_for_branch,
@@ -161,6 +163,86 @@ class _LazyPublisherProxy:
 
 class DispatcherError(RuntimeError):
     """Visible dispatcher failure. Startup/operation fails closed rather than pretending health."""
+
+
+CANCELLATION_APPLIED_V2_TYPE = "ai_factory.work_cancellation.applied.v2"
+
+
+def cleanup_cancelled_chain_pull_request(
+    cancellation: dict[str, Any], chain_documents: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Close or comment the delivery PR causally linked to a cancelled chain.
+
+    Module-level seam over the credentialed adapter so offline tests can
+    substitute in-memory doubles. ``chain_documents`` must already be scoped
+    to the cancelled chain's causal cone by the caller; when the GitHub
+    credential is unavailable the cleanup degrades to a truthful
+    ``commented``-impossible record (the terminal applied fact is never
+    suppressed and never lies) — recorded as ``failed`` only when a PR
+    verifiably exists but no adapter action succeeded, otherwise the
+    none-existed/closed/commented outcome of whatever could be truthfully
+    determined without the credential is impossible, so the honest record is
+    ``failed`` only when the secret is unavailable AND delivery witnesses
+    exist. Never raises.
+    """
+
+    from ai_factory_runtime.cancellation_pr import cleanup_chain_delivery_pr, find_chain_delivery_prs
+
+    deliveries = find_chain_delivery_prs(
+        chain_documents, implementation_completed_types=IMPLEMENTATION_COMPLETED_TYPES
+    )
+    work_id = str(cancellation.get("data", {}).get("work_id", ""))
+    cancellation_id = str(cancellation.get("id", ""))
+    try:
+        secret = load_pat_secret()
+    except Exception as error:
+        if not deliveries:
+            return {
+                "action": "none-existed",
+                "detail": (
+                    f"No delivery pull request existed for the cancelled chain; nothing to "
+                    f"clean up for cancellation fact {cancellation_id} (work {work_id})."
+                ),
+            }
+        delivery = deliveries[-1]
+        return {
+            "action": "failed",
+            "detail": (
+                f"The cancelled chain delivered branch {delivery['branch']} in "
+                f"{delivery['repository']}, but the GitHub credential is unavailable "
+                f"({type(error).__name__}); the delivery pull request could neither be "
+                f"closed nor commented for cancellation fact {cancellation_id} (work "
+                f"{work_id}). The operator must wind down the thread by hand."
+            ),
+            "repository": delivery["repository"],
+            "branch": delivery["branch"],
+        }
+    try:
+        return cleanup_chain_delivery_pr(
+            cancellation,
+            chain_documents,
+            secret=secret,
+            implementation_completed_types=IMPLEMENTATION_COMPLETED_TYPES,
+            find_open_pr_fn=find_open_pr,
+            close_pr_fn=close_pr,
+            comment_on_pr_fn=comment_on_pr,
+        )
+    except Exception as error:
+        # Defensive only: cleanup_chain_delivery_pr already degrades every
+        # adapter failure internally. An unexpected failure here must still
+        # never suppress the terminal applied fact.
+        detail = {
+            "action": "failed",
+            "detail": (
+                f"Delivery pull request cleanup for cancellation fact {cancellation_id} "
+                f"(work {work_id}) failed unexpectedly ({type(error).__name__}); the "
+                f"operator must inspect and wind down any delivery thread by hand."
+            ),
+        }
+        if deliveries:
+            detail["repository"] = deliveries[-1]["repository"]
+            detail["branch"] = deliveries[-1]["branch"]
+        return detail
 
 
 def find_pr_for_merge_recovery(*, repo: str, branch: str, secret: Any) -> dict[str, Any] | None:
@@ -699,25 +781,90 @@ class Dispatcher:
         ``(event, created)``.
         """
 
-        for item in self._scan_bus_events():
+        scanned = self._scan_bus_events()
+        for item in scanned:
             document = getattr(item, "document", item)
             if (
                 isinstance(document, dict)
-                and document.get("type") == CANCELLATION_APPLIED_TYPE
+                and document.get("type") in {CANCELLATION_APPLIED_TYPE, CANCELLATION_APPLIED_V2_TYPE}
                 and isinstance(document.get("causationid"), str)
                 and same_uuid(str(document["causationid"]), str(cancellation["id"]))
             ):
                 return document, False
         work_id = str(cancellation["data"]["work_id"])
+        # Integration truthfulness: the applied fact records what was done
+        # about the cancelled chain's delivery pull request. Chain
+        # membership is derived from correlation identity: every fact of one
+        # chain carries the chain root as its ``correlationid``, and when
+        # the cancelled work id is itself a caused mid-chain event the chain
+        # root is that event's own correlationid. Restricting the
+        # delivery-PR search to exactly the facts of that one chain makes
+        # cross-chain and human-authored pull requests unreachable by
+        # construction — the binding no-go.
+        truth = self._truth()
+        scanned_documents = [
+            getattr(item, "document", item)
+            for item in scanned
+            if isinstance(getattr(item, "document", item), dict)
+        ]
+        try:
+            cancelled_key = normalize_event_id(work_id)
+        except (ValueError, TypeError, AttributeError):
+            cancelled_key = work_id
+        chain_key = cancelled_key
+        target_document = truth.by_id.get(work_id)
+        if target_document is None:
+            for document in scanned_documents:
+                try:
+                    if normalize_event_id(str(document.get("id") or "")) == cancelled_key:
+                        target_document = document
+                        break
+                except (ValueError, TypeError, AttributeError):
+                    continue
+        if target_document is not None:
+            try:
+                chain_key = normalize_event_id(str(target_document.get("correlationid") or cancelled_key))
+            except (ValueError, TypeError, AttributeError):
+                pass
+        chain_documents = []
+        seen_ids: set[str] = set()
+        for document in list(truth.documents) + scanned_documents:
+            document_id = document.get("id")
+            if not isinstance(document_id, str) or document_id in seen_ids:
+                continue
+            member = False
+            try:
+                if normalize_event_id(str(document.get("correlationid") or "")) == chain_key:
+                    member = True
+                elif normalize_event_id(document_id) == chain_key:
+                    member = True
+            except (ValueError, TypeError, AttributeError):
+                member = False
+            if member:
+                seen_ids.add(document_id)
+                chain_documents.append(document)
+        pr_outcome = cleanup_cancelled_chain_pull_request(cancellation, chain_documents)
         event = construct_event(
-            type=CANCELLATION_APPLIED_TYPE,
+            type=CANCELLATION_APPLIED_V2_TYPE,
             source=DISPATCHER_SOURCE,
             actor=DISPATCHER_ACTOR,
             caused_by=cancellation,
             subject=f"work-cancellation/{work_id}",
-            data={"work_id": work_id, "boundary": boundary},
+            data={
+                "work_id": work_id,
+                "boundary": boundary,
+                "pull_request": pr_outcome,
+            },
         )
         self._publish_and_observe(event)
+        self.log(
+            "cancellation-pr-cleanup",
+            cancellation_event_id=cancellation["id"],
+            work_id=work_id,
+            pr_action=pr_outcome.get("action"),
+            pr_number=pr_outcome.get("pr_number"),
+            boundary=boundary,
+        )
         return event, True
 
     def _apply_cancellation_terminal(
