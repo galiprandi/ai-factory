@@ -185,7 +185,7 @@ python3 scripts/events/event_cli.py publish \
   --data-file cancellation.json
 ```
 
-Only operator-identity facts count. Cancellation is idempotent, irreversible, and honored at defined machinery boundaries only — never mid-job. The `work_cancellation.applied` fact carrying the boundary is the queryable terminal evidence.
+Only operator-identity facts count. Cancellation is idempotent, irreversible, and honored at defined machinery boundaries only — never mid-job. The `work_cancellation.applied` fact carrying the boundary is the queryable terminal evidence; its `pull_request` payload member records truthfully what was done about the chain's delivery pull request (`closed`, `commented`, or `none-existed`).
 
 ## Observability CLI
 

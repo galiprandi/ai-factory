@@ -1160,6 +1160,70 @@ def merge_pr(
     }
 
 
+def close_pr(
+    *,
+    repo: str,
+    pr_number: int,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict:
+    """Close one pull request through the credentialed boundary.
+
+    The write is limited to the ``state`` field of exactly the addressed PR;
+    there is no force-push, no branch deletion, and no other mutation.
+    Idempotent at the API level: closing an already-closed PR is accepted by
+    GitHub as a no-op state write. Returns the machine-readable post-write
+    state.
+    """
+
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+    _status, updated = api.request(
+        "PATCH", f"/repos/{owner}/{repo_name}/pulls/{int(pr_number)}", {"state": "closed"}
+    )
+    if not isinstance(updated, dict) or "number" not in updated:
+        raise AdapterError(
+            secret.redact(f"unexpected GitHub API response closing PR #{pr_number}: {updated}")
+        )
+    return {
+        "number": updated.get("number"),
+        "state": updated.get("state"),
+        "url": updated.get("html_url"),
+    }
+
+
+def comment_on_pr(
+    *,
+    repo: str,
+    pr_number: int,
+    body: str,
+    secret: PatSecret,
+    api: GitHubApi | None = None,
+) -> dict:
+    """Post one explanatory comment on a pull request thread.
+
+    Pull request conversation comments live on the issues endpoint; the write
+    is limited to creating exactly one comment body on the addressed thread.
+    """
+
+    owner, repo_name = _owner_repo(repo)
+    api = api if api is not None else GitHubApi(secret)
+    status, created = api.request(
+        "POST",
+        f"/repos/{owner}/{repo_name}/issues/{int(pr_number)}/comments",
+        {"body": str(body)},
+    )
+    if not isinstance(created, dict) or "id" not in created:
+        raise AdapterError(
+            secret.redact(
+                f"unexpected GitHub API response commenting on PR #{pr_number} (HTTP {status}): {created}"
+            )
+        )
+    return {
+        "comment_id": created.get("id"),
+        "url": created.get("html_url"),
+    }
+
 
 def find_pr_for_branch(
     *,

@@ -124,14 +124,15 @@ ai_factory.merge.completed.v2
 
 The v2 types add the optional `acp_session_metadata` field carrying raw pass-through ACP session metadata verbatim inline per ADR-001; `ai_factory.merge.completed.v1` and `ai_factory.merge.completed.v2` record the integration of a verified implementation chain into the target repository base branch by the Merger. Their schema URNs are exactly the corresponding `urn:ai-factory:schema:<domain>.<fact>.v<major>` values derived from type.
 
-Operator work cancellation registers two operational event types:
+Operator work cancellation registers three operational event types:
 
 ```text
 ai_factory.work_cancellation.requested.v1
 ai_factory.work_cancellation.applied.v1
+ai_factory.work_cancellation.applied.v2
 ```
 
-`ai_factory.work_cancellation.requested.v1` records an operator's truthful withdrawal of submitted or in-flight work, keyed by the work identifier; it is idempotent and irreversible. `ai_factory.work_cancellation.applied.v1` records factory machinery applying an operator cancellation at a defined boundary as the terminal operator-cancelled state of the work. Their schema URNs are exactly `urn:ai-factory:schema:work_cancellation.requested.v1` and `urn:ai-factory:schema:work_cancellation.applied.v1`.
+`ai_factory.work_cancellation.requested.v1` records an operator's truthful withdrawal of submitted or in-flight work, keyed by the work identifier; it is idempotent and irreversible. `ai_factory.work_cancellation.applied.v1` records factory machinery applying an operator cancellation at a defined boundary as the terminal operator-cancelled state of the work. `ai_factory.work_cancellation.applied.v2` additionally carries the truthful record of what the machinery did about the chain's delivery pull request: `closed` or `commented` through the credentialed GitHub adapter when one existed, or `none-existed` when the cancelled chain never produced a delivery pull request. Their schema URNs are exactly the corresponding `urn:ai-factory:schema:work_cancellation.<fact>.v<major>` values derived from type.
 
 The liveness contract registers one operational event type:
 

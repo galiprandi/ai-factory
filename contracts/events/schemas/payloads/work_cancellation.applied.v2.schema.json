@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:work_cancellation.applied.v2",
+  "title": "work_cancellation.applied v2 payload",
+  "description": "Strict payload contract recording that the factory machinery applied an operator cancellation at a defined boundary: the chain will not launch or continue, and this fact is the terminal operator-cancelled state for the work. v2 extends v1 with the truthful record of what the machinery did about the chain's delivery pull request, when one existed: closed through the credentialed GitHub adapter, commented because closing was impossible, or absent because no delivery pull request existed for the cancelled chain. Running jobs already in flight complete their current boundary naturally, but their outputs do not propagate the chain.",
+  "type": "object",
+  "required": [
+    "work_id",
+    "boundary",
+    "pull_request"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "work_id": {
+      "description": "UUID of the cancelled work, copied exactly from the cancellation request.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "boundary": {
+      "description": "Boundary at which the cancellation was applied.",
+      "type": "string",
+      "enum": [
+        "pre-launch",
+        "chain-progression",
+        "reactor-release"
+      ]
+    },
+    "pull_request": {
+      "description": "What the machinery did about the delivery pull request causally linked to the cancelled chain. The action is limited to closing or commenting the chain's own delivery PR through the credentialed adapter; it never touches other chains' or human-authored pull requests, never force-pushes, and never deletes branches.",
+      "type": "object",
+      "required": [
+        "action",
+        "detail"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "The integration cleanup outcome for the chain's delivery pull request: closed/commented record the adapter action accomplished; none-existed records that no delivery pull request existed; failed records truthfully that a pull request existed but neither closing nor commenting succeeded (an operational incident requiring manual wind-down).",
+          "type": "string",
+          "enum": [
+            "closed",
+            "commented",
+            "none-existed",
+            "failed"
+          ]
+        },
+        "detail": {
+          "description": "Human-readable truthful account of the action taken (or of why no action applied), including the cancellation reference.",
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "description": "Canonical owner/repository the delivery pull request belongs to; present exactly when a pull request existed.",
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "description": "Delivery branch of the cancelled chain whose pull request was acted upon; present exactly when a pull request existed.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pr_number": {
+          "description": "Pull request number acted upon; present exactly when a pull request existed.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "pr_url": {
+          "description": "Pull request URL acted upon; present exactly when a pull request existed.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
