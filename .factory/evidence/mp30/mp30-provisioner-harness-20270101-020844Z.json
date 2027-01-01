@@ -1,0 +1,280 @@
+{
+  "bootstrap_servers": [
+    "lenovo.local:9092"
+  ],
+  "harness": "mp30-provisioner",
+  "inventory": {
+    "desired_actors": [
+      {
+        "actor_type": "reactor",
+        "asset_registered": true,
+        "config": {
+          "bootstrap_servers": "lenovo.local:9092",
+          "topic": "ai-factory.smoke.v1"
+        },
+        "declaration_event_id": "859f56b0-7996-4966-9967-74782bf113c3",
+        "declared_at": "2027-01-01T02:08:11.006424Z",
+        "image_ref": "ai-factory-reactor:v1.0.1"
+      }
+    ],
+    "managed_instances": [
+      {
+        "actor_type": "reactor",
+        "bus_state": "healthy",
+        "container_id": "42cd8b3f5429840a3cc34e8eda84205ea70a40d7dcecee988ec044d88807dc8b",
+        "container_name": "ai-factory-actor-reactor",
+        "image_ref": "ai-factory-reactor:v1.0.1",
+        "last_fact_event_id": "923d6b46-4ba6-4251-aa58-e64194db1796",
+        "live_container_id": "42cd8b3f5429840a3cc34e8eda84205ea70a40d7dcecee988ec044d88807dc8b",
+        "live_docker_state": "running",
+        "restart_attempts": 0,
+        "since": "2027-01-01T02:08:24.426968Z"
+      }
+    ],
+    "recent_reconciliations": [
+      {
+        "actions": [
+          {
+            "action": "healthy",
+            "actor_type": "reactor",
+            "container_id": "36251546e3f0760e2548929a061b845d0155024075b9e59dcdc0511ba32e5c3c",
+            "detail": "managed container observed running"
+          }
+        ],
+        "event_id": "df1a9c21-cb48-4f58-bdd1-b0c58953d783",
+        "time": "2027-01-01T02:08:09.811213Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [],
+        "event_id": "6f5e20d2-e976-4a8e-af13-a6e5e7c150b6",
+        "time": "2027-01-01T02:08:11.000742Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [],
+        "event_id": "9bbbcffd-eda9-430b-8afd-76c325aebf3f",
+        "time": "2027-01-01T02:08:11.594821Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [
+          {
+            "action": "stopped",
+            "actor_type": "reactor",
+            "container_id": "36251546e3f0760e2548929a061b845d0155024075b9e59dcdc0511ba32e5c3c",
+            "detail": "stopped for image replacement"
+          },
+          {
+            "action": "replaced",
+            "actor_type": "reactor",
+            "container_id": "42cd8b3f5429840a3cc34e8eda84205ea70a40d7dcecee988ec044d88807dc8b",
+            "detail": "replaced managed container with new pinned image"
+          }
+        ],
+        "event_id": "abc6808d-bcd7-41be-9858-84119def6d49",
+        "time": "2027-01-01T02:08:23.333004Z",
+        "trigger": "declaration"
+      },
+      {
+        "actions": [
+          {
+            "action": "healthy",
+            "actor_type": "reactor",
+            "container_id": "42cd8b3f5429840a3cc34e8eda84205ea70a40d7dcecee988ec044d88807dc8b",
+            "detail": "managed container observed running"
+          }
+        ],
+        "event_id": "ff3f0870-3a2a-4c7b-86ad-57c3ac41177e",
+        "time": "2027-01-01T02:08:24.433869Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [],
+        "event_id": "e758db5f-3168-4557-8d04-629f1f2bf659",
+        "time": "2027-01-01T02:08:25.519702Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [],
+        "event_id": "25c92637-180c-4d95-95d9-eb05066d4c82",
+        "time": "2027-01-01T02:08:26.679335Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [],
+        "event_id": "be8aae2d-1725-464a-bcfe-fb9f21f55d85",
+        "time": "2027-01-01T02:08:27.260782Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [],
+        "event_id": "6ac6569e-6a31-4360-bd4e-c6212fe55272",
+        "time": "2027-01-01T02:08:29.381490Z",
+        "trigger": "scan"
+      },
+      {
+        "actions": [],
+        "event_id": "91a2f995-a902-4a31-adba-de277b20ba16",
+        "time": "2027-01-01T02:08:31.246835Z",
+        "trigger": "scan"
+      }
+    ],
+    "topic": "ai-factory.smoke.v1",
+    "unmanaged_factory_containers": [],
+    "unmanaged_factory_images": [
+      {
+        "created_at": "2027-01-01 01:03:33 +0000 UTC",
+        "image_id": "4ccb79f63626",
+        "image_ref": "ai-factory-reactor:v1.0.0",
+        "repository": "ai-factory-reactor",
+        "tag": "v1.0.0"
+      },
+      {
+        "created_at": "2027-01-01 00:30:32 +0000 UTC",
+        "image_id": "752bf9ae366a",
+        "image_ref": "ai-factory-goose-acp:1.64.0",
+        "repository": "ai-factory-goose-acp",
+        "tag": "1.64.0"
+      }
+    ],
+    "unmatched_desired": [],
+    "visibility": "managed-actor truth is bus-derived; the unmanaged scan is a live read-only Docker pass over factory-relevant containers and images"
+  },
+  "isolation": "isolated smoke topic only; no operational-topic publication; no Redpanda/Coolify mutation; the only non-harness container touched is the explicitly constructed foreign-conflict fixture, removed by the harness itself",
+  "run_label": "3678f920",
+  "started_at": "20270101-020702Z",
+  "status": "pass",
+  "steps": [
+    {
+      "step": "docker-available"
+    },
+    {
+      "step": "preflight-no-conflicting-container"
+    },
+    {
+      "leftover_desired_actor_types": [
+        "reactor"
+      ],
+      "step": "bus-preconditioned"
+    },
+    {
+      "instance": "first",
+      "step": "provisioner-started"
+    },
+    {
+      "declaration_id": "fa939758-3038-4d67-a504-840d80ed21ad",
+      "image_ref": "ai-factory-reactor:v1.0.0",
+      "step": "declaration-published"
+    },
+    {
+      "container_id": "fff40383be31409dac5ccdf5a7a48cc61445d63da469601622ecd094a3cb658a",
+      "labels_managed": true,
+      "step": "container-running"
+    },
+    {
+      "acceptance_causation": true,
+      "created_correlation_rooted_in_declaration": true,
+      "healthy_fact_id": "0cc1081e-fe4c-4889-8eee-a45095e63308",
+      "log_positions": {
+        "acceptance": 870,
+        "created": 872,
+        "healthy": 876,
+        "started": 873
+      },
+      "step": "causal-order-verified"
+    },
+    {
+      "container_id": "fff40383be31409dac5ccdf5a7a48cc61445d63da469601622ecd094a3cb658a",
+      "step": "container-killed-externally"
+    },
+    {
+      "container_id": "fff40383be31409dac5ccdf5a7a48cc61445d63da469601622ecd094a3cb658a",
+      "restart_attempt": 1,
+      "step": "bounded-restart-verified"
+    },
+    {
+      "step": "retraction-published"
+    },
+    {
+      "removed_facts": 1,
+      "step": "retraction-verified",
+      "stopped_facts": 1
+    },
+    {
+      "instance": "first",
+      "step": "provisioner-stopped"
+    },
+    {
+      "created_facts_after": 9,
+      "created_facts_before": 9,
+      "duplicated": false,
+      "removed_facts_after": 5,
+      "removed_facts_before": 5,
+      "same_container": true,
+      "step": "provisioner-restart-idempotence"
+    },
+    {
+      "instance": "second",
+      "step": "provisioner-stopped-before-foreign"
+    },
+    {
+      "container_id": "0021355938d850da0600cb5609ef75dd774b16b742818d4027d651494423cf3a",
+      "managed_label": false,
+      "step": "foreign-container-created"
+    },
+    {
+      "blocked_fact_id": "72a07c16-5dbe-4fbe-a317-1edaccddca0a",
+      "foreign_container_untouched": true,
+      "step": "foreign-blocked-verified"
+    },
+    {
+      "container_id": "36251546e3f0760e2548929a061b845d0155024075b9e59dcdc0511ba32e5c3c",
+      "step": "convergence-after-foreign-removal"
+    },
+    {
+      "image_ref": "ai-factory-reactor:v1.0.1",
+      "step": "redeclaration-published"
+    },
+    {
+      "created_fact_id": "fc8d4dad-0918-4f4e-879e-81442e267108",
+      "new_container_id": "42cd8b3f5429840a3cc34e8eda84205ea70a40d7dcecee988ec044d88807dc8b",
+      "new_image": "ai-factory-reactor:v1.0.1",
+      "removed_facts": 1,
+      "step": "replacement-verified"
+    },
+    {
+      "config_reason": "invalid-config",
+      "container_unchanged": true,
+      "step": "invalid-declarations-rejected",
+      "unknown_reason": "unknown-asset"
+    },
+    {
+      "bus_state": "healthy",
+      "consistent": true,
+      "desired_types": [
+        "reactor"
+      ],
+      "live_state": "running",
+      "step": "inventory-consistent",
+      "unmanaged_image_refs": [
+        "ai-factory-goose-acp:1.64.0",
+        "ai-factory-reactor:v1.0.0"
+      ]
+    },
+    {
+      "step": "cleanup-complete"
+    }
+  ],
+  "steps_passed": [
+    "declare-running-causal-facts",
+    "kill-bounded-restart",
+    "retract-stop-remove",
+    "restart-idempotence",
+    "foreign-blocked-no-mutation",
+    "upgrade-by-redeclaration",
+    "invalid-declarations-loud-rejection",
+    "inventory-consistent"
+  ],
+  "topic": "ai-factory.smoke.v1"
+}

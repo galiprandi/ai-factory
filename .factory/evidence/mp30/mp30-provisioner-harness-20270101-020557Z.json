@@ -1,0 +1,109 @@
+{
+  "bootstrap_servers": [
+    "lenovo.local:9092"
+  ],
+  "failure": "TimeoutError: timed out waiting for replacement container with new image",
+  "harness": "mp30-provisioner",
+  "isolation": "isolated smoke topic only; no operational-topic publication; no Redpanda/Coolify mutation; the only non-harness container touched is the explicitly constructed foreign-conflict fixture, removed by the harness itself",
+  "run_label": "be2ce0e7",
+  "started_at": "20270101-020245Z",
+  "status": "fail",
+  "steps": [
+    {
+      "step": "docker-available"
+    },
+    {
+      "step": "preflight-no-conflicting-container"
+    },
+    {
+      "leftover_desired_actor_types": [],
+      "step": "bus-preconditioned"
+    },
+    {
+      "instance": "first",
+      "step": "provisioner-started"
+    },
+    {
+      "declaration_id": "47943cef-d6b6-4118-acc5-f3bcaac5f523",
+      "image_ref": "ai-factory-reactor:v1.0.0",
+      "step": "declaration-published"
+    },
+    {
+      "container_id": "0ec3979744011ace41e6dee1d05902f86d27cee2c03dab24f0adf04722c833e2",
+      "labels_managed": true,
+      "step": "container-running"
+    },
+    {
+      "acceptance_causation": true,
+      "created_correlation_rooted_in_declaration": true,
+      "healthy_fact_id": "02786db2-4fbc-4640-af5b-75085c281eef",
+      "log_positions": {
+        "acceptance": 580,
+        "created": 582,
+        "healthy": 586,
+        "started": 583
+      },
+      "step": "causal-order-verified"
+    },
+    {
+      "container_id": "0ec3979744011ace41e6dee1d05902f86d27cee2c03dab24f0adf04722c833e2",
+      "step": "container-killed-externally"
+    },
+    {
+      "container_id": "0ec3979744011ace41e6dee1d05902f86d27cee2c03dab24f0adf04722c833e2",
+      "restart_attempt": 1,
+      "step": "bounded-restart-verified"
+    },
+    {
+      "step": "retraction-published"
+    },
+    {
+      "removed_facts": 1,
+      "step": "retraction-verified",
+      "stopped_facts": 1
+    },
+    {
+      "instance": "first",
+      "step": "provisioner-stopped"
+    },
+    {
+      "created_facts_after": 6,
+      "created_facts_before": 6,
+      "duplicated": false,
+      "removed_facts_after": 2,
+      "removed_facts_before": 2,
+      "same_container": true,
+      "step": "provisioner-restart-idempotence"
+    },
+    {
+      "instance": "second",
+      "step": "provisioner-stopped-before-foreign"
+    },
+    {
+      "container_id": "80aed9356a978def7ab1a7d37bcf3c14ae76fd59d0c338800b22e7903a0fbf24",
+      "managed_label": false,
+      "step": "foreign-container-created"
+    },
+    {
+      "blocked_fact_id": "514e6591-2c0b-47d7-8ff3-c2b991a50765",
+      "foreign_container_untouched": true,
+      "step": "foreign-blocked-verified"
+    },
+    {
+      "container_id": "ac721b81c247db5308b22f344a48c032f81406d1566f3afd0d6a5d52a10d25d6",
+      "step": "convergence-after-foreign-removal"
+    },
+    {
+      "image_ref": "ai-factory-reactor:v1.0.1",
+      "step": "redeclaration-published"
+    }
+  ],
+  "steps_passed": [
+    "declare-running-causal-facts",
+    "kill-bounded-restart",
+    "retract-stop-remove",
+    "restart-idempotence",
+    "foreign-blocked-no-mutation"
+  ],
+  "topic": "ai-factory.smoke.v1"
+}
