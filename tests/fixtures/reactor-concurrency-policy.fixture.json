@@ -1,0 +1,7 @@
+{
+  "schema_version": "v1",
+  "repository_limits": {
+    "fixture/parallel-repository": 3,
+    "fixture/serial-repository": 1
+  }
+}

@@ -32,6 +32,7 @@ from ai_factory_events import Contract, EventPublisher, construct_event, validat
 from ai_factory_events.consumption import replay_events  # noqa: E402
 from ai_factory_events.errors import ConfigurationError, EventPublishError, EventValidationError  # noqa: E402
 from ai_factory_events.publishing import BOOTSTRAP_SERVERS_ENV, FACTORY_EVENTS_TOPIC, SMOKE_TOPIC  # noqa: E402
+from ai_factory_runtime.concurrency_policy import load_concurrency_policy  # noqa: E402
 from ai_factory_runtime.reactor import (  # noqa: E402
     REACTOR_WORK_REGISTERED,
     Reactor,
@@ -52,6 +53,11 @@ EXIT_INTERRUPTED = 130
 #: variable is absent the pre-existing default is unchanged, so host-venv
 #: operation is unaffected.
 REACTOR_TOPIC_ENV = "AI_FACTORY_REACTOR_TOPIC"
+
+#: Active-chain concurrency policy location injection. The policy file itself
+#: is operator-specific deployment data living outside the repository; this
+#: variable (or the CLI argument) carries only its path.
+REACTOR_CONCURRENCY_POLICY_FILE_ENV = "AI_FACTORY_REACTOR_CONCURRENCY_POLICY_FILE"
 
 
 def bootstrap_servers(value: str | None) -> tuple[str, ...]:
@@ -85,6 +91,15 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--group-id", default="ai-factory-reactor")
     run.add_argument("--poll-seconds", type=float, default=0.5)
     run.add_argument("--start-at-end", action="store_true")
+    run.add_argument(
+        "--concurrency-policy-file",
+        default=os.environ.get(REACTOR_CONCURRENCY_POLICY_FILE_ENV),
+        help=(
+            "path to the operator-specific per-target-repository active-chain "
+            "concurrency policy JSON (outside the repository); unconfigured "
+            "repositories default to limit 1"
+        ),
+    )
 
     register = subcommands.add_parser("register", help="publish one work registration")
     register.add_argument("--topic", default=FACTORY_EVENTS_TOPIC, choices=sorted({FACTORY_EVENTS_TOPIC, SMOKE_TOPIC}))
@@ -101,6 +116,11 @@ def build_parser() -> argparse.ArgumentParser:
     status.add_argument("--bootstrap-servers")
     status.add_argument("--registration-id")
     status.add_argument("--timeout-seconds", type=float, default=10.0)
+    status.add_argument(
+        "--concurrency-policy-file",
+        default=os.environ.get(REACTOR_CONCURRENCY_POLICY_FILE_ENV),
+        help="concurrency policy file used to derive deferral observability rows",
+    )
     return parser
 
 
@@ -111,6 +131,7 @@ def command_run(args: argparse.Namespace) -> int:
         group_id=args.group_id,
         poll_seconds=args.poll_seconds,
         start_at_end=args.start_at_end,
+        concurrency_policy=load_concurrency_policy(args.concurrency_policy_file),
     )
     reactor = Reactor(config)
     try:
@@ -175,7 +196,8 @@ def command_status(args: argparse.Namespace) -> int:
         document = getattr(message, "document", None)
         if isinstance(document, dict):
             documents.append(document)
-    rows = operator_projection_rows(documents)
+    policy = load_concurrency_policy(args.concurrency_policy_file)
+    rows = operator_projection_rows(documents, policy)
     if args.registration_id:
         rows = [row for row in rows if row["registration_id"] == args.registration_id]
     write_json(
@@ -187,6 +209,7 @@ def command_status(args: argparse.Namespace) -> int:
             "held_count": sum(1 for row in rows if row["status"] == "held"),
             "released_count": sum(1 for row in rows if row["status"] == "released"),
             "rejected_count": sum(1 for row in rows if row["status"] == "rejected"),
+            "deferred_count": sum(1 for row in rows if row.get("deferred")),
             "registrations": rows,
         }
     )

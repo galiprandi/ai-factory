@@ -87,6 +87,33 @@ python3 scripts/events/reactor_cli.py status \
 python3 scripts/events/reactor_cli.py status --registration-id <uuid>
 ```
 
+#### Active-chain concurrency policy
+
+The Reactor defers releases that would exceed the per-target-repository active-chain limit (default 1 for any unconfigured repository; see [`architecture.md`](architecture.md) for the contract). The policy is operator-specific deployment data living **outside** the repository: a small JSON document keyed by exact `owner/repository` names, for example:
+
+```json
+{
+  "schema_version": "v1",
+  "repository_limits": {
+    "galiprandi/sudoku": 1
+  }
+}
+```
+
+Point the service at it at process start — either path injection works, the CLI argument takes precedence:
+
+```sh
+python3 scripts/events/reactor_cli.py run \
+  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
+  --concurrency-policy-file /path/to/operator-policy.json
+# or
+export AI_FACTORY_REACTOR_CONCURRENCY_POLICY_FILE=/path/to/operator-policy.json
+```
+
+Loading fails closed: a malformed or unreadable configured file prevents startup; only an *absent* configuration means the all-defaults policy. The initial explicit deployment entry (`galiprandi/sudoku: 1`, equal to the default, recorded for explicitness) is versioned at [`deploy/reactor-concurrency-policy.json`](../deploy/reactor-concurrency-policy.json) as reference data — copy it outside the repository and edit it there. The repository-owned fixture policy used by offline tests is `tests/fixtures/reactor-concurrency-policy.fixture.json`; never use fixture data for operations.
+
+Deferred releases are visible without guessing: `reactor-cli status` rows carry `deferred`, `deferred_reason`, `deferred_position`, `concurrency_limit`, and `active_chains`, plus a `deferred_count` summary; the running service logs `release-deferred-concurrency` lines with the same fields. Deferral is transient and non-terminal — when an active chain for the same repository becomes terminal (merged, gatekeeper `not-buildable` verdict, or operator cancellation), the next evaluation pass releases the deferred chain in first-come-first-served original intake fact order.
+
 ### Provisioner
 
 ```sh

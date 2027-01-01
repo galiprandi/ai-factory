@@ -351,7 +351,11 @@ class AssetRegistryTest(unittest.TestCase):
         self.assertEqual("ai-factory-reactor", asset.image_name)
         self.assertEqual(("topic", "bootstrap_servers"), asset.required_config)
         self.assertEqual(
-            {"topic": "AI_FACTORY_REACTOR_TOPIC", "bootstrap_servers": "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"},
+            {
+                "topic": "AI_FACTORY_REACTOR_TOPIC",
+                "bootstrap_servers": "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS",
+                "concurrency_policy_file": "AI_FACTORY_REACTOR_CONCURRENCY_POLICY_FILE",
+            },
             asset.config_env_mapping,
         )
 
