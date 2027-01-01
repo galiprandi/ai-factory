@@ -45,6 +45,7 @@ from ai_factory_events.cancellation import (
 from ai_factory_events.consumption import replay_events
 from ai_factory_events.errors import EventPublishError, EventValidationError
 from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC, SMOKE_TOPIC
+from ai_factory_runtime.concurrency_policy import repository_limit
 
 INTAKE_SUBMITTED = "ai_factory.intake.submitted.v1"
 REACTOR_WORK_REGISTERED = "ai_factory.reactor.work_registered.v1"
@@ -148,6 +149,8 @@ class RegistrationState:
     satisfied_triggers: frozenset[str] = frozenset()
     satisfying_trigger_events: tuple[str, ...] = ()
     cancellation_event: dict[str, Any] | None = None
+    chain_terminal: bool = False
+    chain_terminal_evidence: str | None = None
 
     @property
     def registration_id(self) -> str:
@@ -162,6 +165,8 @@ class RegistrationState:
         if self.rejected_event is not None or not self.evaluation.accepted:
             return "rejected"
         if self.release_event is not None:
+            if self.chain_terminal:
+                return "terminal"
             return "released"
         if self.cancellation_event is not None:
             return "cancelled"
@@ -420,6 +425,123 @@ def terminal_merge_satisfactions(
     return satisfied
 
 
+INTAKE_VERDICT_RECORDED_TYPE = "ai_factory.intake.verdict_recorded.v1"
+CANCELLATION_APPLIED_V2_TYPE = "ai_factory.work_cancellation.applied.v2"
+CANCELLATION_APPLIED_TYPES = frozenset({CANCELLATION_APPLIED_TYPE, CANCELLATION_APPLIED_V2_TYPE})
+
+
+def released_chain_terminalities(
+    documents: list[dict[str, Any]],
+    states: dict[str, RegistrationState],
+) -> dict[str, tuple[bool, str | None]]:
+    """Derive per-registration active-chain terminality purely from bus facts.
+
+    The active-chain concurrency definition of terminal is exactly: merged,
+    rejected-terminal, or cancelled. Derived per released registration:
+
+    - merged: a terminal ``merge.completed`` fact in the registration's own
+      causal chain (the same correlation walk that satisfies dependencies);
+    - rejected-terminal: the gatekeeper recorded a ``not-buildable`` verdict
+      for the intake submission that released this registration — the chain
+      died at intake and can never produce a merge;
+    - cancelled: the operator cancelled the registration itself, or a
+      ``work_cancellation.applied`` fact records the machinery honoring the
+      withdrawal at any boundary for this registration's work identifiers
+      (unreleased registrations keep cancellation terminality through the
+      registration-keyed projection entry; this function covers released
+      chains whose cancellation targets the intake/chain work id).
+
+    ``uncertain`` verdicts are deliberately not terminal: the chain is still
+    live at the gatekeeper boundary awaiting judgment or human resolution.
+    Escalated chains are not terminal either: they may still complete.
+    """
+
+    terminal: dict[str, tuple[bool, str | None]] = {}
+    merge_satisfaction = terminal_merge_satisfactions(documents)
+    cancellations = collect_cancellations(documents)
+
+    # Map cancellation work ids to their applied facts (any boundary).
+    applied_by_work_id: dict[str, dict[str, Any]] = {}
+    for document in documents:
+        if not isinstance(document, dict) or document.get("type") not in CANCELLATION_APPLIED_TYPES:
+            continue
+        data = document.get("data") if isinstance(document.get("data"), dict) else {}
+        work_id = data.get("work_id")
+        if isinstance(work_id, str) and _is_uuid(work_id):
+            canonical = normalize_event_id(work_id)
+            applied_by_work_id.setdefault(canonical, document)
+
+    for registration_id, state in states.items():
+        if state.release_event is None:
+            continue
+        evidence: str | None = None
+        satisfaction = merge_satisfaction.get(registration_id)
+        if satisfaction is not None:
+            evidence = f"merge.completed:{satisfaction[0]}"
+        if evidence is None:
+            release_id = state.release_event.get("id")
+            if isinstance(release_id, str) and _is_uuid(release_id):
+                canonical_release = normalize_event_id(release_id)
+                for document in documents:
+                    if not isinstance(document, dict):
+                        continue
+                    causation = document.get("causationid")
+                    if not isinstance(causation, str) or not same_event_id(causation, canonical_release):
+                        continue
+                    if document.get("type") != INTAKE_SUBMITTED:
+                        continue
+                    intake_id = document.get("id")
+                    if not isinstance(intake_id, str) or not _is_uuid(intake_id):
+                        continue
+                    canonical_intake = normalize_event_id(intake_id)
+                    # Rejected-terminal: gatekeeper not-buildable verdict.
+                    for verdict in documents:
+                        if not isinstance(verdict, dict):
+                            continue
+                        if verdict.get("type") != INTAKE_VERDICT_RECORDED_TYPE:
+                            continue
+                        verdict_causation = verdict.get("causationid")
+                        if not isinstance(verdict_causation, str) or not same_event_id(
+                            verdict_causation, canonical_intake
+                        ):
+                            continue
+                        data = verdict.get("data") if isinstance(verdict.get("data"), dict) else {}
+                        if data.get("verdict") == "not-buildable":
+                            evidence = f"intake.verdict_recorded:not-buildable:{verdict.get('id')}"
+                            break
+                    # Cancelled: cancellation of the intake/chain work id with
+                    # machinery-applied evidence, or a machinery applied fact
+                    # keyed to the intake or correlation root.
+                    if evidence is None:
+                        if canonical_intake in applied_by_work_id:
+                            evidence = (
+                                "work_cancellation.applied:"
+                                f"{applied_by_work_id[canonical_intake].get('id')}"
+                            )
+                        elif registration_id in applied_by_work_id:
+                            evidence = (
+                                "work_cancellation.applied:"
+                                f"{applied_by_work_id[registration_id].get('id')}"
+                            )
+                        elif canonical_intake in cancellations:
+                            # Operator cancellation fact exists; the machinery
+                            # honors it at chain boundaries. Because the chain
+                            # can never legitimately advance past cancellation,
+                            # the withdrawal itself is terminal evidence for
+                            # slot accounting even before the applied fact is
+                            # visible; the applied fact remains the stronger
+                            # witness and is preferred when present.
+                            evidence = (
+                                "work_cancellation.requested:"
+                                f"{cancellations[canonical_intake].get('id')}"
+                            )
+                    break
+        if evidence is None and registration_id in cancellations:
+            evidence = f"work_cancellation.requested:{cancellations[registration_id].get('id')}"
+        terminal[registration_id] = (evidence is not None, evidence)
+    return terminal
+
+
 def build_projection(documents: list[dict[str, Any]]) -> dict[str, RegistrationState]:
     """Rebuild the deterministic Reactor projection from ordered bus facts.
 
@@ -520,11 +642,123 @@ def build_projection(documents: list[dict[str, Any]]) -> dict[str, RegistrationS
             cancellation_event=cancellations.get(registration_id),
         )
         states[registration_id] = state
+
+    # Active-chain concurrency terminality: fold merge completion, gatekeeper
+    # rejected-terminal verdicts, and cancellation evidence into the released
+    # registrations' rows. Purely bus-derived, same rebuildable-cache rules.
+    for registration_id, (is_terminal, evidence) in released_chain_terminalities(
+        ordered, states
+    ).items():
+        if not is_terminal:
+            continue
+        state = states[registration_id]
+        states[registration_id] = type(state)(
+            registration=state.registration,
+            evaluation=state.evaluation,
+            accepted_event=state.accepted_event,
+            rejected_event=state.rejected_event,
+            release_event=state.release_event,
+            satisfied_triggers=state.satisfied_triggers,
+            satisfying_trigger_events=state.satisfying_trigger_events,
+            cancellation_event=state.cancellation_event,
+            chain_terminal=is_terminal,
+            chain_terminal_evidence=evidence,
+        )
     return states
 
 
-def select_release_plans(states: dict[str, RegistrationState]) -> list[ReleasePlan]:
-    """Select accepted unreleased registrations whose conjunctive triggers are all satisfied."""
+def registration_target_repository(state: RegistrationState) -> str | None:
+    payload = state.registration.get("data") if isinstance(state.registration.get("data"), dict) else {}
+    repository = payload.get("target_repository")
+    return repository if isinstance(repository, str) else None
+
+
+def count_active_chains(
+    states: dict[str, RegistrationState], target_repository: str
+) -> int:
+    """Count released-not-terminal chains against one target repository.
+
+    An active chain is one whose work is released but not yet terminal — not
+    merged, not rejected-terminal, not cancelled. Rejected registrations are
+    never active (they never released); unreleased registrations are never
+    active either.
+    """
+
+    count = 0
+    for state in states.values():
+        if state.release_event is None or state.chain_terminal:
+            continue
+        if registration_target_repository(state) == target_repository:
+            count += 1
+    return count
+
+
+def apply_concurrency_gating(
+    states: dict[str, RegistrationState],
+    plans: list[ReleasePlan],
+    policy: dict[str, int],
+) -> list[ReleasePlan]:
+    """Filter release plans through the per-target-repository active-chain limit.
+
+    A plan is deferred — not rejected — when releasing it would exceed the
+    configured limit for its target repository. Deferral is naturally
+    reversible: the registration simply stays absent from the plan list, so
+    the next evaluation (triggered by any new bus fact) reconsiders it as soon
+    as an active chain for the same repository becomes terminal. Within one
+    evaluation pass the slot accounting is conservative: multiple simulta-
+    neously due plans for the same repository are counted against the same
+    limit in first-come-first-served intake-fact order, so the limit is never
+    exceeded even when several slots would open at once.
+    """
+
+    if not plans:
+        return plans
+
+    def intake_order_key(plan: ReleasePlan) -> tuple[str, str]:
+        # First-come-first-served by original intake fact time. The
+        # registration event is the original intake fact of the deferred
+        # chain; ordering falls back to registration id for exact ties so the
+        # comparison is total and deterministic.
+        time_value = plan.state.registration.get("time")
+        return (str(time_value or ""), plan.state.registration_id)
+
+    ordered_plans = sorted(plans, key=intake_order_key)
+    active_counts: dict[str, int] = {}
+    for state in states.values():
+        if state.release_event is None or state.chain_terminal:
+            continue
+        repository = registration_target_repository(state)
+        if repository is not None:
+            active_counts[repository] = active_counts.get(repository, 0) + 1
+    selected: list[ReleasePlan] = []
+    pending_counts: dict[str, int] = {}
+    for plan in ordered_plans:
+        repository = registration_target_repository(plan.state)
+        if repository is None:
+            selected.append(plan)
+            continue
+        limit = repository_limit(policy, repository)
+        active = active_counts.get(repository, 0)
+        pending = pending_counts.get(repository, 0)
+        if active + pending < limit:
+            selected.append(plan)
+            pending_counts[repository] = pending + 1
+        # Otherwise deferred: the plan is dropped from this evaluation pass
+        # only. No state mutates, no fact is published; the registration
+        # remains accepted, satisfied, and visible as deferred.
+    return selected
+
+
+def select_release_plans(
+    states: dict[str, RegistrationState],
+    policy: dict[str, int] | None = None,
+) -> list[ReleasePlan]:
+    """Select accepted unreleased registrations whose conjunctive triggers are all satisfied.
+
+    Plans surviving dependency selection are additionally filtered through
+    the per-target-repository active-chain concurrency policy (default limit
+    1 for unconfigured repositories) before release.
+    """
 
     plans: list[ReleasePlan] = []
     for key in sorted(states):
@@ -554,7 +788,68 @@ def select_release_plans(states: dict[str, RegistrationState]) -> list[ReleasePl
                     satisfying_trigger_event_ids=state.satisfying_trigger_events,
                 )
             )
-    return plans
+    return apply_concurrency_gating(states, plans, policy or {})
+
+
+def deferred_release_candidates(
+    states: dict[str, RegistrationState],
+    policy: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
+    """Bus-derived rows for registrations whose release is concurrency-deferred.
+
+    A registration is observable as deferred exactly when every dependency
+    trigger is satisfied, it is not cancelled, its acceptance fact exists, it
+    has not been released yet, and the per-target-repository active-chain
+    limit currently has no free slot for it. Deferral never loses, duplicates,
+    or reorders the causal chain: the registration state is untouched and the
+    first-come-first-served position is derived from original intake fact
+    time. Terminal-state verbs are never used for deferred rows — deferral is
+    a transient scheduler condition, not a lifecycle terminal state.
+    """
+
+    effective_policy = policy or {}
+    dependency_ready: list[ReleasePlan] = []
+    for key in sorted(states):
+        state = states[key]
+        if not state.evaluation.accepted or state.evaluation.rule is None:
+            continue
+        if state.release_event is not None or state.cancelled or state.accepted_event is None:
+            continue
+        triggers = state.evaluation.rule.triggers
+        if all(trigger.dependency_work_id in state.satisfied_triggers for trigger in triggers):
+            dependency_ready.append(
+                ReleasePlan(
+                    state=state,
+                    satisfying_trigger_event_ids=state.satisfying_trigger_events,
+                )
+            )
+    released_ids = {plan.state.registration_id for plan in select_release_plans(states, effective_policy)}
+    active_counts: dict[str, int] = {}
+    for state in states.values():
+        if state.release_event is None or state.chain_terminal:
+            continue
+        repository = registration_target_repository(state)
+        if repository is not None:
+            active_counts[repository] = active_counts.get(repository, 0) + 1
+    rows: list[dict[str, Any]] = []
+    for position, plan in enumerate(dependency_ready):
+        if plan.state.registration_id in released_ids:
+            continue
+        state = plan.state
+        repository = registration_target_repository(state)
+        rows.append(
+            {
+                "registration_id": state.registration_id,
+                "target_repository": repository,
+                "concurrency_limit": (
+                    repository_limit(effective_policy, repository) if repository is not None else None
+                ),
+                "active_chains": active_counts.get(repository, 0) if repository is not None else 0,
+                "registered_at": state.registration.get("time"),
+                "deferred_position": position + 1,
+            }
+        )
+    return rows
 
 
 def registration_intake_payload(registration: dict[str, Any]) -> dict[str, Any]:
@@ -659,6 +954,7 @@ class ReactorConfig:
     group_id: str = "ai-factory-reactor"
     poll_seconds: float = 0.5
     start_at_end: bool = False
+    concurrency_policy: dict[str, int] | None = None
 
 
 class Reactor:
@@ -694,6 +990,7 @@ class Reactor:
         self._replay_scanner = replay_scanner
         self._output = output if output is not None else sys.stdout
         self._now = now
+        self._concurrency_policy: dict[str, int] = dict(config.concurrency_policy or {})
         self._documents: list[dict[str, Any]] = []
         self._closed = False
         self._assigned_at_end = False
@@ -1041,8 +1338,18 @@ class Reactor:
                 published_cancellation_record = True
             if published_cancellation_record:
                 continue
-            plans = select_release_plans(states)
+            plans = select_release_plans(states, self._concurrency_policy)
             if not plans:
+                for row in deferred_release_candidates(states, self._concurrency_policy):
+                    self.log(
+                        "release-deferred-concurrency",
+                        registration_id=row["registration_id"],
+                        target_repository=row["target_repository"],
+                        concurrency_limit=row["concurrency_limit"],
+                        active_chains=row["active_chains"],
+                        registered_at=row["registered_at"],
+                        deferred_position=row["deferred_position"],
+                    )
                 return released
             plan = plans[0]
             state = plan.state
@@ -1124,10 +1431,26 @@ class Reactor:
                 pass
 
 
-def operator_projection_rows(documents: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Bus-derived operator visibility rows for registered work."""
+def operator_projection_rows(
+    documents: list[dict[str, Any]],
+    policy: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
+    """Bus-derived operator visibility rows for registered work.
+
+    Deferral observability: rows for dependency-satisfied registrations whose
+    release is currently deferred by the per-target-repository active-chain
+    concurrency limit carry ``deferred`` fields. The ``status`` string is
+    deliberately unchanged for those rows (``held``) because deferral is a
+    transient scheduler condition, not a lifecycle state; the dedicated
+    ``deferred``/``deferred_reason``/``deferred_position`` keys make it
+    queryable without overloading terminal vocabulary.
+    """
 
     states = build_projection(documents)
+    deferred_rows = {
+        row["registration_id"]: row
+        for row in deferred_release_candidates(states, policy)
+    }
     rows: list[dict[str, Any]] = []
     for key in sorted(states):
         state = states[key]
@@ -1173,6 +1496,31 @@ def operator_projection_rows(documents: list[dict[str, Any]]) -> list[dict[str, 
                     else None
                 ),
                 "intake_submission_event_id": intake_event_id,
+                "chain_terminal": state.chain_terminal if release is not None else None,
+                "chain_terminal_evidence": (
+                    state.chain_terminal_evidence if release is not None else None
+                ),
+                "deferred": state.registration_id in deferred_rows,
+                "deferred_reason": (
+                    "active-chain-concurrency-limit"
+                    if state.registration_id in deferred_rows
+                    else None
+                ),
+                "deferred_position": (
+                    deferred_rows[state.registration_id]["deferred_position"]
+                    if state.registration_id in deferred_rows
+                    else None
+                ),
+                "concurrency_limit": (
+                    deferred_rows[state.registration_id]["concurrency_limit"]
+                    if state.registration_id in deferred_rows
+                    else None
+                ),
+                "active_chains": (
+                    deferred_rows[state.registration_id]["active_chains"]
+                    if state.registration_id in deferred_rows
+                    else None
+                ),
             }
         )
     return rows

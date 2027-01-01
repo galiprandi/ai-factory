@@ -296,7 +296,13 @@ class ProjectionTest(unittest.TestCase):
         key_b = str(uuid.UUID(reg_b["id"]))
         state_b = states[key_b]
         self.assertIn(str(uuid.UUID(reg_a["id"])), state_b.satisfied_triggers)
-        plans_b = [p for p in select_release_plans(states) if p.state.registration_id == key_b]
+        # Dependency-semantics focus: explicit parallel policy so the MP-38+
+        # per-repository active-chain concurrency limit (default 1) does not
+        # defer one of the two same-repository candidates.
+        parallel_policy = {"example/repository": 10}
+        plans_b = [
+            p for p in select_release_plans(states, parallel_policy) if p.state.registration_id == key_b
+        ]
         self.assertEqual(1, len(plans_b))
         self.assertIn(merge_a["id"], plans_b[0].satisfying_trigger_event_ids)
 
@@ -317,7 +323,12 @@ class ProjectionTest(unittest.TestCase):
             frozenset({str(uuid.UUID(reg_a["id"])), str(uuid.UUID(reg_b["id"]))}),
             state_c.satisfied_triggers,
         )
-        plans_c = [p for p in select_release_plans(states) if p.state.registration_id == key_c]
+        # Dependency-semantics focus: explicit parallel policy so the active-
+        # chain concurrency limit does not defer same-repository candidates.
+        parallel_policy = {"example/repository": 10}
+        plans_c = [
+            p for p in select_release_plans(states, parallel_policy) if p.state.registration_id == key_c
+        ]
         self.assertEqual(1, len(plans_c))
         self.assertEqual(2, len(plans_c[0].satisfying_trigger_event_ids))
 
