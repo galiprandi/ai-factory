@@ -1,0 +1,63 @@
+{
+ "command": "chains list",
+ "data": {
+  "chain_count": 6937,
+  "chains": [
+   {
+    "correlation_id": "023d6d12-9523-4bff-b642-05166b728a86",
+    "event_count": 1,
+    "event_types": [
+     "ai_factory.liveness.heartbeat.v1"
+    ],
+    "first_time": "2027-01-01T13:36:16.734471Z",
+    "last_time": "2027-01-01T13:36:16.734471Z",
+    "state": "in-flight"
+   },
+   {
+    "correlation_id": "f1a153e1-8e5b-4786-809b-bde082c9ba65",
+    "event_count": 2,
+    "event_types": [
+     "ai_factory.human_intervention.requested.v1",
+     "ai_factory.human_intervention.resolved.v1"
+    ],
+    "first_time": "2027-01-01T13:35:43.956796Z",
+    "last_time": "2027-01-01T13:35:58.961413Z",
+    "state": "in-flight"
+   },
+   {
+    "correlation_id": "aa9d5cff-a384-464d-b2ce-b3b3b17f3df2",
+    "event_count": 1,
+    "event_types": [
+     "ai_factory.liveness.heartbeat.v1"
+    ],
+    "first_time": "2027-01-01T13:35:44.043431Z",
+    "last_time": "2027-01-01T13:35:44.043431Z",
+    "state": "in-flight"
+   },
+   {
+    "correlation_id": "105463ea-e55c-4021-bc25-e0b098b95d93",
+    "event_count": 1,
+    "event_types": [
+     "ai_factory.liveness.heartbeat.v1"
+    ],
+    "first_time": "2027-01-01T13:33:43.529233Z",
+    "last_time": "2027-01-01T13:33:43.529233Z",
+    "state": "in-flight"
+   },
+   {
+    "correlation_id": "756c67b0-c0cd-4ca5-a478-eb5976343445",
+    "event_count": 1,
+    "event_types": [
+     "ai_factory.liveness.heartbeat.v1"
+    ],
+    "first_time": "2027-01-01T13:33:10.670701Z",
+    "last_time": "2027-01-01T13:33:10.670701Z",
+    "state": "in-flight"
+   }
+  ],
+  "_note": "sampled: 5 of 6937 chains retained in evidence; full output was verified live"
+ },
+ "error": null,
+ "schema_version": 1,
+ "status": "ok"
+}

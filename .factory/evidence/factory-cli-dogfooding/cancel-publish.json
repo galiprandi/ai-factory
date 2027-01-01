@@ -1,0 +1,26 @@
+{
+  "command": "cancel",
+  "data": {
+    "delivery": {
+      "offset": 7532,
+      "partition": 0,
+      "topic": "ai-factory.events.v1"
+    },
+    "dry_run": false,
+    "event": {
+      "actor": "urn:ai-factory:actor:operator.human",
+      "causationid": null,
+      "correlationid": "308cba37-c9e3-4f2f-9b5b-08dd402031f9",
+      "id": "308cba37-c9e3-4f2f-9b5b-08dd402031f9",
+      "type": "ai_factory.work_cancellation.requested.v1"
+    },
+    "published": true,
+    "validation": {
+      "failure_count": 0,
+      "status": "valid"
+    }
+  },
+  "error": null,
+  "schema_version": 1,
+  "status": "ok"
+}
