@@ -133,6 +133,7 @@ MERGE_COMPLETED_V1 = "ai_factory.merge.completed.v1"
 IMPLEMENTATION_COMPLETED_V2 = "ai_factory.implementation.completed.v2"
 AUDIT_COMPLETED_V2 = "ai_factory.audit.completed.v2"
 MERGE_COMPLETED_V2 = "ai_factory.merge.completed.v2"
+MERGE_RECONCILIATION_RECORDED = "ai_factory.merge.reconciliation_recorded.v1"
 # MP-24 emission contract: newly produced completion facts use the additive
 # v2 payload contract so raw ACP session metadata has a versioned home.  v1
 # remains accepted everywhere for historical and externally produced facts.

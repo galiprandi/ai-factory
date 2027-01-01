@@ -355,7 +355,23 @@ class MergerConflictLifecycleTest(unittest.TestCase):
         # default fixture is a CONFLICTED mechanical merge: the genuinely
         # semantic case that routes into the builder correction loop unchanged.
         if reconciliation is None:
-            reconciliation = {"outcome": "conflict", "merge": {"detail": "fixture: mechanical merge conflicted"}}
+            # MP-39 vocabulary: a conflicted mechanical merge is classified
+            # semantic — the genuinely semantic case routing into the builder
+            # correction loop unchanged.
+            reconciliation = {
+                "outcome": "semantic-conflict",
+                "semantic_hunks": [
+                    {
+                        "path": "README.md",
+                        "index": 0,
+                        "reason": "fixture: same-region opposing edits",
+                        "ours": ["delivery rewrite"],
+                        "base": ["seed"],
+                        "theirs": ["baseline rewrite"],
+                    }
+                ],
+                "merge": {"detail": "fixture: mechanical merge conflicted"},
+            }
         merge_kwargs = (
             {"side_effect": merge_pr_side_effect}
             if merge_pr_side_effect is not None
@@ -1014,7 +1030,17 @@ class MechanicalReconciliationLifecycleTest(unittest.TestCase):
                 unittest.mock.patch(
                     "ai_factory_runtime.dispatcher.attempt_mechanical_reconciliation",
                     return_value={
-                        "outcome": "conflict",
+                        "outcome": "semantic-conflict",
+                        "semantic_hunks": [
+                            {
+                                "path": "README.md",
+                                "index": 0,
+                                "reason": "conflict hunk has a non-empty base region",
+                                "ours": ["delivery rewrite"],
+                                "base": ["seed"],
+                                "theirs": ["baseline rewrite"],
+                            }
+                        ],
                         "merge": {"detail": "CONFLICT (content): merge conflict in README.md"},
                     },
                 ),

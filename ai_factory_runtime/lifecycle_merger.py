@@ -215,6 +215,17 @@ def run_merger_lifecycle(
         """
 
         if implementation_count < max_implementation_runs:
+            # MP-39: the reconciliation facts travel inside the correction
+            # findings so the corrector knows EXACTLY which hunks the
+            # deterministic reconciler classified as semantic (or why the
+            # verified reconciliation did not happen). Rendering is
+            # deterministic and evidence-only — no semantic resolution
+            # advice, just the machine facts.
+            from ai_factory_runtime.merger import render_reconciliation_evidence_section
+
+            reconciliation_section = render_reconciliation_evidence_section(evidence)
+            if reconciliation_section:
+                findings = findings + "\n\n" + reconciliation_section
             correction = {
                 "findings": findings,
                 "feedback_kind": "merge-conflict",
@@ -357,6 +368,61 @@ def run_merger_lifecycle(
         only the builder can resolve).
         """
 
+        def publish_reconciliation_fact(
+            *,
+            classification: str,
+            outcome: str,
+            summary: str,
+            extra_data: dict[str, Any] | None = None,
+        ) -> dict[str, Any] | None:
+            """Publish the truthful causal reconciliation fact for this attempt.
+
+            Contract-validated, causally rooted in the triggering audit pass
+            of this arbitration cycle. Publication failure is loud bus
+            infrastructure failure in the log but never blocks the merge
+            path: the fact is observability, and the correction/merge
+            machinery itself stays deterministic. The reconciliation receipt
+            still travels in the dispatcher-local record either way.
+            """
+
+            data: dict[str, Any] = {
+                "repository": repository,
+                "branch": branch,
+                "base_branch": base_branch,
+                "audited_commit": commit,
+                "classification": classification,
+                "outcome": outcome,
+                "summary": summary,
+            }
+            if extra_data:
+                data.update(extra_data)
+            fact = construct_event(
+                type=MERGE_RECONCILIATION_RECORDED,
+                source=DISPATCHER_SOURCE,
+                actor=DISPATCHER_ACTOR,
+                caused_by=triggering_event,
+                subject=f"merge-reconciliation/{implementation_event['id']}",
+                data=data,
+            )
+            try:
+                dispatcher._publish_and_observe(fact)
+            except Exception as error:
+                dispatcher.log(
+                    "merger-reconciliation-fact-publication-failed",
+                    triggering_event_id=event_key,
+                    error=f"{type(error).__name__}: {error}",
+                    outcome=outcome,
+                )
+                return None
+            dispatcher.log(
+                "merger-reconciliation-fact-published",
+                triggering_event_id=event_key,
+                reconciliation_fact_id=fact["id"],
+                classification=classification,
+                outcome=outcome,
+            )
+            return fact
+
         try:
             reconciliation = attempt_mechanical_reconciliation(
                 repository=repository,
@@ -379,20 +445,101 @@ def run_merger_lifecycle(
                 branch=branch,
                 base_branch=base_branch,
             )
+            publish_reconciliation_fact(
+                classification="unclassifiable",
+                outcome="machinery-failed",
+                summary=(
+                    "The deterministic mechanical reconciliation machinery itself failed "
+                    f"(transport/mechanical error: {str(error)[:600]}); nothing was mutated, "
+                    "the failure is ambiguity and degrades to bounded re-verification."
+                ),
+            )
             return ("terminal", (success_result(extra_fields=log_extra), {
                 "merger_outcome": "recheck",
                 "reason": f"mechanical-reconciliation-failed: {error}",
                 "commit": commit,
             }), None)
         outcome = str(reconciliation.get("outcome"))
-        if outcome == "conflict":
+        if outcome == "semantic-conflict":
+            semantic_hunks = list(reconciliation.get("semantic_hunks", []))
             dispatcher.log(
                 "merger-mechanical-reconciliation-conflicted",
                 triggering_event_id=event_key,
                 commit=commit,
                 branch=branch,
                 base_branch=base_branch,
-                detail=str(reconciliation.get("merge", {}).get("detail", ""))[:400],
+                semantic_hunk_count=len(semantic_hunks),
+                detail=str(reconciliation.get("detail", ""))[:400],
+            )
+            publish_reconciliation_fact(
+                classification="semantic",
+                outcome="semantic-conflict",
+                summary=(
+                    "The deterministic mechanical reconciliation classified the merge conflict as "
+                    f"SEMANTIC: {len(semantic_hunks)} conflicted hunk(s) fall outside the explicit "
+                    "mechanically-resolvable definition (same-region overlapping edits or non-textual "
+                    "conflicts). Nothing was mutated; the conflict routes into the agent correction "
+                    "loop with the exact semantic-hunk evidence attached."
+                ),
+                extra_data={
+                    "semantic_hunks": semantic_hunks[:50],
+                    **(
+                        {"base_tip_sha": str(reconciliation["base_tip_sha"])}
+                        if reconciliation.get("base_tip_sha")
+                        else {}
+                    ),
+                },
+            )
+            return ("correction", None, reconciliation)
+        if outcome == "verification-failed":
+            # Truthful facts: the reconciled tree failed the repository
+            # validation gate, so the reconciliation DID NOT happen — nothing
+            # was pushed, the branch is untouched. The failure is mechanical
+            # evidence the correction loop consumes.
+            dispatcher.log(
+                "merger-mechanical-reconciliation-verification-failed",
+                triggering_event_id=event_key,
+                commit=commit,
+                branch=branch,
+                base_branch=base_branch,
+                error=str(reconciliation.get("verification_error", ""))[:400],
+            )
+            publish_reconciliation_fact(
+                classification=str(reconciliation.get("conflict_classification", "clean")),
+                outcome="verification-failed",
+                summary=(
+                    "The deterministic mechanical reconciliation produced a merged tree but the tree "
+                    "FAILED the repository validation gate before any push; the reconciliation did not "
+                    "happen and the delivery branch is untouched. Verification evidence: "
+                    f"{str(reconciliation.get('verification_error', ''))[:600]}"
+                ),
+                extra_data={
+                    "verification_error": str(reconciliation.get("verification_error", ""))[:4000],
+                    **(
+                        {"base_tip_sha": str(reconciliation["base_tip_sha"])}
+                        if reconciliation.get("base_tip_sha")
+                        else {}
+                    ),
+                },
+            )
+            return ("correction", None, reconciliation)
+        if outcome == "unresolvable":
+            dispatcher.log(
+                "merger-mechanical-reconciliation-unresolvable",
+                triggering_event_id=event_key,
+                commit=commit,
+                branch=branch,
+                base_branch=base_branch,
+            )
+            publish_reconciliation_fact(
+                classification=str(reconciliation.get("conflict_classification", "mechanical")),
+                outcome="unresolvable",
+                summary=(
+                    "The deterministic mechanical classification resolved every conflict hunk but the "
+                    "resolution application could not produce a clean tree (leftover conflict markers or "
+                    "drifted hunk content); the reconciliation did not happen, nothing was pushed."
+                ),
+                extra_data={"detail": str(reconciliation.get("detail", ""))[:1500]},
             )
             return ("correction", None, reconciliation)
         if outcome == "already-current":
@@ -407,6 +554,15 @@ def run_merger_lifecycle(
                 commit=commit,
                 branch=branch,
                 base_branch=base_branch,
+            )
+            publish_reconciliation_fact(
+                classification="already-current",
+                outcome="already-current",
+                summary=(
+                    "The deterministic mechanical reconciliation found the delivery branch already "
+                    "integrates the current base-branch tip; no staleness existed that a mechanical "
+                    "merge could repair, nothing was mutated."
+                ),
             )
             return ("terminal", (success_result(extra_fields=log_extra), {
                 "merger_outcome": "recheck",
@@ -429,6 +585,43 @@ def run_merger_lifecycle(
             reconciled_head=new_head,
             branch=branch,
             base_branch=base_branch,
+        )
+        publish_reconciliation_fact(
+            classification=str(reconciliation.get("conflict_classification", "clean")),
+            outcome="reconciled",
+            summary=(
+                "The deterministic mechanical reconciliation merged the current base branch into the "
+                "stale delivery branch, the merged tree PASSED the repository validation gate before "
+                "pushing, and the verified reconciled branch was pushed as one ordinary forward merge "
+                "commit — no agent involvement, no history rewriting, no correction budget consumed."
+            ),
+            extra_data={
+                "reconciled_head": new_head,
+                **(
+                    {"base_tip_sha": str(reconciliation["base_tip_sha"])}
+                    if reconciliation.get("base_tip_sha")
+                    else {}
+                ),
+                **(
+                    {"resolutions": reconciliation["resolutions"][:50]}
+                    if reconciliation.get("resolutions")
+                    else {}
+                ),
+                **(
+                    {"verification": {
+                        "validated": bool(reconciliation["verification"].get("validated")),
+                        "command": str(reconciliation["verification"].get("command", "unknown")),
+                        "exit_code": int(reconciliation["verification"].get("exit_code", 0)),
+                        **(
+                            {"output_tail": str(reconciliation["verification"].get("output_tail", ""))[-1500:]}
+                            if reconciliation["verification"].get("output_tail")
+                            else {}
+                        ),
+                    }}
+                    if reconciliation.get("verification")
+                    else {}
+                ),
+            },
         )
         try:
             fresh_report = read_check_states(repo=repository, commit=new_head, secret=secret)
@@ -699,6 +892,28 @@ def run_merger_lifecycle(
                     "the delivery branch no longer integrates with the base branch"
                 ),
             }
+            # MP-39: the reconciliation facts travel WITH the correction so
+            # the corrector knows exactly which hunks are semantic — never
+            # re-deriving, never guessing. The mechanical reconciliation
+            # receipt (third tuple element) carries the exact semantic-hunk
+            # evidence when the deterministic classification rejected the
+            # merge as semantic, or the verification failure evidence when
+            # the reconciled tree did not pass the gate.
+            reconciliation_receipt = reconciliation_step[2] if reconciliation_step is not None else None
+            if isinstance(reconciliation_receipt, dict):
+                if reconciliation_receipt.get("semantic_hunks"):
+                    conflict_evidence["reconciliation_semantic_hunks"] = reconciliation_receipt["semantic_hunks"]
+                    conflict_evidence["reconciliation_outcome"] = str(reconciliation_receipt.get("outcome", ""))
+                elif reconciliation_receipt.get("outcome") == "verification-failed":
+                    conflict_evidence["reconciliation_outcome"] = "verification-failed"
+                    conflict_evidence["reconciliation_verification_error"] = str(
+                        reconciliation_receipt.get("verification_error", "")
+                    )[:2000]
+                elif reconciliation_receipt.get("outcome") == "unresolvable":
+                    conflict_evidence["reconciliation_outcome"] = "unresolvable"
+                    conflict_evidence["reconciliation_detail"] = str(
+                        reconciliation_receipt.get("detail", "")
+                    )[:1000]
         if conflict_evidence is not None:
             dispatcher.log(
                 "merger-merge-conflict-classified",
@@ -1182,6 +1397,21 @@ def run_merger_lifecycle(
                 # fall through to the shared merge-completion publication below
                 # with ``merge`` bound and the pinned head recorded.
             else:
+                merge_time_receipt = reconciliation_step[2] if reconciliation_step is not None else None
+                if isinstance(merge_time_receipt, dict):
+                    if merge_time_receipt.get("semantic_hunks"):
+                        conflict_evidence["reconciliation_semantic_hunks"] = merge_time_receipt["semantic_hunks"]
+                        conflict_evidence["reconciliation_outcome"] = str(merge_time_receipt.get("outcome", ""))
+                    elif merge_time_receipt.get("outcome") == "verification-failed":
+                        conflict_evidence["reconciliation_outcome"] = "verification-failed"
+                        conflict_evidence["reconciliation_verification_error"] = str(
+                            merge_time_receipt.get("verification_error", "")
+                        )[:2000]
+                    elif merge_time_receipt.get("outcome") == "unresolvable":
+                        conflict_evidence["reconciliation_outcome"] = "unresolvable"
+                        conflict_evidence["reconciliation_detail"] = str(
+                            merge_time_receipt.get("detail", "")
+                        )[:1000]
                 return conflict_correction_outcome(
                 result=result,
                 findings=render_merge_conflict_findings(
