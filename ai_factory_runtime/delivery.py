@@ -32,11 +32,14 @@ from ai_factory_github import (
     PatSecret,
     count_commits,
     current_merge_base,
+    fetch_remote_refs,
     inspect_diff,
     open_pr,
     prepare_workdir,
     push_branch,
+    ref_commit_sha,
     scan_workdir_for_credentials,
+    try_merge_ref,
 )
 from ai_factory_runtime.catalog import ActorEntry
 from ai_factory_runtime.routing import RoutingConfig, parse_routing_block
@@ -381,6 +384,128 @@ def finalize_delivery(
     }
     mark("delivery-finalized", delivery=receipt)
     return receipt
+
+
+def attempt_mechanical_reconciliation(
+    *,
+    repository: str,
+    branch: str,
+    base_branch: str,
+    workdir_root: Path,
+    job_id: str,
+    secret: PatSecret,
+) -> dict[str, Any]:
+    """Attempt a purely mechanical reconciliation of a stale delivery branch.
+
+    When the merger finds a classified merge conflict, the delivery branch's
+    base may simply differ from the current base-branch tip because sibling
+    chains merged meanwhile — pure branch aging, not a semantic collision.
+    This function is the deterministic reconciliation step: no agent
+    involvement, no history rewriting (never a rebase, never an amend, never
+    a force push). It clones the delivery branch into a fresh ephemeral
+    workdir, refreshes the remote refs through the credentialed boundary, and
+    when the branch's merge-base with the base branch differs from the
+    current base tip it merges ``origin/<base_branch>`` into the branch as an
+    ordinary merge commit.
+
+    Outcomes (machine-readable receipt ``outcome`` field):
+
+    - ``reconciled``: the merge applied cleanly; the updated branch is
+      pushed through the ordinary policy-checked push path at its new head.
+    - ``already-current``: the branch already integrates the current base
+      tip; nothing needed pushing.
+    - ``conflict``: the mechanical merge stopped on conflicts; the workdir
+      is destroyed and the caller routes into the builder correction loop
+      unchanged. Nothing is pushed.
+    - ``transport-failed``/any exception: no semantic meaning; the caller
+      treats it as a transient failure, never as a conflict.
+
+    The function never merges the pull request, never touches the base
+    branch, and never mutates any history: the only mutation is ordinary
+    forward-only commits on the delivery branch plus a non-forced push.
+    """
+
+    workdir = Path(workdir_root) / f"{job_id}-mechanical-reconciliation"
+    receipt: dict[str, Any] = {
+        "repository": repository,
+        "branch": branch,
+        "base_branch": base_branch,
+    }
+    prepare = prepare_workdir(
+        repo=repository,
+        workdir=workdir,
+        actor_name="ai-factory-mechanical-reconciliation",
+        actor_email="ai-factory-mechanical-reconciliation@ai-factory.local",
+        secret=secret,
+        checkout_ref=branch,
+    )
+    try:
+        fetch_remote_refs(workdir=workdir, secret=secret)
+        base_ref = f"origin/{base_branch}"
+        base_tip = ref_commit_sha(workdir=workdir, ref=base_ref)
+        if base_tip is None:
+            shutil.rmtree(workdir, ignore_errors=True)
+            raise DeliveryError(
+                f"the base ref {base_ref!r} does not resolve after fetch; reconciliation impossible, failing closed"
+            )
+        merge_base = current_merge_base(workdir=workdir, base_ref=base_ref)
+        receipt["base_tip_sha"] = base_tip
+        receipt["merge_base_sha"] = merge_base
+        receipt["stale"] = merge_base != base_tip
+        if merge_base == base_tip:
+            # The branch already carries the current base tip in its
+            # ancestry: no staleness exists that a mechanical merge could
+            # repair. Whatever GitHub reported is not branch aging.
+            receipt["outcome"] = "already-current"
+            receipt["head_sha"] = ref_commit_sha(workdir=workdir, ref="HEAD")
+            return receipt
+        merge = try_merge_ref(
+            workdir=workdir,
+            merge_ref=base_ref,
+            actor_name="ai-factory-mechanical-reconciliation",
+            actor_email="ai-factory-mechanical-reconciliation@ai-factory.local",
+            message=(
+                f"Merge {base_branch} into {branch}: mechanical branch-aging reconciliation\n\n"
+                "Deterministic reconciliation by the ai-factory merger machinery: the "
+                "delivery branch base differed from the current base-branch tip and the "
+                "integration applied cleanly without conflicts. No agent involvement, no "
+                "history rewriting."
+            ),
+        )
+        receipt["merge"] = merge
+        if merge["outcome"] == "conflict":
+            receipt["outcome"] = "conflict"
+            return receipt
+        if merge["outcome"] == "already-up-to-date":
+            receipt["outcome"] = "already-current"
+            receipt["head_sha"] = str(merge["head_sha"])
+            return receipt
+        # Clean merge: the merge commit itself is factory-authored mechanical
+        # integration work. Push it through the dedicated integration push
+        # path: the agent-diff authorship policy cannot apply to integration
+        # content (it would misclassify already-upstream commits), so the
+        # adapter enforces the mechanical invariants that DO apply — exactly
+        # one factory-authored merge commit, fast-forward-only over the
+        # remote delivery branch tip, denylist intact, never forced.
+        hits = scan_workdir_for_credentials(workdir, secret)
+        if hits:
+            raise DeliveryError(
+                f"credential scan of the reconciliation workdir found token material in {hits}; refusing push, failing closed"
+            )
+        from ai_factory_github.adapter import push_integration_branch
+
+        push = push_integration_branch(
+            workdir=workdir,
+            branch=branch,
+            secret=secret,
+        )
+        receipt["outcome"] = "reconciled"
+        receipt["head_sha"] = str(push["head_sha"])
+        receipt["push"] = push
+        receipt["prepare_receipt"] = {"credential_scan": prepare.get("credential_scan")}
+        return receipt
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 def cleanup_delivery(context: DeliveryContext) -> None:

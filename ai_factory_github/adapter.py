@@ -32,7 +32,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from ai_factory_github.policy import DEFAULT_DENYLIST, evaluate_policy
+from ai_factory_github.policy import DEFAULT_DENYLIST, evaluate_policy, is_denylisted
 from ai_factory_github.secrets import PatSecret, basic_auth_credential
 
 EMPTY_TREE_SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -451,6 +451,132 @@ def inspect_diff(
     }
 
 
+def fetch_remote_refs(
+    *,
+    workdir: Path,
+    secret: PatSecret,
+) -> None:
+    """Refresh ``origin/*`` remote-tracking refs through the credentialed boundary.
+
+    Used by the mechanical reconciliation layer: the ephemeral clone's
+    ``origin/main`` ref ages while sibling chains merge, so a fresh fetch is
+    required before comparing the delivery branch base against the CURRENT
+    base branch tip. Read-only with respect to the remote: ``git fetch``
+    never mutates remote state. Never raises on its own behalf beyond a
+    mechanical transport failure.
+    """
+
+    workdir_p = Path(workdir)
+    remote_url = _run_git(["remote", "get-url", "origin"], cwd=workdir_p).stdout.strip()
+    result = _run_git(
+        ["fetch", "--no-tags", "origin"],
+        cwd=workdir_p,
+        secret=secret if remote_url.startswith("https://") else None,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise AdapterError(
+            f"git fetch failed while refreshing remote refs (exit {result.returncode}): "
+            f"{secret.redact(result.stderr.strip())}"
+        )
+
+
+def ref_commit_sha(*, workdir: Path, ref: str) -> str | None:
+    """Resolve ``ref`` to a commit sha inside the workdir, or None when absent.
+
+    Read-only local inspection. A ref that cannot be resolved is reported as
+    None — the caller decides what absence means; this helper never guesses.
+    """
+
+    workdir_p = Path(workdir)
+    if not (workdir_p / ".git").exists():
+        raise AdapterError(f"{workdir_p} is not a git workdir")
+    result = _run_git(["rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=workdir_p, check=False)
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    return result.stdout.strip()
+
+
+def try_merge_ref(
+    *,
+    workdir: Path,
+    merge_ref: str,
+    actor_name: str,
+    actor_email: str,
+    message: str,
+) -> dict:
+    """Attempt a purely mechanical ``git merge`` of ``merge_ref`` into HEAD.
+
+    No agent involvement, no history rewriting: this is an ordinary merge
+    commit created with the actor identity, never a rebase, never an amend.
+    The caller decides what a clean merge means; this helper only reports the
+    mechanical outcome. On conflict the in-progress merge state is aborted so
+    the workdir is never left in a half-merged state the next step cannot
+    interpret.
+
+    Returns a machine-readable receipt: ``{"outcome": ..., "head_sha": ...,
+    "merge_ref_sha": ..., "detail": ...}`` where outcome is one of
+    ``already-up-to-date``, ``merged-clean``, or ``conflict``.
+    """
+
+    workdir_p = Path(workdir)
+    if not (workdir_p / ".git").exists():
+        raise AdapterError(f"{workdir_p} is not a git workdir")
+    ref_sha = ref_commit_sha(workdir=workdir_p, ref=merge_ref)
+    if ref_sha is None:
+        raise AdapterError(f"merge ref {merge_ref!r} does not resolve to a commit; cannot attempt a mechanical merge")
+    pre_head = _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()
+    # Defensive deterministic input validation on the ref: it is composed
+    # host-side, never agent-controlled, but the merge command line must
+    # never carry option-shaped input.
+    if merge_ref.startswith("-") or ".." in merge_ref or " " in merge_ref:
+        raise AdapterError(f"merge ref {merge_ref!r} has unsupported syntax; refusing to merge")
+    result = _run_git(
+        ["merge", "--no-ff", "-m", message, merge_ref],
+        cwd=workdir_p,
+        check=False,
+    )
+    if result.returncode == 0:
+        post_head = _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()
+        if post_head == pre_head:
+            outcome = "already-up-to-date"
+        else:
+            outcome = "merged-clean"
+        return {
+            "outcome": outcome,
+            "head_sha": post_head,
+            "pre_merge_head_sha": pre_head,
+            "merge_ref_sha": ref_sha,
+            "detail": result.stderr.strip() or result.stdout.strip(),
+        }
+    output = f"{result.stdout}\n{result.stderr}"
+    conflicted = "CONFLICT" in output or "Automatic merge failed" in output
+    if not conflicted:
+        raise AdapterError(
+            f"git merge of {merge_ref!r} failed for a non-conflict reason (exit {result.returncode}): "
+            f"{result.stderr.strip() or result.stdout.strip()}"
+        )
+    # Never leave a half-merged workdir behind: abort restores the pre-merge
+    # head exactly (ordinary working-tree operation, no history rewriting).
+    abort = _run_git(["merge", "--abort"], cwd=workdir_p, check=False)
+    detail_lines = [
+        "git merge stopped on conflicts; the in-progress merge was aborted mechanically",
+        f"merge output: {(result.stdout.strip() or result.stderr.strip())[:1500]}",
+    ]
+    if abort.returncode != 0:
+        raise AdapterError(
+            "git merge conflicted AND the mechanical merge --abort failed "
+            f"(exit {abort.returncode}): {abort.stderr.strip()}; workdir state uncertain"
+        )
+    return {
+        "outcome": "conflict",
+        "head_sha": pre_head,
+        "pre_merge_head_sha": pre_head,
+        "merge_ref_sha": ref_sha,
+        "detail": "\n".join(detail_lines),
+    }
+
+
 def remote_branch_sha(
     *,
     workdir: Path,
@@ -548,6 +674,124 @@ def push_branch(
         "policy_passed": True,
         "remote_reconciled": True,
         "uncertain_push_reconciled": uncertain_reconciled,
+    }
+
+
+def push_integration_branch(
+    *,
+    workdir: Path,
+    branch: str,
+    secret: PatSecret,
+) -> dict:
+    """Push a mechanical integration head — never agent-authored content.
+
+    The deterministic diff policy polices AGENT-authored diffs: authorship,
+    denylist, secret patterns, empty delivery. A mechanical branch-aging
+    reconciliation is different in kind: the pushed head is exactly one
+    factory-authored merge commit on top of content that is already published
+    upstream (the base branch) or already delivered and audited (the delivery
+    branch). Applying the agent-diff authorship rule to it would mechanically
+    misclassify already-upstream commits as foreign actor work — the same
+    defect class MP-29 diff-base finalization corrects on the correction
+    path.
+
+    The mechanical guarantees enforced here instead:
+
+    - the head commit itself is exactly one merge commit authored AND
+      committed by the factory mechanical-reconciliation identity;
+    - the merge commit's first parent is the pre-merge delivery branch head,
+      so the push is always a fast-forward over the remote branch tip —
+      history is never rewritten and the push is never forced;
+    - no denylisted path is touched by the merge commit's own tree delta
+      against its first parent (supply-chain invariant preserved);
+    - the push is reconciled against the remote ref exactly like the
+      ordinary push path.
+    """
+
+    workdir_p = Path(workdir)
+    head = _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()
+    fmt = "%H%x00%P%x00%an%x00%ae%x00%cn%x00%ce"
+    show = _run_git(["show", "-s", f"--format={fmt}", head], cwd=workdir_p)
+    parts = show.stdout.rstrip("\n").split("\x00")
+    if len(parts) < 6:
+        raise AdapterError("cannot read the integration head commit metadata; refusing push, failing closed")
+    parents = parts[1].split()
+    expected_name = "ai-factory-mechanical-reconciliation"
+    expected_email = "ai-factory-mechanical-reconciliation@ai-factory.local"
+    if len(parents) < 2:
+        raise AdapterError(
+            "the integration head is not a merge commit; mechanical reconciliation pushes "
+            "exactly one factory-authored merge commit, refusing to push anything else"
+        )
+    if parts[2] != expected_name or parts[3] != expected_email or parts[4] != expected_name or parts[5] != expected_email:
+        raise AdapterError(
+            "the integration merge commit is not authored and committed by the factory "
+            "mechanical-reconciliation identity; refusing push, failing closed"
+        )
+    first_parent = parents[0]
+    remote_sha = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+    if remote_sha is not None and remote_sha != first_parent:
+        raise AdapterError(
+            f"the remote branch tip {remote_sha[:12] if remote_sha else None} is not the merge commit's first parent "
+            f"{first_parent[:12]}; the integration push would not be a pure fast-forward over the delivery branch, "
+            "refusing rather than rewriting or racing history"
+        )
+    numstat = _run_git(["diff", "--numstat", first_parent, head], cwd=workdir_p)
+    files = _parse_numstat(numstat.stdout)
+    for file_entry in files:
+        matched = is_denylisted(file_entry.get("path", ""), list(DEFAULT_DENYLIST))
+        if matched is not None:
+            raise PolicyViolationError(
+                {
+                    "policy": {
+                        "passed": False,
+                        "violations": [
+                            {
+                                "rule": "denylist_path",
+                                "path": file_entry.get("path", ""),
+                                "denylist_entry": matched,
+                                "detail": "the mechanical integration merge touched a denylisted path",
+                            }
+                        ],
+                    }
+                }
+            )
+    remote_url = _run_git(["remote", "get-url", "origin"], cwd=workdir_p).stdout.strip()
+    refspec = f"HEAD:refs/heads/{branch}"
+    push = _run_git(
+        ["push", "--no-verify", "origin", refspec],
+        cwd=workdir_p,
+        secret=secret if remote_url.startswith("https://") else None,
+        check=False,
+    )
+    uncertain_reconciled = False
+    if push.returncode != 0:
+        remote_after = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+        if remote_after != head:
+            raise AdapterError(
+                "git push of the mechanical integration failed (exit "
+                f"{push.returncode}) and remote reconciliation did not find the expected head "
+                f"(remote={remote_after}): {secret.redact(push.stderr.strip())}"
+            )
+        uncertain_reconciled = True
+    else:
+        remote_after = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+        if remote_after != head:
+            raise AdapterError(
+                f"git push of the mechanical integration reported success but remote reconciliation "
+                f"found {remote_after}, not expected head {head}; delivery state is uncertain"
+            )
+    return {
+        "pushed": True,
+        "branch": branch,
+        "ref": f"refs/heads/{branch}",
+        "head_sha": head,
+        "remote_url": remote_url,
+        "force": False,
+        "policy_passed": True,
+        "remote_reconciled": True,
+        "uncertain_push_reconciled": uncertain_reconciled,
+        "integration_merge": True,
     }
 
 

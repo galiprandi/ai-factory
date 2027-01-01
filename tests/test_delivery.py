@@ -245,6 +245,131 @@ class DeliveryLifecycleTest(unittest.TestCase):
             self.assertEqual(stages[-1], "delivery-finalized")
 
 
+class MechanicalReconciliationTest(unittest.TestCase):
+    """Offline fixture tests for the deterministic branch-aging reconciliation.
+
+    All git transport runs against local bare repositories; the delivery
+    branch is built by hand with the exact aging shapes the merger encounters.
+    """
+
+    def _build_aged_branch(self, root: Path, *, conflicting: bool):
+        """Build the exact branch-aging fixture: delivery branch behind main.
+
+        Returns (fixture, branch_name, delivery_tip_before). When
+        ``conflicting`` is False the upstream advancement touches a disjoint
+        file so the mechanical merge applies cleanly; when True both sides
+        rewrite README.md so the mechanical merge conflicts.
+        """
+
+        fixture = RepoFixture(root)
+        branch = "ai-factory/aged-delivery"
+        work = root / "delivery-work"
+        git(["clone", str(fixture.bare), str(work)])
+        git(["checkout", "-b", branch], cwd=work)
+        (work / "delivery.txt").write_text("delivered work\n")
+        if conflicting:
+            (work / "README.md").write_text("delivery rewrite\n")
+            git(["add", "delivery.txt", "README.md"], cwd=work)
+        else:
+            git(["add", "delivery.txt"], cwd=work)
+        git(["commit", "-m", "delivery work"], cwd=work)
+        git(["push", "origin", branch], cwd=work)
+        delivery_tip = git(["rev-parse", "HEAD"], cwd=work).stdout.strip()
+        # Advance main as a sibling chain merge would.
+        sibling = root / "sibling-work"
+        git(["clone", str(fixture.bare), str(sibling)])
+        if conflicting:
+            (sibling / "README.md").write_text("baseline rewrite\n")
+            git(["add", "README.md"], cwd=sibling)
+        else:
+            (sibling / "sibling.txt").write_text("sibling work\n")
+            git(["add", "sibling.txt"], cwd=sibling)
+        git(["commit", "-m", "sibling chain merged upstream"], cwd=sibling)
+        git(["push", "origin", "main"], cwd=sibling)
+        return fixture, branch, delivery_tip
+
+    def test_clean_mechanical_reconciliation_merges_pushes_and_reports(self):
+        from ai_factory_runtime.delivery import attempt_mechanical_reconciliation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture, branch, delivery_tip = self._build_aged_branch(root, conflicting=False)
+            receipt = attempt_mechanical_reconciliation(
+                repository=str(fixture.bare),
+                branch=branch,
+                base_branch="main",
+                workdir_root=root / "workdirs",
+                job_id="job-recon-1",
+                secret=make_secret(),
+            )
+            self.assertEqual(receipt["outcome"], "reconciled")
+            self.assertTrue(receipt["stale"])
+            new_tip = fixture.ref_sha(f"refs/heads/{branch}")
+            self.assertEqual(new_tip, receipt["head_sha"])
+            self.assertNotEqual(new_tip, delivery_tip, "the reconciled branch moved forward")
+            # No history rewriting: the original delivery commit is still an
+            # ancestor of the new tip, and the base tip is merged in.
+            main_tip = fixture.ref_sha("refs/heads/main")
+            ancestors = git(["rev-list", new_tip], cwd=fixture.bare).stdout
+            self.assertIn(delivery_tip, ancestors)
+            self.assertIn(main_tip, ancestors)
+            self.assertFalse(receipt["push"]["force"], "the reconciliation never force-pushes")
+            # Both contents survive: the delivery work AND the sibling work.
+            show_delivery = git(["show", f"{new_tip}:delivery.txt"], cwd=fixture.bare).stdout
+            show_sibling = git(["show", f"{new_tip}:sibling.txt"], cwd=fixture.bare).stdout
+            self.assertIn("delivered work", show_delivery)
+            self.assertIn("sibling work", show_sibling)
+            # The ephemeral reconciliation workdir is cleaned up.
+            self.assertFalse((root / "workdirs" / "job-recon-1-mechanical-reconciliation").exists())
+
+    def test_conflicting_mechanical_merge_reports_conflict_and_pushes_nothing(self):
+        from ai_factory_runtime.delivery import attempt_mechanical_reconciliation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture, branch, delivery_tip = self._build_aged_branch(root, conflicting=True)
+            receipt = attempt_mechanical_reconciliation(
+                repository=str(fixture.bare),
+                branch=branch,
+                base_branch="main",
+                workdir_root=root / "workdirs",
+                job_id="job-recon-2",
+                secret=make_secret(),
+            )
+            self.assertEqual(receipt["outcome"], "conflict")
+            self.assertIn("conflict", receipt["merge"]["detail"].lower() + receipt["merge"].get("detail", "").lower())
+            # Nothing moved: the remote branch tip is untouched.
+            self.assertEqual(fixture.ref_sha(f"refs/heads/{branch}"), delivery_tip)
+            self.assertFalse((root / "workdirs" / "job-recon-2-mechanical-reconciliation").exists())
+
+    def test_already_current_branch_is_not_rewritten(self):
+        from ai_factory_runtime.delivery import attempt_mechanical_reconciliation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture = RepoFixture(root)
+            branch = "ai-factory/current-delivery"
+            work = root / "delivery-work"
+            git(["clone", str(fixture.bare), str(work)])
+            git(["checkout", "-b", branch], cwd=work)
+            (work / "delivery.txt").write_text("delivered work\n")
+            git(["add", "delivery.txt"], cwd=work)
+            git(["commit", "-m", "delivery work"], cwd=work)
+            git(["push", "origin", branch], cwd=work)
+            delivery_tip = git(["rev-parse", "HEAD"], cwd=work).stdout.strip()
+            receipt = attempt_mechanical_reconciliation(
+                repository=str(fixture.bare),
+                branch=branch,
+                base_branch="main",
+                workdir_root=root / "workdirs",
+                job_id="job-recon-3",
+                secret=make_secret(),
+            )
+            self.assertEqual(receipt["outcome"], "already-current")
+            self.assertFalse(receipt["stale"])
+            self.assertEqual(fixture.ref_sha(f"refs/heads/{branch}"), delivery_tip)
+
+
 class PromptTemplateTest(unittest.TestCase):
     def test_prompt_embeds_pitch_and_instructions(self):
         prompt = build_prompt(pitch_text="PITCH-TEXT-MARKER")

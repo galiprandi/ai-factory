@@ -17,6 +17,16 @@
     "pitch_text": {
       "type": "string",
       "minLength": 1
+    },
+    "merge_conflict_redispatch_of": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Additive optional: the event id of the original pitch this fact automatically re-dispatches. Emitted only by the dispatcher's bounded merge-conflict auto-redispatch (at most one per chain); never human-authored."
+    },
+    "redispatch_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Additive optional: machine-readable reason a fact is an automatic re-dispatch of an earlier triggering event."
     }
   }
 }

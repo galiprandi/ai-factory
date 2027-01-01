@@ -41,6 +41,15 @@
     "acp_session_metadata": {
       "description": "Raw protocol-level ACP session metadata exactly as returned on the ACP wire, bounded to metadata and excluding content streams. The factory performs no validation, normalization, filtering, field selection, estimation, or fallback inside this object; absence stays absent.",
       "type": "object"
+    },
+    "merged_head_sha": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Additive optional: the pinned delivery-branch head actually merged. Present only when a mechanical branch-aging reconciliation moved the integration point forward from the audited commit recorded in `commit`; absent otherwise."
+    },
+    "mechanically_reconciled": {
+      "type": "boolean",
+      "description": "Additive optional: true only when the merge integrated a mechanically reconciled head produced by the deterministic branch-aging reconciliation (never agent-authored). Absent otherwise."
     }
   }
 }

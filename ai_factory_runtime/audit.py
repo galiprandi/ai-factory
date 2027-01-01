@@ -37,6 +37,19 @@ REPO_SUBDIR = "repo"
 # i.e. at most 3 builder runs total (the initial build plus two corrections).
 MAX_IMPLEMENTATION_RUNS = 3
 
+# Merge-conflict-class correction cycles are tracked separately from
+# semantic-reject-class cycles: branch aging caused by sibling chains merging
+# meanwhile is mechanical integration staleness, not semantic rejection of the
+# delivered work. A chain classified as merge-conflict-led (the first
+# correction feedback in the chain was a merge conflict, with no semantic
+# audit reject anywhere in it) is bounded to 4 correction cycles — 5 builder
+# runs total — and additionally granted exactly one automatic re-dispatch of
+# the original triggering event after that budget is spent, before any human
+# escalation. Chains carrying a semantic audit reject keep the shared budget
+# (MAX_IMPLEMENTATION_RUNS) exactly as before.
+MAX_MERGE_CONFLICT_IMPLEMENTATION_RUNS = 5
+MAX_MERGE_CONFLICT_REDISPATCHES = 1
+
 IMPLEMENTATION_COMPLETED = "ai_factory.implementation.completed.v1"
 IMPLEMENTATION_COMPLETED_V2 = "ai_factory.implementation.completed.v2"
 IMPLEMENTATION_COMPLETED_TYPES = frozenset({IMPLEMENTATION_COMPLETED, IMPLEMENTATION_COMPLETED_V2})
@@ -118,6 +131,53 @@ def resolve_implementation_chain(
             )
         current = parent
     raise AuditError("causal chain walk exceeded 100 steps; refusing to audit")
+
+
+def analyze_correction_chain(
+    implementation_event: dict[str, Any],
+    events: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Classify the correction history of one implementation chain.
+
+    Additive deterministic budget accounting: the correction class is derived
+    purely from bus facts, never from local dispatcher state. Walking the same
+    causation chain ``resolve_implementation_chain`` walks, every audit fact
+    inside the chain is inspected:
+
+    - any ``reject`` verdict anywhere in the chain means the chain carries
+      semantic rejection history: the shared semantic budget applies;
+    - otherwise, when the chain has more than one builder run, the chain was
+      correction-driven exclusively by mechanical feedback (merge-conflict or
+      CI integration feedback): the merge-conflict-class budget applies.
+
+    Returns ``{"pitch_event", "implementation_count", "chain",
+    "has_semantic_reject", "chain_class"}`` where chain_class is
+    ``"merge-conflict"`` or ``"semantic"``. This helper invents no state:
+    everything it reports is a pure function of the causal facts.
+    """
+
+    base = resolve_implementation_chain(implementation_event, events)
+    indexed = index_events_by_id(events)
+    chain_documents = [
+        indexed[event_id]
+        for event_id in reversed(base["chain"])
+        if event_id in indexed
+    ]
+    has_semantic_reject = any(
+        document.get("type") in AUDIT_COMPLETED_TYPES
+        and document.get("data", {}).get("verdict") == "reject"
+        for document in chain_documents
+    )
+    correction_driven = int(base["implementation_count"]) > 1
+    chain_class = "merge-conflict" if (correction_driven and not has_semantic_reject) else "semantic"
+    return {
+        **base,
+        "has_semantic_reject": has_semantic_reject,
+        "chain_class": chain_class,
+        "max_implementation_runs": (
+            MAX_MERGE_CONFLICT_IMPLEMENTATION_RUNS if chain_class == "merge-conflict" else MAX_IMPLEMENTATION_RUNS
+        ),
+    }
 
 
 def validate_verdict_artifact(document: Any, *, expected_commit: str) -> tuple[bool, str]:

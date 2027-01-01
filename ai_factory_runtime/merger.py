@@ -188,6 +188,77 @@ def verify_pass_correlation(
     }
 
 
+MERGE_CONFLICT_REDISPATCH_DATA_KEY = "merge_conflict_redispatch_of"
+
+
+def count_merge_conflict_redispatches(
+    events: list[dict[str, Any]],
+    original_pitch_id: str,
+) -> int:
+    """Count the automatic merge-conflict re-dispatches a chain already consumed.
+
+    The counter is a pure function of bus facts, never local state: each
+    automatic re-dispatch republishes the original triggering pitch event as a
+    NEW additive fact whose payload carries the original pitch id under the
+    additive key ``merge_conflict_redispatch_of``. Existing event types and
+    pre-existing payload keys are never mutated — the marker is additive and
+    absent in every pre-existing fact.
+
+    Counting is anchored at the chain ROOT, not at whichever pitch generation
+    the walk happened to reach: a re-dispatched pitch's own causal chain is
+    rooted at the re-publication event, so keying the counter by that event's
+    id would reset the budget every generation and create an unbounded
+    redispatch loop. The marker therefore always names the ORIGINAL pitch id
+    (re-dispatches of re-dispatches still carry the root id), and counting
+    walks the marker chain transitively: if the pitch the chain resolved to is
+    itself a redispatch fact, the count includes every redispatch in its
+    lineage, so exactly one automatic re-dispatch exists per root chain ever.
+    """
+
+    if not original_pitch_id:
+        return 0
+    indexed = index_events_by_id_fallback(events)
+    # Resolve the root pitch id transitively: a pitch that is itself a
+    # redispatch fact inherits the lineage of the pitch it re-drives.
+    root_id = str(original_pitch_id)
+    seen: set[str] = set()
+    current = indexed.get(root_id)
+    for _step in range(20):
+        if current is None or not isinstance(current, dict):
+            break
+        data = current.get("data", {})
+        marker = str(data.get(MERGE_CONFLICT_REDISPATCH_DATA_KEY, "") or "") if isinstance(data, dict) else ""
+        if not marker or marker in seen:
+            break
+        seen.add(marker)
+        root_id = marker
+        current = indexed.get(marker)
+    count = 0
+    for event in events:
+        if not isinstance(event, dict) or event.get("type") != PITCH_APPROVED:
+            continue
+        data = event.get("data", {})
+        if not isinstance(data, dict):
+            continue
+        marker = str(data.get(MERGE_CONFLICT_REDISPATCH_DATA_KEY, "") or "")
+        if not marker:
+            continue
+        # A redispatch fact belongs to this root chain when its marker names
+        # the root directly OR any pitch inside the root's redispatch lineage
+        # (a redispatch of a redispatch still belongs to the same root chain).
+        if marker == root_id or marker in seen:
+            count += 1
+    return count
+
+
+def index_events_by_id_fallback(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    indexed: dict[str, dict[str, Any]] = {}
+    for event in events:
+        if isinstance(event, dict) and isinstance(event.get("id"), str):
+            indexed[event["id"]] = event
+    return indexed
+
+
 def find_already_integrated_merge(
     *,
     pitch_event: dict[str, Any],
