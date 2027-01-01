@@ -205,6 +205,21 @@ python3 scripts/events/operational_cli.py range \
   --start 2026-12-20T00:00:00Z --end 2026-12-24T23:59:59Z
 ```
 
+## Correction budgets and merge-conflict recovery
+
+The correction loop is bounded, and the budgets are class-separated:
+
+- **Semantic-reject class** (any chain carrying a semantic audit `reject`, including mixed chains): at most 2 correction cycles — 3 builder runs total per implementation chain. CI-failure corrections in such chains share this budget.
+- **Merge-conflict class** (chains whose correction history is exclusively mechanical integration feedback, with no semantic reject anywhere): at most 4 correction cycles — 5 builder runs total. When this budget is exhausted, the dispatcher automatically re-dispatches the original triggering pitch **exactly once** per chain (an additive re-publication of the original event, marked with `merge_conflict_redispatch_of` in its payload). Only after that second chance is also exhausted does the chain escalate to a human; the intervention context states explicitly that both budgets were spent.
+
+Before any builder correction cycle runs for a merge conflict, the deterministic merger layer attempts a **purely mechanical reconciliation**: if the delivery branch merely fell behind the base branch (sibling chains merged meanwhile), the machinery merges `origin/<base>` into the delivery branch inside an ephemeral workdir — no agent involvement, no rebase, no force push — pushes the updated branch, and re-observes repository checks at the reconciled commit. When the merge applies cleanly and checks are green, the merger proceeds with no model cycle spent at all. Only genuinely conflicting merges (semantic collisions) enter the builder correction loop.
+
+Operator consequences:
+
+- A `merge-conflict-budget-exhausted` intervention means the chain consumed 4 correction cycles AND the one automatic re-dispatch; manual integration or reshape is genuinely required — the machinery will not retry further on its own.
+- A chain escalated after only 3 builder runs carries a semantic reject somewhere in its causal history; inspect the audit findings rather than the integration state.
+- The automatic re-dispatch is bounded and bus-visible: at most one `pitch.approved` fact per chain carries the `merge_conflict_redispatch_of` marker for the same original pitch id. Never hand-publish that marker; it exists so the machinery can count its own consumed budget.
+
 ## Manual recovery after self-merge breakage
 
 The factory never self-heals; the operator is always the recovery agent. Breakage signals after a self-merge: `./validate.sh` fails where it previously passed; the dispatcher crash-loops or jobs die immediately; other long-running components fail similarly.

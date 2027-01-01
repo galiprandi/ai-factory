@@ -481,21 +481,22 @@ def attempt_mechanical_reconciliation(
             receipt["head_sha"] = str(merge["head_sha"])
             return receipt
         # Clean merge: the merge commit itself is factory-authored mechanical
-        # integration work. Push it through the ordinary non-forced push
-        # path. The diff-policy base is the pre-merge branch head so the
-        # policy range covers exactly the merge commit this reconciliation
-        # authored, never the audited historical delivery commits.
+        # integration work. Push it through the dedicated integration push
+        # path: the agent-diff authorship policy cannot apply to integration
+        # content (it would misclassify already-upstream commits), so the
+        # adapter enforces the mechanical invariants that DO apply — exactly
+        # one factory-authored merge commit, fast-forward-only over the
+        # remote delivery branch tip, denylist intact, never forced.
         hits = scan_workdir_for_credentials(workdir, secret)
         if hits:
             raise DeliveryError(
                 f"credential scan of the reconciliation workdir found token material in {hits}; refusing push, failing closed"
             )
-        push = push_branch(
+        from ai_factory_github.adapter import push_integration_branch
+
+        push = push_integration_branch(
             workdir=workdir,
             branch=branch,
-            base_sha=str(merge["pre_merge_head_sha"]),
-            actor_name="ai-factory-mechanical-reconciliation",
-            actor_email="ai-factory-mechanical-reconciliation@ai-factory.local",
             secret=secret,
         )
         receipt["outcome"] = "reconciled"

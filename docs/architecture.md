@@ -41,7 +41,7 @@ The canonical operational actor catalog is [`contracts/actors/actor-catalog.v1.j
 
 ## Pipeline
 
-`intake.submitted` → gatekeeper verdict → `pitch.approved` → builder → `implementation.completed` → auditor → `audit.completed` → merger → `merge.completed` (or bounded correction loop on the same branch/PR, or exactly-once human escalation). Validation is repository-owned: the factory gains no validation infrastructure; the target repository validates itself through its own CI and the factory consumes GitHub Actions workflow-run results through the credentialed adapter.
+`intake.submitted` → gatekeeper verdict → `pitch.approved` → builder → `implementation.completed` → auditor → `audit.completed` → merger → `merge.completed` (or bounded correction loop on the same branch/PR, or exactly-once human escalation). Validation is repository-owned: the factory gains no validation infrastructure; the target repository validates itself through its own CI and the factory consumes GitHub Actions workflow-run results through the credentialed adapter. Correction budgets are class-separated: chains carrying a semantic audit reject are bounded to 2 correction cycles, while chains driven exclusively by mechanical merge-conflict feedback are bounded to 4 correction cycles plus exactly one automatic re-dispatch of the original triggering pitch before escalation. Before any merge-conflict correction cycle, the merger deterministically attempts a purely mechanical reconciliation — merging the current base branch into the delivery branch inside an ephemeral workdir, with no agent involvement and no history rewriting — so pure branch aging caused by sibling chains merging meanwhile never consumes a model cycle.
 
 ## Trust boundary
 

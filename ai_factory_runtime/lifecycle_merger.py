@@ -359,11 +359,11 @@ def run_merger_lifecycle(
                 branch=branch,
                 base_branch=base_branch,
             )
-            return success_result(extra_fields=log_extra), {
+            return ("terminal", (success_result(extra_fields=log_extra), {
                 "merger_outcome": "recheck",
                 "reason": f"mechanical-reconciliation-failed: {error}",
                 "commit": commit,
-            }
+            }), None)
         outcome = str(reconciliation.get("outcome"))
         if outcome == "conflict":
             dispatcher.log(

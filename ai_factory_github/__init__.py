@@ -27,6 +27,7 @@ from ai_factory_github.adapter import (
     open_pr,
     prepare_workdir,
     push_branch,
+    push_integration_branch,
     read_check_states,
     ref_commit_sha,
     try_merge_ref,
@@ -82,6 +83,7 @@ __all__ = [
     "open_pr",
     "prepare_workdir",
     "push_branch",
+    "push_integration_branch",
     "redact_text",
     "scan_workdir_for_credentials",
 ]

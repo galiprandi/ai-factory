@@ -37,6 +37,15 @@
     "pr_url": {
       "type": "string",
       "minLength": 1
+    },
+    "merged_head_sha": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Additive optional: the pinned delivery-branch head actually merged. Present only when a mechanical branch-aging reconciliation moved the integration point forward from the audited commit recorded in `commit`; absent otherwise."
+    },
+    "mechanically_reconciled": {
+      "type": "boolean",
+      "description": "Additive optional: true only when the merge integrated a mechanically reconciled head produced by the deterministic branch-aging reconciliation (never agent-authored). Absent otherwise."
     }
   }
 }

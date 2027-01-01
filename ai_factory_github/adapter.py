@@ -32,7 +32,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from ai_factory_github.policy import DEFAULT_DENYLIST, evaluate_policy
+from ai_factory_github.policy import DEFAULT_DENYLIST, evaluate_policy, is_denylisted
 from ai_factory_github.secrets import PatSecret, basic_auth_credential
 
 EMPTY_TREE_SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -674,6 +674,124 @@ def push_branch(
         "policy_passed": True,
         "remote_reconciled": True,
         "uncertain_push_reconciled": uncertain_reconciled,
+    }
+
+
+def push_integration_branch(
+    *,
+    workdir: Path,
+    branch: str,
+    secret: PatSecret,
+) -> dict:
+    """Push a mechanical integration head — never agent-authored content.
+
+    The deterministic diff policy polices AGENT-authored diffs: authorship,
+    denylist, secret patterns, empty delivery. A mechanical branch-aging
+    reconciliation is different in kind: the pushed head is exactly one
+    factory-authored merge commit on top of content that is already published
+    upstream (the base branch) or already delivered and audited (the delivery
+    branch). Applying the agent-diff authorship rule to it would mechanically
+    misclassify already-upstream commits as foreign actor work — the same
+    defect class MP-29 diff-base finalization corrects on the correction
+    path.
+
+    The mechanical guarantees enforced here instead:
+
+    - the head commit itself is exactly one merge commit authored AND
+      committed by the factory mechanical-reconciliation identity;
+    - the merge commit's first parent is the pre-merge delivery branch head,
+      so the push is always a fast-forward over the remote branch tip —
+      history is never rewritten and the push is never forced;
+    - no denylisted path is touched by the merge commit's own tree delta
+      against its first parent (supply-chain invariant preserved);
+    - the push is reconciled against the remote ref exactly like the
+      ordinary push path.
+    """
+
+    workdir_p = Path(workdir)
+    head = _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()
+    fmt = "%H%x00%P%x00%an%x00%ae%x00%cn%x00%ce"
+    show = _run_git(["show", "-s", f"--format={fmt}", head], cwd=workdir_p)
+    parts = show.stdout.rstrip("\n").split("\x00")
+    if len(parts) < 6:
+        raise AdapterError("cannot read the integration head commit metadata; refusing push, failing closed")
+    parents = parts[1].split()
+    expected_name = "ai-factory-mechanical-reconciliation"
+    expected_email = "ai-factory-mechanical-reconciliation@ai-factory.local"
+    if len(parents) < 2:
+        raise AdapterError(
+            "the integration head is not a merge commit; mechanical reconciliation pushes "
+            "exactly one factory-authored merge commit, refusing to push anything else"
+        )
+    if parts[2] != expected_name or parts[3] != expected_email or parts[4] != expected_name or parts[5] != expected_email:
+        raise AdapterError(
+            "the integration merge commit is not authored and committed by the factory "
+            "mechanical-reconciliation identity; refusing push, failing closed"
+        )
+    first_parent = parents[0]
+    remote_sha = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+    if remote_sha is not None and remote_sha != first_parent:
+        raise AdapterError(
+            f"the remote branch tip {remote_sha[:12] if remote_sha else None} is not the merge commit's first parent "
+            f"{first_parent[:12]}; the integration push would not be a pure fast-forward over the delivery branch, "
+            "refusing rather than rewriting or racing history"
+        )
+    numstat = _run_git(["diff", "--numstat", first_parent, head], cwd=workdir_p)
+    files = _parse_numstat(numstat.stdout)
+    for file_entry in files:
+        matched = is_denylisted(file_entry.get("path", ""), list(DEFAULT_DENYLIST))
+        if matched is not None:
+            raise PolicyViolationError(
+                {
+                    "policy": {
+                        "passed": False,
+                        "violations": [
+                            {
+                                "rule": "denylist_path",
+                                "path": file_entry.get("path", ""),
+                                "denylist_entry": matched,
+                                "detail": "the mechanical integration merge touched a denylisted path",
+                            }
+                        ],
+                    }
+                }
+            )
+    remote_url = _run_git(["remote", "get-url", "origin"], cwd=workdir_p).stdout.strip()
+    refspec = f"HEAD:refs/heads/{branch}"
+    push = _run_git(
+        ["push", "--no-verify", "origin", refspec],
+        cwd=workdir_p,
+        secret=secret if remote_url.startswith("https://") else None,
+        check=False,
+    )
+    uncertain_reconciled = False
+    if push.returncode != 0:
+        remote_after = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+        if remote_after != head:
+            raise AdapterError(
+                "git push of the mechanical integration failed (exit "
+                f"{push.returncode}) and remote reconciliation did not find the expected head "
+                f"(remote={remote_after}): {secret.redact(push.stderr.strip())}"
+            )
+        uncertain_reconciled = True
+    else:
+        remote_after = remote_branch_sha(workdir=workdir_p, branch=branch, secret=secret)
+        if remote_after != head:
+            raise AdapterError(
+                f"git push of the mechanical integration reported success but remote reconciliation "
+                f"found {remote_after}, not expected head {head}; delivery state is uncertain"
+            )
+    return {
+        "pushed": True,
+        "branch": branch,
+        "ref": f"refs/heads/{branch}",
+        "head_sha": head,
+        "remote_url": remote_url,
+        "force": False,
+        "policy_passed": True,
+        "remote_reconciled": True,
+        "uncertain_push_reconciled": uncertain_reconciled,
+        "integration_merge": True,
     }
 
 
