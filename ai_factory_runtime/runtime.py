@@ -20,6 +20,7 @@ from acp.schema import Implementation, McpServerStdio, TextContentBlock
 from ai_factory_runtime.acp_metadata import RawAcpSessionMetadataCapture
 from ai_factory_runtime.catalog import ActorEntry, AuthMountSpec
 from ai_factory_runtime.delivery import CONTAINER_WORKDIR, DeliveryContext, build_prompt
+from ai_factory_runtime.model_probe import probe_model_capacity
 from ai_factory_runtime.usage import acp_json_value, build_usage_accounting
 
 DEFAULT_JOB_LOG_ROOT = Path(".factory/dispatcher-state/job-logs")
@@ -111,6 +112,7 @@ class DockerUnavailableError(RuntimeError):
 IMAGE_INSPECT_TIMEOUT_SECONDS = 10.0
 IMAGE_REBUILD_TIMEOUT_SECONDS = 1200.0
 _IMAGE_MISSING_OUTCOME = "image-missing"
+_MODEL_PROBE_FAILED_OUTCOME = "model-probe-failed"
 _ACTOR_DIR_NAME_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
 
@@ -1250,6 +1252,75 @@ class AcpDockerRuntime:
                 started_at=started,
                 finished_at=finished,
             )
+        # Model-capacity preflight (model-incapacity incident fix, builder
+        # chain 1c613320 on 2027-01-01): the image being present proves the
+        # container can launch, not that the deployed provider endpoint and
+        # model are actually serving. Before any container burns minutes of
+        # bounded job time, exactly one lightweight host-side probe (one
+        # token requested) validates the same OpenAI-compatible endpoint,
+        # model, and credential material the actor job would use. The probe
+        # is skipped entirely for actors without a provider mount (echo
+        # fixture); the credential is never logged or persisted. A failed
+        # probe aborts this launch attempt with the distinct
+        # model-probe-failed outcome; attempt accounting and probe backoff
+        # policy belong to the dispatcher, which never consumes the bounded
+        # attempt budget on this outcome.
+        model_probe = probe_model_capacity(actor)
+        if not model_probe.get("ok"):
+            failure = f"model probe failed: {model_probe.get('error', 'unknown probe failure')}"
+            finished = time.time()
+            details = {
+                "job_id": job_id,
+                "outcome": _MODEL_PROBE_FAILED_OUTCOME,
+                "exit_code": None,
+                "error": failure,
+                "image_preflight": preflight,
+                "model_probe": model_probe,
+                "docker_command": None,
+                "protocol_result": {},
+                "acp_session_metadata": None,
+                "usage_accounting": build_usage_accounting(None, []),
+                "protocol_message_count": 0,
+                "protocol_methods": [],
+                "protocol_exchanges": [],
+                "session_updates": [],
+                "permission_requests": [],
+                "container_stderr": "",
+                "timeout_container_cleanup": None,
+                "transport_teardown_exceeded_bound": False,
+                "session_completed": False,
+                "teardown_death_after_completion": False,
+                "prompt_sha256": None,
+            }
+            details.update(
+                {
+                    "schema_version": 1,
+                    "actor_catalog_identity": actor.catalog_identity,
+                    "actor_identity": actor.actor_urn,
+                    "triggering_event_id": event_key,
+                    "attempt": attempt,
+                    "started_at_unix": started,
+                    "finished_at_unix": finished,
+                    "duration_seconds": finished - started,
+                    "resource_limits": {
+                        "cpus": actor.runtime.cpu_limit,
+                        "memory": actor.runtime.memory_limit,
+                        "pids": actor.runtime.pids_limit,
+                        "timeout_seconds": actor.runtime.timeout_seconds,
+                    },
+                }
+            )
+            write_json_atomic(log_path, details, redact=delivery is not None, auth_mounts=actor.runtime.auth_mounts)
+            checkpoint.write("model-probe-failed", **details)
+            return JobResult(
+                job_id=job_id,
+                outcome=_MODEL_PROBE_FAILED_OUTCOME,
+                exit_code=None,
+                error=failure,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+            )
         try:
             details = asyncio.run(
                 self._run_async(
@@ -1276,6 +1347,7 @@ class AcpDockerRuntime:
             }
         finished = time.time()
         details["image_preflight"] = preflight
+        details["model_probe"] = model_probe
         details.update(
             {
                 "schema_version": 1,
