@@ -22,6 +22,7 @@ COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 COPY ai_factory_events /app/ai_factory_events
 COPY ai_factory_runtime /app/ai_factory_runtime
+COPY ai_factory_github /app/ai_factory_github
 COPY contracts/events /app/contracts/events
 COPY scripts/events/reactor_cli.py /app/reactor_cli.py
 RUN useradd --system --uid 10003 --create-home reactor && chown -R reactor:reactor /app
