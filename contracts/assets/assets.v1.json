@@ -11,7 +11,11 @@
       "event_types_consumed": [
         "ai_factory.reactor.work_registered.v1",
         "ai_factory.merge.completed.v1",
-        "ai_factory.merge.completed.v2"
+        "ai_factory.merge.completed.v2",
+        "ai_factory.intake.verdict_recorded.v1",
+        "ai_factory.work_cancellation.requested.v1",
+        "ai_factory.work_cancellation.applied.v1",
+        "ai_factory.work_cancellation.applied.v2"
       ],
       "event_types_emitted": [
         "ai_factory.reactor.registration_accepted.v1",
@@ -25,7 +29,8 @@
       ],
       "config_env_mapping": {
         "topic": "AI_FACTORY_REACTOR_TOPIC",
-        "bootstrap_servers": "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS"
+        "bootstrap_servers": "AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS",
+        "concurrency_policy_file": "AI_FACTORY_REACTOR_CONCURRENCY_POLICY_FILE"
       },
       "resource_needs": {
         "memory_mb": 512,
