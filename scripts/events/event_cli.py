@@ -67,6 +67,15 @@ from ai_factory_events.work_projection import (  # noqa: E402
     read_work_item_rows,
     rebuild_work_projection,
 )
+from ai_factory_events.operator_tools import (  # noqa: E402
+    INTERVENTION_RESOLVED_TYPE,
+    OperatorToolError,
+    REDISPATCH_RESOLUTION,
+    compose_intervention_resolution,
+    find_open_interventions,
+    lint_intake_payload,
+    select_open_intervention,
+)
 from ai_factory_events.errors import ConfigurationError, ContractError  # noqa: E402
 from ai_factory_events.publishing import (  # noqa: E402
     BOOTSTRAP_SERVERS_ENV,
@@ -1130,6 +1139,127 @@ def command_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def load_projection_events(database: str, timeout_seconds: float) -> list[dict[str, Any]]:
+    """Catch up the operational projection and load its fact envelopes."""
+
+    from ai_factory_events.operational import load_facts, update_projection
+
+    update_projection(database, replay_kwargs={"timeout_seconds": timeout_seconds})
+    return [dict(event) for event in load_facts(database)]
+
+
+def command_resolve_intervention(args: argparse.Namespace) -> int:
+    """List open interventions or publish a correct resolution for one.
+
+    Listing and causal-reference derivation are entirely bus-derived: the
+    operator never transcribes request, correlation, or causation UUIDs.
+    """
+
+    contract = Contract.load()
+    try:
+        events = load_projection_events(args.database, args.timeout_seconds)
+    except Exception as error:
+        raise CliBrokerFailure(
+            f"cannot update the operational projection from the bus: "
+            f"{type(error).__name__}: {error}"
+        ) from error
+    open_interventions = find_open_interventions(events)
+
+    if args.resolve is None:
+        write_json_line(
+            {
+                "command": "resolve-intervention",
+                "status": "listed",
+                "openInterventionCount": len(open_interventions),
+                "openInterventions": open_interventions,
+            }
+        )
+        return 0
+
+    try:
+        request = select_open_intervention(open_interventions, args.resolve)
+    except OperatorToolError as error:
+        raise CliUsageFailure(str(error)) from error
+
+    if args.redispatch:
+        resolution = REDISPATCH_RESOLUTION
+    elif args.resolution is not None:
+        resolution = args.resolution
+    else:
+        raise CliUsageFailure(
+            "--resolve requires either --resolution '<text>' or the --redispatch "
+            "flag (which uses the standard re-dispatch resolution statement)"
+        )
+
+    actor_suffix, _origin = resolve_actor_suffix(args.actor)
+    actor = ACTOR_URN_PREFIX + actor_suffix
+    try:
+        event = compose_intervention_resolution(
+            request, resolution=resolution, actor=actor, source=CLI_SOURCE
+        )
+    except OperatorToolError as error:
+        raise CliUsageFailure(str(error)) from error
+
+    validate_before_publish(
+        event, command="resolve-intervention", target=args.resolve, contract=contract
+    )
+    delivery = publish_document(
+        event,
+        topic=args.topic,
+        delivery_timeout_ms=args.delivery_timeout_ms,
+        contract=contract,
+    )
+    write_json_line(
+        {
+            "command": "resolve-intervention",
+            "status": "published",
+            "requestId": request["request_id"],
+            "resolution": event["data"]["resolution"],
+            "delivery": {
+                "topic": delivery.topic,
+                "partition": delivery.partition,
+                "offset": delivery.offset,
+            },
+            "event": event,
+        }
+    )
+    return 0
+
+
+def command_lint_intake(args: argparse.Namespace) -> int:
+    """Run the gatekeeper's deterministic intake checks locally before publishing."""
+
+    data = parse_payload_file(
+        read_file_bytes(args.data_file, description="payload data"),
+        path_text=args.data_file,
+    )
+    contract = Contract.load()
+    try:
+        report = lint_intake_payload(
+            data,
+            contract=contract,
+            repo_root=Path(args.repo_root) if args.repo_root else None,
+        )
+    except OperatorToolError as error:
+        raise CliUsageFailure(str(error)) from error
+
+    passed = not report["hard_failures"]
+    output = {
+        "command": "lint-intake",
+        "status": "pass" if passed else "fail",
+        "target": args.data_file,
+        **report,
+    }
+    write_json_line(output)
+    if not passed:
+        print_error(
+            f"intake lint failed for {args.data_file}: "
+            + "; ".join(str(failure) for failure in report["hard_failures"][:5])
+        )
+        return EXIT_VALIDATION_FAILED
+    return 0
+
+
 def positive_integer(value: str) -> int:
     try:
         parsed = int(value, 10)
@@ -1288,6 +1418,75 @@ def build_parser() -> argparse.ArgumentParser:
         help="finite broker metadata/replay timeout in seconds (default: %(default)s)",
     )
     query_parser.set_defaults(handler=command_query)
+
+    intervention_parser = subparsers.add_parser(
+        "resolve-intervention",
+        help=(
+            "list open human interventions, or publish a correct resolution "
+            "for one with bus-derived correlation and causation ids"
+        ),
+    )
+    intervention_parser.add_argument(
+        "--database",
+        default=".factory/projections/operational.sqlite",
+        help=(
+            "operational projection SQLite path used to derive open interventions "
+            "(default: %(default)s)"
+        ),
+    )
+    intervention_parser.add_argument(
+        "--timeout-seconds",
+        type=positive_float,
+        default=DEFAULT_TAIL_TIMEOUT_SECONDS,
+        help="finite broker replay timeout in seconds (default: %(default)s)",
+    )
+    intervention_parser.add_argument(
+        "--resolve",
+        metavar="REQUEST_UUID",
+        help="publish a resolution for the open intervention request with this id",
+    )
+    intervention_parser.add_argument(
+        "--resolution",
+        help="resolution statement text (required with --resolve unless --redispatch)",
+    )
+    intervention_parser.add_argument(
+        "--redispatch",
+        action="store_true",
+        help=(
+            "use the standard re-dispatch resolution statement "
+            f"({REDISPATCH_RESOLUTION!r})"
+        ),
+    )
+    intervention_parser.add_argument(
+        "--actor",
+        help=(
+            "actor identity suffix (without urn:ai-factory:actor:); overrides "
+            f"{ACTOR_ENV}"
+        ),
+    )
+    add_publish_options(intervention_parser)
+    intervention_parser.set_defaults(handler=command_resolve_intervention)
+
+    lint_parser = subparsers.add_parser(
+        "lint-intake",
+        help=(
+            "run the gatekeeper's deterministic intake checks locally against "
+            "an intake payload file before publishing it"
+        ),
+    )
+    lint_parser.add_argument(
+        "--data-file",
+        required=True,
+        help="path to the intake payload JSON object (same format as publish --data-file)",
+    )
+    lint_parser.add_argument(
+        "--repo-root",
+        help=(
+            "reuse an existing checkout of the target repository instead of "
+            "cloning shallowly (the checkout must be at the base branch state)"
+        ),
+    )
+    lint_parser.set_defaults(handler=command_lint_intake)
 
     ingest_parser = subparsers.add_parser(
         "ingest",

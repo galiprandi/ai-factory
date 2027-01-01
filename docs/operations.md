@@ -144,7 +144,17 @@ Dispatcher heartbeat defaults: 30s cadence, file at `.factory/dispatcher-state/h
 
 ## Intake submission
 
-Work enters as `ai_factory.intake.submitted.v1` facts through the generic event CLI (no separate intake HTTP endpoint):
+Work enters as `ai_factory.intake.submitted.v1` facts through the generic event CLI (no separate intake HTTP endpoint). Before publishing, run the local deterministic lint — it applies the same mechanical checks the gatekeeper applies host-side (schema validity plus existence of explicitly referenced existing paths in the target repository at the declared base branch) so deterministic rejections are caught before submission:
+
+```sh
+python3 scripts/events/event_cli.py lint-intake \
+  --data-file /tmp/intake-payload.json
+# exit code 0: lint passed; non-zero: fix the reported references or schema issues first
+```
+
+The lint clones the target repository shallowly and credential-free; pass `--repo-root <path>` to reuse an existing checkout at the base branch state instead.
+
+Then publish the intake payload:
 
 ```sh
 cat > /tmp/intake-payload.json <<'JSON'
@@ -175,6 +185,38 @@ python3 scripts/events/event_cli.py publish \
   --correlation-id '<original-chain-root-uuid>' \
   --causation-id '<rejecting-verdict-event-uuid>' \
   --subject intake/example-reentry
+```
+
+## Human intervention resolution
+
+When automated retries are exhausted or an agent escalates, a `ai_factory.human_intervention.requested.v1` fact is published and the chain halts awaiting the human. The primary path never requires transcribing UUIDs by hand:
+
+```sh
+# list open interventions: request UUID, chain correlation UUID, title, reason, time
+python3 scripts/events/event_cli.py resolve-intervention
+
+# resolve one intervention — the correct correlation and causation ids are
+# derived from the bus automatically
+python3 scripts/events/event_cli.py resolve-intervention \
+  --resolve '<request-uuid>' \
+  --resolution 'Operator corrected the condition and approved re-dispatch.' \
+  --actor operator.<your-identity>
+
+# or use the standard re-dispatch resolution statement
+python3 scripts/events/event_cli.py resolve-intervention \
+  --resolve '<request-uuid>' --redispatch \
+  --actor operator.<your-identity>
+```
+
+Manual fallback (equivalent raw publish — the operator must extract the request UUID from a bus tail and hand-compose the correct `--correlation-id` (chain root) and `--causation-id` (request UUID)):
+
+```sh
+python3 scripts/events/event_cli.py publish \
+  --type ai_factory.human_intervention.resolved.v1 \
+  --actor operator.<your-identity> \
+  --data-file resolution-payload.json \
+  --correlation-id '<chain-root-uuid>' \
+  --causation-id '<request-uuid>'
 ```
 
 ## Cancellation
