@@ -729,6 +729,73 @@ class RetractionTest(unittest.TestCase):
         self.assertEqual([], harness.docker.create_calls)
         self.assertEqual([], harness.docker.remove_calls)
 
+    def test_scan_triggered_cleanup_facts_are_caused_by_the_retraction(self):
+        """Scan reconciles race the consumer-delivered retraction reconcile.
+
+        When the consumer lags behind (it replays history from earliest on a
+        fresh group), the 1-second scan observes the retraction first and
+        performs the cleanup. The stopped/removed lifecycle facts must still
+        root causally in the retraction fact — never in the incidental scan
+        reconcile — because the retraction is the true cause of the removal
+        and downstream causal evidence correlates with the retraction event.
+        """
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        container_name = managed_container_name("reactor")
+        self.assertIn(container_name, harness.docker.by_name)
+
+        retract = retraction()
+        # The retraction is on the bus but the consumer has not processed it:
+        # the scan-triggered reconcile observes it first through replay.
+        harness.bus.append(retract)
+        harness.scan()
+
+        self.assertNotIn(container_name, harness.docker.by_name)
+        stopped = harness.publisher.of_type(PROVISIONER_INSTANCE_STOPPED)
+        removed = harness.publisher.of_type(PROVISIONER_INSTANCE_REMOVED)
+        self.assertEqual(1, len(stopped))
+        self.assertEqual(1, len(removed))
+        self.assertEqual(retract["id"], stopped[0]["correlationid"])
+        self.assertEqual(retract["id"], stopped[0]["causationid"])
+        self.assertEqual(retract["id"], removed[0]["correlationid"])
+        self.assertEqual(retract["id"], removed[0]["causationid"])
+
+    def test_retraction_triggered_cleanup_facts_cause_directly_in_retraction(self):
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        retract = retraction()
+        harness.handle(retract)
+
+        stopped = harness.publisher.of_type(PROVISIONER_INSTANCE_STOPPED)
+        removed = harness.publisher.of_type(PROVISIONER_INSTANCE_REMOVED)
+        self.assertEqual(1, len(stopped))
+        self.assertEqual(1, len(removed))
+        # Causal chain is direct: the retraction fact causes the removal
+        # lifecycle facts, with no dependence on which reconcile ran.
+        self.assertEqual(retract["id"], removed[0]["correlationid"])
+        self.assertEqual(retract["id"], removed[0]["causationid"])
+
+    def test_latest_retraction_wins_causation_across_redeclarations(self):
+        """After redeclare/retract cycles, cleanup attributes to the newest retraction."""
+        harness = ProvisionerHarness()
+        harness.declared_and_running()
+        first_retract = retraction()
+        harness.handle(first_retract)
+        # Redeclare and retract again: the second retraction is the live cause.
+        decl2 = declaration()
+        self.assertEqual("accepted", harness.handle(decl2))
+        container_name = managed_container_name("reactor")
+        self.assertIn(container_name, harness.docker.by_name)
+        second_retract = retraction()
+        harness.bus.append(second_retract)
+        harness.scan()
+
+        removed = harness.publisher.of_type(PROVISIONER_INSTANCE_REMOVED)
+        self.assertEqual(2, len(removed))
+        self.assertEqual(first_retract["id"], removed[0]["correlationid"])
+        self.assertEqual(second_retract["id"], removed[1]["correlationid"])
+        self.assertEqual(second_retract["id"], removed[1]["causationid"])
+
 
 class ForeignContainerSafetyTest(unittest.TestCase):
     def test_foreign_container_blocks_without_mutation(self):
