@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Unified AI factory operator CLI — thin adapter over the ai_factory_ops SDK.
+
+Design constraint: the principal user is an LLM agent. Everything is
+self-discoverable in flight:
+
+- ``factory discover`` prints the complete machine-readable manifest generated
+  from the same command registry that implements the parser;
+- every verb emits exactly one versioned JSON envelope on stdout;
+- misuse exits non-zero AND prints the error, the correct usage pattern, and a
+  pointer to ``factory discover`` — never a bare traceback for user error;
+- ``factory resolve --show <id>`` is the live enum-discovery surface for
+  intervention resolution;
+- every write verb supports ``--dry-run`` (validate without publishing).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+
+from ai_factory_ops.commands import COMMANDS, command_index  # noqa: E402
+from ai_factory_ops.manifest import ENVELOPE_SCHEMA_VERSION, build_manifest  # noqa: E402
+from ai_factory_ops import ops as sdk  # noqa: E402
+
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_USAGE = 2
+EXIT_CONFIG = 3
+EXIT_BROKER = 4
+
+DISCOVER_POINTER = "run 'factory discover' for the complete machine-readable interface"
+
+
+# ---------------------------------------------------------------------------
+# Parser construction — generated from the registry, never hand-written twice
+# ---------------------------------------------------------------------------
+
+
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value, 10)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"expected an integer, got {value!r}") from error
+    return parsed
+
+
+def _positive_float(value: str) -> float:
+    try:
+        return float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"expected a number, got {value!r}") from error
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="factory",
+        description=(
+            "AI factory operator CLI. Machine-first: run 'factory discover' for the complete "
+            "machine-readable interface manifest."
+        ),
+    )
+    parser.add_argument(
+        "--human",
+        action="store_true",
+        help="append a human-friendly summary after the JSON output",
+    )
+    subparsers = parser.add_subparsers(dest="command", metavar="<command>")
+    existing: dict[str, Any] = {}
+
+    for spec in COMMANDS:
+        parts = spec["name"].split()
+        if len(parts) == 1:
+            target = subparsers
+            leaf = parts[0]
+        else:
+            group_name = parts[0]
+            if group_name not in existing:
+                group_parser = subparsers.add_parser(
+                    group_name, help=f"{group_name} command family"
+                )
+                existing[group_name] = group_parser.add_subparsers(
+                    dest=f"{group_name}_subcommand", metavar="<subcommand>"
+                )
+            target = existing[group_name]
+            leaf = parts[1]
+
+        sub = target.add_parser(leaf, help=spec["synopsis"][:120], description=spec["synopsis"])
+        for param in spec["params"]:
+            kwargs: dict[str, Any] = {"help": param.get("description", "")}
+            if param["kind"] == "flag":
+                kwargs["action"] = "store_true"
+            elif param["kind"] == "integer":
+                kwargs["type"] = _positive_int
+            elif param["kind"] == "number":
+                kwargs["type"] = _positive_float
+            if param.get("choices"):
+                kwargs["choices"] = list(param["choices"])
+            if param.get("positional"):
+                sub.add_argument(param["name"], **kwargs)
+            else:
+                if param["kind"] != "flag" and param.get("required"):
+                    kwargs["required"] = True
+                if param.get("default") is not None:
+                    kwargs["default"] = param["default"]
+                    kwargs["help"] = (kwargs["help"] + " (default: %(default)s)").strip()
+                sub.add_argument(param["name"], **kwargs)
+        sub.set_defaults(_factory_command=spec["name"])
+    return parser
+
+
+# ---------------------------------------------------------------------------
+# Output envelope
+# ---------------------------------------------------------------------------
+
+
+def emit(command: str, status: str, data: Any, error: dict[str, Any] | None, *, human: bool) -> None:
+    envelope = {
+        "schema_version": ENVELOPE_SCHEMA_VERSION,
+        "command": command,
+        "status": status,
+        "data": data,
+        "error": error,
+    }
+    print(json.dumps(envelope, ensure_ascii=False, indent=2, sort_keys=True))
+    if human:
+        print(human_summary(command, status, data, error))
+
+
+def human_summary(command: str, status: str, data: Any, error: dict[str, Any] | None) -> str:
+    if status == "error" and error:
+        return f"ERROR [{error.get('code')}]: {error.get('message')}"
+    lines = [f"OK: {command}"]
+    if isinstance(data, dict):
+        for key in ("in_flight_chain_count", "chain_count", "pending_intervention_count", "count", "returned"):
+            if key in data:
+                lines.append(f"  {key}: {data[key]}")
+        if data.get("published"):
+            delivery = data.get("delivery") or {}
+            lines.append(f"  published to {delivery.get('topic')} partition {delivery.get('partition')} offset {delivery.get('offset')}")
+        elif data.get("dry_run"):
+            lines.append("  dry-run: validated, nothing published")
+    return "\n".join(lines)
+
+
+def usage_error(command_hint: str | None, message: str, *, human: bool) -> int:
+    index = command_index()
+    usage = None
+    if command_hint and command_hint in index:
+        spec = index[command_hint]
+        positional = [p["name"] for p in spec["params"] if p.get("positional")]
+        required_opts = [
+            f"{p['name']} <{p['kind']}>"
+            for p in spec["params"]
+            if p.get("required") and not p.get("positional")
+        ]
+        usage = "factory " + command_hint + (" " if positional or required_opts else "") + " ".join(positional + required_opts)
+        usage = usage.strip()
+    error = {
+        "code": "usage-error",
+        "message": message,
+        "correct_usage": usage,
+        "hint": f"{DISCOVER_POINTER}; examples: "
+        + (json.dumps(index[command_hint]["examples"]) if usage else "'factory discover'"),
+    }
+    emit(command_hint or "factory", "error", None, error, human=human)
+    return EXIT_USAGE
+
+
+# ---------------------------------------------------------------------------
+# Dispatch
+# ---------------------------------------------------------------------------
+
+
+def run_command(name: str, args: argparse.Namespace) -> dict[str, Any]:
+    get = lambda key, default=None: getattr(args, key, default)  # noqa: E731
+
+    if name == "discover":
+        return build_manifest()
+    if name == "status":
+        return sdk.factory_status(
+            database=get("database"), timeout_seconds=get("timeout_seconds")
+        )
+    if name == "chains list":
+        return sdk.chains_list(
+            database=get("database"),
+            timeout_seconds=get("timeout_seconds"),
+            state=get("state"),
+        )
+    if name == "chains show":
+        return sdk.chain_show(
+            get("correlation_id"),
+            database=get("database"),
+            timeout_seconds=get("timeout_seconds"),
+        )
+    if name == "pitch submit":
+        return sdk.submit_pitch(
+            get("file"),
+            title=get("title"),
+            actor=get("actor"),
+            dry_run=get("dry_run", False),
+        )
+    if name == "cancel":
+        return sdk.cancel_work(
+            get("correlation_id"),
+            reason=get("reason"),
+            actor=get("actor"),
+            dry_run=get("dry_run", False),
+        )
+    if name == "resolve":
+        if get("show", False):
+            return sdk.show_intervention(
+                get("intervention_id"),
+                database=get("database"),
+                timeout_seconds=get("timeout_seconds"),
+            )
+        if not get("resolution"):
+            raise sdk.OpsUsageError(
+                "--resolution is required when resolving (omit it only with --show); "
+                "inspect what the intervention expects with: factory resolve --show "
+                f"{get('intervention_id')}"
+            )
+        return sdk.resolve_intervention(
+            get("intervention_id"),
+            resolution=get("resolution"),
+            option=get("option"),
+            guidance=get("guidance"),
+            actor=get("actor"),
+            dry_run=get("dry_run", False),
+            database=get("database"),
+            timeout_seconds=get("timeout_seconds"),
+        )
+    if name == "merge declare":
+        return sdk.declare_merge(
+            pr_number=get("pr"),
+            commit=get("commit"),
+            repository=get("repository"),
+            summary=get("summary"),
+            merge_commit=get("merge_commit"),
+            branch=get("branch"),
+            actor=get("actor"),
+            dry_run=get("dry_run", False),
+        )
+    if name == "events tail":
+        return sdk.events_tail(
+            count=get("count"),
+            topic=get("topic"),
+            timeout_seconds=get("timeout_seconds"),
+        )
+    if name == "events query":
+        return sdk.events_query(
+            topic=get("topic"),
+            type_filter=get("type"),
+            correlation_id=get("correlation_id"),
+            timeout_seconds=get("timeout_seconds"),
+        )
+    raise sdk.OpsUsageError(f"unknown command {name!r}; {DISCOVER_POINTER}")
+
+
+def destino_hint(argv: list[str]) -> str | None:
+    """Best-effort command name reconstruction for corrective errors."""
+
+    index = command_index()
+    words = [w for w in argv if not w.startswith("-")]
+    for length in (2, 1):
+        candidate = " ".join(words[:length])
+        if candidate in index:
+            return candidate
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    effective = list(sys.argv[1:] if argv is None else argv)
+    human = "--human" in effective
+    parser = build_parser()
+    try:
+        args = parser.parse_args(effective)
+    except SystemExit as exit_info:
+        if exit_info.code == 0:
+            return EXIT_OK
+        # argparse already printed its fragment to stderr; emit the structured,
+        # instructional error envelope so agents recover without scraping stderr.
+        hint = destino_hint(effective)
+        print(
+            json.dumps(
+                {
+                    "schema_version": ENVELOPE_SCHEMA_VERSION,
+                    "command": hint or "factory",
+                    "status": "error",
+                    "data": None,
+                    "error": {
+                        "code": "usage-error",
+                        "message": "invalid arguments (see stderr fragment above for the specific parser complaint)",
+                        "correct_usage": None,
+                        "hint": DISCOVER_POINTER,
+                        "argv": effective,
+                    },
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return EXIT_USAGE
+
+    name = getattr(args, "_factory_command", None)
+    if name is None:
+        return usage_error(None, "no command given; choose one of: " + ", ".join(sorted(command_index())), human=human)
+
+    try:
+        data = run_command(name, args)
+    except sdk.OpsValidationFailure as failure:
+        emit(
+            name,
+            "error",
+            None,
+            {
+                "code": "validation-failed",
+                "message": str(failure),
+                "issues": failure.issues,
+                "hint": "the event was NOT published; fix the inputs and re-run with --dry-run to validate",
+            },
+            human=human,
+        )
+        return EXIT_ERROR
+    except sdk.OpsUsageError as failure:
+        return usage_error(name, str(failure), human=human)
+    except sdk.OpsConfigurationError as failure:
+        emit(
+            name,
+            "error",
+            None,
+            {
+                "code": "configuration-error",
+                "message": str(failure),
+                "hint": "set AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS=host:port before bus-touching commands",
+            },
+            human=human,
+        )
+        return EXIT_CONFIG
+    except sdk.OpsBrokerError as failure:
+        emit(
+            name,
+            "error",
+            None,
+            {"code": "broker-error", "message": str(failure), "hint": "check broker reachability and topic retention"},
+            human=human,
+        )
+        return EXIT_BROKER
+
+    emit(name, "ok", data, None, human=human)
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    sys.exit(main())
