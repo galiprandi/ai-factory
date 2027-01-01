@@ -12,6 +12,19 @@ This file is the operational routing layer for agents working in this repository
 - Post-pitch custody rules: `.agents/agents/shaper/references/post-pitch-custody.md`
 - User-facing usage and validation commands: `README.md`
 
+## Documentation map
+
+The repository documentation is split between present-tense operating truth and historical record:
+
+- `README.md` — present-tense entry point: purpose, current architecture summary, quick validation.
+- `docs/architecture.md` — present-tense system architecture (bus, contracts, control plane, execution plane, trust boundary).
+- `docs/operations.md` — present-tense operator commands and recovery procedures.
+- `docs/milestones.md` — **historical** per-milestone record; reference material, not current operating truth.
+- `ADR.md` — durable cross-cutting architectural decisions; append-only.
+- `.factory/journal/` — append-only experiment journal: the continuous memory of the project.
+
+Present-tense documents (`README.md`, `docs/architecture.md`, `docs/operations.md`) must describe the system as it currently is; history belongs in `docs/milestones.md` and the journal. `./validate.sh` enforces present-tense doc integrity mechanically (the documentation checks in `tests/test_documentation.py`); do not treat doc freshness as a review-time-only concern.
+
 All repository documentation must be written in English. Communication with the user may be in Spanish.
 
 ## Roles
