@@ -24,14 +24,17 @@ Maintains `AGENTS.md` and `ADR.md` when shaping changes:
 
 ### Builder
 
-Maintains `README.md` and `DESIGN.md` when implementation changes:
+Maintains `README.md`, `docs/architecture.md`, `docs/operations.md`, and `DESIGN.md` when implementation changes:
 
 - runtime, framework, dependencies, setup, or execution commands;
+- present-tense system architecture or operator/recovery procedures;
 - UI components, tokens, visual patterns, or accessibility behavior.
+
+Present-tense doc freshness is mechanically enforced by the documentation checks in `./validate.sh` (`tests/test_documentation.py`); historical material belongs in `docs/milestones.md` and `.factory/journal/`, not in the present-tense documents.
 
 ### Auditor
 
-Verifies that `BEHAVIOR.md` is fresh, evidence-generated, and consistent with the approved pitch. The auditor does not manually invent behavior documentation.
+Verifies that `BEHAVIOR.md` is fresh, evidence-generated, and consistent with the approved pitch. The auditor does not manually invent behavior documentation. The auditor relies on the mechanical doc checks in `./validate.sh` for present-tense doc integrity (`README.md`, `docs/architecture.md`, `docs/operations.md`) rather than re-verifying them ad hoc.
 
 ## Shaper reading obligations
 
