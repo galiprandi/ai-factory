@@ -778,6 +778,58 @@ class MergerConflictLifecycleTest(unittest.TestCase):
             self.assertIn("merger-conflict-auto-redispatch", events)
             self.assertIn("merger-conflict-auto-redispatch-published", events)
 
+    def test_redispatch_budget_never_resets_across_generations(self):
+        """The re-dispatched chain's pitch is the re-publication event itself; the
+        redispatch counter must still see the consumed generation, so a second
+        automatic re-dispatch is never published — escalation follows instead."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([])
+            p = pitch_event()
+            # The re-published pitch fact of the FIRST automatic re-dispatch,
+            # caused by the original pitch and carrying the root marker.
+            redispatch = dict(p)
+            redispatch["id"] = fixed_uuid(3900)
+            redispatch["causationid"] = p["id"]
+            redispatch["correlationid"] = p.get("correlationid", p["id"])
+            redispatch["data"] = dict(p["data"])
+            redispatch["data"]["merge_conflict_redispatch_of"] = p["id"]
+            # The re-driven chain is rooted at the redispatch event and has
+            # itself exhausted its merge-conflict-class correction budget.
+            i1 = implementation_event(3001, redispatch)
+            a1 = audit_event(3002, i1, verdict="pass")
+            i2 = implementation_event(3003, a1)
+            a2 = audit_event(3004, i2, verdict="pass")
+            i3 = implementation_event(3005, a2)
+            a3 = audit_event(3006, i3, verdict="pass")
+            i4 = implementation_event(3007, a3)
+            a4 = audit_event(3008, i4, verdict="pass")
+            i5 = implementation_event(3009, a4)
+            a5 = audit_event(3010, i5, verdict="pass")
+            chain = {"audit": a5, "impl": i5, "seed": [p, redispatch, i1, a1, i2, a2, i3, a3, i4, a4, i5]}
+            dispatcher, pub, p2, impl, audit, context, workdir = self._setup(tmp, runtime, chain=chain)
+            context.implementation_count = 5
+            dispatcher.handle_event(a5)
+            outcome = self._run(
+                dispatcher,
+                self._patches(context, pr_state=make_conflict_pr_state(mergeable=False, number=7)),
+            )
+            self.assertEqual(
+                outcome,
+                "escalated",
+                "the second-chance generation is already spent: exhaustion escalates instead of re-dispatching again",
+            )
+            second_redispatches = [
+                e
+                for e in pub.published
+                if e["type"] == "ai_factory.pitch.approved.v1"
+                and e.get("data", {}).get("merge_conflict_redispatch_of")
+            ]
+            self.assertEqual(second_redispatches, [], "no further automatic re-dispatch beyond the first generation")
+            interventions = [e for e in pub.published if e["type"] == "ai_factory.human_intervention.requested.v1"]
+            self.assertEqual(len(interventions), 1)
+            self.assertIn("both budgets were spent", interventions[0]["data"]["context"].lower())
+
     def test_semantic_reject_chain_keeps_the_shared_budget(self):
         """A chain carrying a semantic audit reject keeps the shared 2-cycle budget:
         separate accounting means the merge-conflict extension never loosens
@@ -982,6 +1034,103 @@ class MechanicalReconciliationLifecycleTest(unittest.TestCase):
             events = [item["event"] for item in self._log_events(dispatcher)]
             self.assertIn("merger-mechanical-reconciliation-conflicted", events)
             self.assertIn("merger-conflict-correction-dispatch", events)
+
+    def test_reconciliation_recheck_converges_on_the_reconciled_head(self):
+        """End-to-end continuity: first pass reconciles but checks are pending at
+        the new head (bounded recheck); the second pass restores the additive
+        reconciliation state and merges the reconciled head — the foreign-head
+        reclassification never strands the chain."""
+
+        reconciled_head = "cd" * 20
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([("exited", 0)])
+            verdict_doc = {"verdict": "auto-merge", "rationale": "small additive change", "commit": COMMIT}
+            dispatcher, pub, p, impl, audit, context, workdir = self._setup(tmp, runtime, verdict_doc)
+            dispatcher.handle_event(audit)
+
+            def make_patches(check_state, pr_states, recon_return):
+                def checks_for_commit(*, repo, commit, secret):
+                    # Audited-commit checks are always green in this fixture;
+                    # only the reconciled head's validation is inconclusive on
+                    # the first pass, exactly like real CI right after a push.
+                    state = "pass" if commit == COMMIT else check_state
+                    return green_report(state)
+
+                return [
+                    unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()),
+                    unittest.mock.patch("ai_factory_runtime.dispatcher.prepare_merger_input", return_value=context),
+                    unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_merger_input"),
+                    unittest.mock.patch(
+                        "ai_factory_runtime.dispatcher.read_check_states",
+                        side_effect=checks_for_commit,
+                    ),
+                    unittest.mock.patch("ai_factory_runtime.dispatcher.read_open_pr_state", side_effect=pr_states),
+                    unittest.mock.patch(
+                        "ai_factory_runtime.dispatcher.find_open_pr",
+                        return_value={"number": 7, "url": "https://x/7", "head_sha": reconciled_head},
+                    ),
+                    unittest.mock.patch(
+                        "ai_factory_runtime.dispatcher.merge_pr",
+                        return_value={
+                            "merged": True, "merge_commit": "ef" * 20, "pr_number": 7,
+                            "pr_url": "https://x/7", "branch": "ai-factory/x", "merge_method": "squash",
+                        },
+                    ),
+                    unittest.mock.patch(
+                        "ai_factory_runtime.dispatcher.attempt_mechanical_reconciliation",
+                        return_value=recon_return,
+                    ),
+                ]
+
+            # First pass: conflicted, mechanical reconciliation applies cleanly,
+            # but CI has not finished for the brand-new head — bounded recheck.
+            patches = make_patches(
+                "pending",
+                [make_conflict_pr_state(mergeable=False, number=7)],
+                {"outcome": "reconciled", "head_sha": reconciled_head, "branch": "ai-factory/x", "base_branch": "main"},
+            )
+            for patcher in patches:
+                patcher.start()
+            try:
+                with mediator_patch():
+                    outcome = dispatcher.process_one_due_job()
+            finally:
+                for patcher in patches:
+                    patcher.stop()
+            self.assertEqual(outcome, "recheck-scheduled")
+            record = dispatcher.store.records[audit["id"]]
+            self.assertEqual(
+                record["mechanical_reconciliation"]["reconciled_head"],
+                reconciled_head,
+                "the additive dispatcher state carries the reconciliation continuity forward",
+            )
+            self.assertEqual(record["mechanical_reconciliation"]["audited_commit"], COMMIT)
+
+            # Second pass: checks green; the merger must pin the merge at the
+            # reconciled head — never re-strand on the foreign-head
+            # reclassification against the audited commit.
+            patches = make_patches(
+                "pass",
+                [make_conflict_pr_state(mergeable=True, head_sha=reconciled_head, number=7)],
+                {"outcome": "already-current"},
+            )
+            # the execution-time machinery re-executes due records directly
+            record["status"] = "scheduled"
+            record["next_attempt_at"] = 0
+            dispatcher.store.save()
+            for patcher in patches:
+                patcher.start()
+            try:
+                with mediator_patch():
+                    outcome = dispatcher.process_one_due_job()
+            finally:
+                for patcher in patches:
+                    patcher.stop()
+            self.assertEqual(outcome, "succeeded")
+            merges = [e for e in pub.published if e["type"].startswith("ai_factory.merge.completed")]
+            self.assertEqual(len(merges), 1)
+            self.assertEqual(merges[0]["data"]["commit"], COMMIT)
+            self.assertEqual(merges[0]["data"]["merged_head_sha"], reconciled_head)
 
     def test_reconciliation_transport_failure_degrades_to_bounded_recheck(self):
         """Mechanical ambiguity is never a conflict and never a merge: bounded recheck."""

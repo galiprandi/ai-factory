@@ -166,6 +166,26 @@ def run_merger_lifecycle(
     # audit chain) stays anchored at the audited commit — the same-commit
     # causal chain requirements are unchanged.
     pinned_head = commit
+    # Reconciliation continuity across bounded re-verification passes: when a
+    # prior pass already reconciled and pushed the branch, the record carries
+    # the additive ``mechanical_reconciliation`` state (dispatcher-local,
+    # additive, never a mutation of pre-existing fields). The reconciled head
+    # is then the pinned integration point from the start — without it the
+    # re-check pass would classify the PR as foreign-head and the pinned
+    # merge could never converge.
+    record_reconciliation = (record or {}).get("mechanical_reconciliation")
+    if (
+        isinstance(record_reconciliation, dict)
+        and str(record_reconciliation.get("audited_commit", "")) == commit
+        and str(record_reconciliation.get("reconciled_head", "") or "")
+    ):
+        pinned_head = str(record_reconciliation["reconciled_head"])
+        dispatcher.log(
+            "merger-mechanical-reconciliation-restored",
+            triggering_event_id=event_key,
+            audited_commit=commit,
+            reconciled_head=pinned_head,
+        )
     redispatches_spent = 0
     if chain_class == "merge-conflict":
         redispatches_spent = count_merge_conflict_redispatches(
@@ -417,6 +437,7 @@ def run_merger_lifecycle(
                 "merger_outcome": "recheck",
                 "reason": f"post-reconciliation-check-read-failed: {error}",
                 "commit": new_head,
+                "audited_commit": commit,
                 "reconciliation": reconciliation,
             }), reconciliation)
         if fresh_report["state"] != CHECK_STATE_PASS:
@@ -428,6 +449,7 @@ def run_merger_lifecycle(
                 "merger_outcome": "recheck",
                 "reason": f"post-reconciliation-check-state-{fresh_report['state']}",
                 "commit": new_head,
+                "audited_commit": commit,
                 "reconciliation": reconciliation,
             }), reconciliation)
         return ("proceed", new_head, reconciliation)
@@ -1372,7 +1394,13 @@ def finalize_merger_record(
         pitch_event = receipt["pitch_event"]
         original_data = pitch_event.get("data", {}) if isinstance(pitch_event.get("data"), dict) else {}
         redispatch_data = dict(original_data)
-        redispatch_data[MERGE_CONFLICT_REDISPATCH_DATA_KEY] = str(pitch_event["id"])
+        # The marker always names the ROOT pitch of the redispatch lineage,
+        # never the intermediate generation: the bus-derived counter anchors
+        # at the root so exactly one automatic re-dispatch exists per chain
+        # ever, across generations.
+        redispatch_data[MERGE_CONFLICT_REDISPATCH_DATA_KEY] = str(
+            original_data.get(MERGE_CONFLICT_REDISPATCH_DATA_KEY) or pitch_event["id"]
+        )
         redispatch_data["redispatch_reason"] = (
             "merge-conflict correction budget exhausted; bounded automatic re-dispatch "
             f"of the original triggering event (at most {MAX_MERGE_CONFLICT_REDISPATCHES} per chain)"
@@ -1464,13 +1492,24 @@ def finalize_merger_record(
             )
             return "closed-unmerged"
         next_attempt = dispatcher._now() + MERGER_RECHECK_BACKOFF_SECONDS
-        dispatcher.store.update_record(
-            event_id,
-            status="scheduled",
-            next_attempt_at=next_attempt,
-            merger_rechecks=rechecks + 1,
-            last_failure=None,
-        )
+        recheck_update: dict[str, Any] = {
+            "status": "scheduled",
+            "next_attempt_at": next_attempt,
+            "merger_rechecks": rechecks + 1,
+            "last_failure": None,
+        }
+        reconciliation = receipt.get("reconciliation")
+        if isinstance(reconciliation, dict) and reconciliation.get("head_sha"):
+            # Additive dispatcher state: the reconciliation continuity record
+            # the next pass restores so the pinned merge converges on the
+            # reconciled head instead of re-classifying it as a foreign head.
+            recheck_update["mechanical_reconciliation"] = {
+                "audited_commit": str(receipt.get("audited_commit", "")),
+                "reconciled_head": str(reconciliation["head_sha"]),
+                "branch": str(reconciliation.get("branch", "")),
+                "base_branch": str(reconciliation.get("base_branch", "")),
+            }
+        dispatcher.store.update_record(event_id, **recheck_update)
         dispatcher.log(
             "merger-recheck-scheduled",
             triggering_event_id=event_id,
