@@ -1658,6 +1658,25 @@ class Provisioner:
         )
         return actions
 
+    def _latest_retraction_event(self, actor_type: str) -> dict[str, Any] | None:
+        """The most recent bus-visible retraction fact for one actor type.
+
+        The retraction event — never the reconciliation pass that happens to
+        observe its consequences — is the true cause of the removal lifecycle
+        facts. Scan-triggered reconciles race the consumer-delivered
+        retraction reconcile: whichever pass performs the cleanup, causal
+        attribution must root in the retraction fact itself.
+        """
+        latest: dict[str, Any] | None = None
+        for document in self._documents:
+            if not isinstance(document, dict) or document.get("type") != PROVISIONER_ACTOR_RETRACTED:
+                continue
+            if _payload_of(document).get("actor_type") != actor_type:
+                continue
+            if isinstance(document.get("id"), str) and isinstance(document.get("correlationid"), str):
+                latest = document
+        return latest
+
     def _cleanup_retracted_actor(
         self,
         actor_type: str,
@@ -1668,6 +1687,11 @@ class Provisioner:
         container = self._docker.inspect(expected_name)
         if container is None or not self._container_is_own_scope(container):
             return []
+        # Causal truth: the retraction fact causes the removal, never the
+        # incidental reconcile trigger. Scan reconciles otherwise poach the
+        # cleanup with scan-rooted correlation and the retraction-correlated
+        # lifecycle facts the bus contract requires would never exist.
+        fact_cause: dict[str, Any] = self._latest_retraction_event(actor_type) or cause
         actions: list[dict[str, Any]] = []
         if container.state == "running":
             self._docker.stop_container(container.container_id, self.config.stop_timeout_seconds)
@@ -1676,7 +1700,7 @@ class Provisioner:
                 actor_type,
                 container,
                 container.image_ref,
-                cause,
+                fact_cause,
                 detail="retraction reconciliation: managed container stopped",
             )
             self._publish_and_observe(stopped_fact)
@@ -1688,13 +1712,13 @@ class Provisioner:
                     "detail": "stopped for retracted actor",
                 }
             )
-        self._docker.remove_container(container.container_id, force=False)
+        self._docker.remove_container(container.container_id, force=True)
         removed_fact = self._construct_instance_fact(
             PROVISIONER_INSTANCE_REMOVED,
             actor_type,
             container,
             container.image_ref,
-            cause,
+            fact_cause,
             detail="retraction reconciliation: managed container removed",
         )
         self._publish_and_observe(removed_fact)
