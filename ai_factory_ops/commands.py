@@ -42,11 +42,34 @@ COMMANDS: list[dict[str, Any]] = [
     {
         "name": "status",
         "synopsis": (
-            "Live board: chains in flight with current phase and lane occupancy signals, "
-            "pending human-intervention escalations, and recent merges. Concise by default; "
-            "read-only, derived from bus facts through the persistent projection."
+            "Live board: genuinely in-flight chains only — chains whose terminal fact "
+            "(merge completed, cancellation applied, not-buildable verdict) exists on the "
+            "bus are folded out. Concise by default: one compact object per chain with "
+            "correlation id, title, current phase, and last event time, small enough to "
+            "paste into an agent context. Plus pending human-intervention escalations and "
+            "recent merges. Read-only, derived from bus facts through the persistent projection."
         ),
         "params": [
+            {
+                "name": "--include-terminal",
+                "kind": "flag",
+                "required": False,
+                "default": False,
+                "description": (
+                    "Also expose terminal/historical chains (merged, cancelled, rejected) "
+                    "under terminal_chains. Default: hidden — the board is live work only."
+                ),
+            },
+            {
+                "name": "--full",
+                "kind": "flag",
+                "required": False,
+                "default": False,
+                "description": (
+                    "Full per-chain detail (actors, roles, jobs, event counts) instead of "
+                    "the concise default rows. Event payloads stay behind: factory chains show <id>"
+                ),
+            },
             {
                 "name": "--database",
                 "kind": "path",
@@ -64,7 +87,12 @@ COMMANDS: list[dict[str, Any]] = [
         ],
         "write": False,
         "output_schema": "urn:ai-factory:cli:factory-status.v1",
-        "examples": ["factory status", "factory status --human"],
+        "examples": [
+            "factory status",
+            "factory status --human",
+            "factory status --include-terminal",
+            "factory status --full",
+        ],
     },
     {
         "name": "chains list",
@@ -75,7 +103,7 @@ COMMANDS: list[dict[str, Any]] = [
                 "kind": "enum",
                 "required": False,
                 "default": None,
-                "choices": ["in-flight", "escalated", "completed"],
+                "choices": ["in-flight", "escalated", "completed", "cancelled", "rejected"],
                 "description": "Optional chain-state filter.",
             },
             {
