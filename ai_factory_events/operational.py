@@ -290,9 +290,27 @@ def role_for_actor(actor: str | None, event_type: str | None = None) -> str:
 
 
 def _terminal(event: dict[str, Any]) -> bool:
+    """True when the event is terminal evidence for the correlation chain it belongs to.
+
+    Terminality is derived exclusively from facts the factory already emits —
+    no new semantics are invented here:
+
+    - ``*.completed.*`` envelope types carry ``outcome``/``verdict`` payload
+      values recorded as terminal by their contracts (implementation outcomes,
+      merge facts, audit verdicts, provisioner reconciliation completions);
+    - ``work_cancellation.applied`` is the terminal operator-cancelled state
+      for the work, per its contract description;
+    - ``intake.verdict_recorded`` with verdict ``not-buildable`` means the
+      intake chain ended without any build: nothing further can follow.
+    """
+
     typ = str(event.get("type") or "")
     data = event.get("data") if isinstance(event.get("data"), dict) else {}
     if ".completed." in typ or typ.endswith(".completed"):
+        return True
+    if typ.startswith("ai_factory.work_cancellation.applied."):
+        return True
+    if typ.startswith("ai_factory.intake.verdict_recorded.") and data.get("verdict") == "not-buildable":
         return True
     return isinstance(data.get("outcome"), str) and data.get("outcome") in {"completed", "failed", "rejected", "passed"}
 
@@ -307,17 +325,63 @@ def group_events(events: Iterable[dict[str, Any]]) -> dict[str, list[dict[str, A
     return groups
 
 
+def _is_intervention_requested(event: dict[str, Any]) -> bool:
+    return str(event.get("type") or "").startswith("ai_factory.human_intervention.requested.")
+
+
+def _is_intervention_resolved(event: dict[str, Any]) -> bool:
+    return str(event.get("type") or "").startswith("ai_factory.human_intervention.resolved.")
+
+
+def _is_merge_completed(event: dict[str, Any]) -> bool:
+    return str(event.get("type") or "").startswith("ai_factory.merge.completed.")
+
+
+def _is_cancellation_applied(event: dict[str, Any]) -> bool:
+    return str(event.get("type") or "").startswith("ai_factory.work_cancellation.applied.")
+
+
+def _is_not_buildable_verdict(event: dict[str, Any]) -> bool:
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    return (
+        str(event.get("type") or "").startswith("ai_factory.intake.verdict_recorded.")
+        and data.get("verdict") == "not-buildable"
+    )
+
+
+def chain_state(events: Sequence[dict[str, Any]]) -> str:
+    """Fold a chain's bus facts into exactly one lifecycle state.
+
+    Terminal states are derived from terminal facts already emitted today:
+
+    - ``cancelled``: a work_cancellation.applied fact exists — the contract
+      names it the terminal operator-cancelled state for the work;
+    - ``rejected``: an intake verdict_recorded fact with verdict
+      ``not-buildable`` exists — the intake chain ended without any build;
+    - ``completed``: any other terminal completion fact exists (merge
+      completed, implementation/audit completion outcomes per contract);
+    - ``escalated``: an intervention was requested and no resolving fact
+      exists yet — live work waiting on a human;
+    - ``in-flight``: bus evidence exists and none of the above.
+    """
+
+    if any(_is_cancellation_applied(e) for e in events):
+        return "cancelled"
+    if any(_is_not_buildable_verdict(e) for e in events):
+        return "rejected"
+    if any(_terminal(e) for e in events):
+        return "completed"
+    resolved_ids = {str(e.get("causationid")) for e in events if _is_intervention_resolved(e)}
+    escalated = any(
+        _is_intervention_requested(e) and str(e.get("id")) not in resolved_ids for e in events
+    )
+    return "escalated" if escalated else "in-flight"
+
+
 def chain_view(correlation_id: str, events: Sequence[dict[str, Any]]) -> ChainView:
     actors = tuple(sorted({str(e.get("actor")) for e in events if e.get("actor")}))
     roles = tuple(sorted({role_for_actor(e.get("actor") if isinstance(e.get("actor"), str) else None, e.get("type") if isinstance(e.get("type"), str) else None) for e in events}))
-    terminal_seen = any(_terminal(e) for e in events)
-    escalated = any("intervention" in str(e.get("type") or "") for e in events)
-    if terminal_seen:
-        state = "completed"
-    elif escalated:
-        state = "escalated"
-    else:
-        state = "in-flight"
+    state = chain_state(events)
     return ChainView(
         correlation_id=correlation_id,
         state=state,
@@ -350,15 +414,22 @@ def query_range(
     }
 
 
+TERMINAL_STATES = frozenset({"completed", "cancelled", "rejected"})
+
+
 def in_flight(database: str | Path = DEFAULT_DATABASE) -> dict[str, Any]:
-    """Return chains with bus evidence but no terminal completion fact."""
+    """Return chains with bus evidence but no terminal fact.
+
+    Escalated chains (open human intervention, not terminally resolved) are
+    still live work and remain on the board labelled ``escalated``.
+    """
 
     facts = list(load_facts(database))
     groups = group_events(facts)
     active = {}
     for key, events in sorted(groups.items()):
         view = chain_view(key, events)
-        if view.state != "completed":
+        if view.state not in TERMINAL_STATES:
             active[key] = _chain_json(view)
     return {
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
