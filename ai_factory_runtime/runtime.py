@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -89,6 +90,180 @@ def _bounded_usage_accounting(accounting: dict[str, Any]) -> dict[str, Any]:
 
 class DockerUnavailableError(RuntimeError):
     """Docker cannot be used; dispatcher startup must fail closed."""
+
+
+# Self-healing actor image pre-flight (image-prune incident fix; journal
+# 20261230T003500Z and the 2026-12-31/2027-01-01 recurrence). Locally-built
+# actor images are unreferenced between ephemeral jobs, so external cleanup
+# (image prune timers) can silently delete them. Before this machinery, the
+# first symptom was a doomed container launch dying with "pull access denied"
+# surfaced as a generic ACP connection failure — discovered only after three
+# retries and an operator escalation. The pre-flight verifies the pinned image
+# exists locally BEFORE any launch attempt, may execute the repository-owned
+# pinned build script exactly once per job as a bounded recovery action, and
+# otherwise fails fast with a distinct image-missing outcome.
+#
+# Hard bound on the rebuild subprocess. Rebuilds are repository-owned pinned
+# scripts with their own SHA verification; the timeout exists so a wedged
+# build can never park the dispatcher. Twenty minutes is far above the
+# measured worst case for the pinned actor builds while remaining a hard
+# bound by construction.
+IMAGE_INSPECT_TIMEOUT_SECONDS = 10.0
+IMAGE_REBUILD_TIMEOUT_SECONDS = 1200.0
+_IMAGE_MISSING_OUTCOME = "image-missing"
+_ACTOR_DIR_NAME_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
+
+
+def image_present_locally(image: str, *, timeout_seconds: float = IMAGE_INSPECT_TIMEOUT_SECONDS) -> bool:
+    """Whether the pinned image reference exists in the local Docker host.
+
+    Inspection is read-only daemon state; it never pulls. Any error
+    (timeout, missing daemon answer, nonzero inspect) is treated as absent
+    so the launch decision fails closed toward the rebuild/fast-fail path
+    rather than toward a doomed launch.
+    """
+
+    try:
+        result = subprocess.run(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", image],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
+def resolve_actor_build_script(actor: ActorEntry, *, repo_root: Path | None = None) -> Path | None:
+    """Resolve the repository-owned build script for one actor, or None.
+
+    The mapping is a deterministic convention, not catalog configuration:
+    every actor directory under ``actors/`` that owns a ``build-image.sh``
+    is scanned, and the script is selected when the actor's pinned image
+    reference matches the script's own default/pinned image name (the
+    ``IMAGE_NAME="${1:-<name>}"`` / ``IMAGE_REF="${1:-<name>}"`` convention
+    every repository build script follows, where several scripts may pin
+    the same shared image — the first match in sorted directory order
+    wins, and all matching scripts build the same image by construction
+    of the convention). A script whose declared default does not match is
+    never selected; catalog entries whose image no repository script pins
+    simply get no rebuild option. The catalog itself is unchanged.
+    """
+
+    root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parent.parent
+    actors_root = (root / "actors").resolve()
+    image = actor.runtime.image
+    if not actors_root.is_dir():
+        return None
+    for actor_dir in sorted(actors_root.iterdir()):
+        if not actor_dir.is_dir() or _ACTOR_DIR_NAME_RE.fullmatch(actor_dir.name) is None:
+            continue
+        script = (actor_dir / "build-image.sh").resolve()
+        try:
+            script.relative_to(actors_root)
+        except ValueError:
+            continue
+        if not script.is_file() or script.is_symlink():
+            continue
+        try:
+            text = script.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        # The script is repository-owned and pinned; selecting it requires
+        # that its own pinned default image reference is exactly the
+        # catalog-pinned reference. This prevents ever building the wrong
+        # image for an actor.
+        if re.search(r'^IMAGE_(?:NAME|REF)="\$\{1:-' + re.escape(image) + r'\}"', text, re.MULTILINE):
+            return script
+    return None
+    actors_root = (root / "actors").resolve()
+    for candidate in candidates:
+        if _ACTOR_DIR_NAME_RE.fullmatch(candidate) is None:
+            continue
+        script = (actors_root / candidate / "build-image.sh").resolve()
+        try:
+            script.relative_to(actors_root)
+        except ValueError:
+            continue
+        if script.is_file() and not script.is_symlink():
+            return script
+    return None
+
+
+def rebuild_actor_image(
+    actor: ActorEntry,
+    script: Path,
+    *,
+    timeout_seconds: float = IMAGE_REBUILD_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Execute the repository-owned pinned build script once, bounded in time.
+
+    The script receives the pinned image reference as its single argument,
+    matching every existing actor build script's ``IMAGE_NAME="${1:-...}"``
+    convention. The rebuild executes only repository-owned pinned scripts;
+    whatever SHA verification and network access the script itself performs
+    is unchanged script behavior. No output content is trusted: success is
+    decided by exit status plus a post-build local re-inspection performed
+    by the caller.
+    """
+
+    evidence: dict[str, Any] = {
+        "script": str(script),
+        "image": actor.runtime.image,
+        "timeout_seconds": timeout_seconds,
+    }
+    try:
+        result = subprocess.run(
+            ["bash", str(script), actor.runtime.image],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        evidence.update({"outcome": "timeout", "returncode": None})
+        return evidence
+    except OSError as error:
+        evidence.update({"outcome": "spawn-error", "error": f"{type(error).__name__}: {error}", "returncode": None})
+        return evidence
+    evidence.update(
+        {
+            "outcome": "exited",
+            "returncode": result.returncode,
+            # Bounded tails: build output is operational debugging evidence,
+            # never parsed for semantic decisions.
+            "stdout_tail": result.stdout[-4000:],
+            "stderr_tail": result.stderr[-4000:],
+        }
+    )
+    return evidence
+
+
+def image_missing_failure_reason(actor: ActorEntry, preflight: dict[str, Any]) -> str:
+    """The precise image-missing failure reason, distinct from ACP errors."""
+
+    rebuild = preflight.get("rebuild")
+    if rebuild is None:
+        detail = "no repository-owned build script exists for this actor"
+    elif rebuild.get("outcome") == "timeout":
+        detail = f"the repository-owned rebuild exceeded its bounded timeout ({rebuild.get('timeout_seconds')}s) and was aborted"
+    elif rebuild.get("outcome") == "spawn-error":
+        detail = f"the repository-owned rebuild could not start: {rebuild.get('error')}"
+    elif rebuild.get("returncode") != 0:
+        detail = f"the repository-owned rebuild exited with status {rebuild.get('returncode')}"
+    else:
+        detail = "the repository-owned rebuild completed but the image is still absent locally"
+    return (
+        f"pinned actor image {actor.runtime.image!r} is absent from the local Docker host "
+        f"(external cleanup prunes unreferenced locally-built images) and {detail}; "
+        "the job was never launched. Operator action: rebuild the image with the actor's "
+        "pinned build-image.sh or investigate the rebuild failure evidence in this job log, "
+        "then re-dispatch. This is an infrastructure-custody failure, not an ACP/agent failure."
+    )
 
 
 @dataclass(frozen=True)
@@ -441,6 +616,39 @@ class AcpDockerRuntime:
             if stderr_collect_timeout_seconds is not None
             else STDERR_COLLECT_TIMEOUT_SECONDS
         )
+
+    def _image_preflight(self, actor: ActorEntry) -> dict[str, Any]:
+        """Verify the pinned actor image locally; rebuild at most once per job.
+
+        Returns structured evidence recorded into the job log on every path:
+        the initial inspection, the rebuild decision, the rebuild outcome
+        evidence when attempted, and the final post-rebuild inspection. The
+        rebuild is exactly one bounded invocation of the repository-owned
+        pinned script — never a loop, never a pull, never an external
+        registry substitute.
+        """
+
+        evidence: dict[str, Any] = {
+            "image": actor.runtime.image,
+            "initial_inspection_present": None,
+            "rebuild": None,
+            "post_rebuild_inspection_present": None,
+        }
+        if image_present_locally(actor.runtime.image):
+            evidence["initial_inspection_present"] = True
+            evidence["image_present"] = True
+            return evidence
+        evidence["initial_inspection_present"] = False
+        script = resolve_actor_build_script(actor)
+        if script is None:
+            evidence["rebuild"] = None
+            evidence["image_present"] = False
+            return evidence
+        rebuild = rebuild_actor_image(actor, script)
+        evidence["rebuild"] = rebuild
+        evidence["post_rebuild_inspection_present"] = image_present_locally(actor.runtime.image)
+        evidence["image_present"] = bool(evidence["post_rebuild_inspection_present"])
+        return evidence
 
     def _host_mappings(self) -> list[str]:
         """Map bootstrap hostnames into containers using host-side resolution.
@@ -976,6 +1184,72 @@ class AcpDockerRuntime:
             redact=delivery is not None,
             auth_mounts=actor.runtime.auth_mounts,
         )
+        # Self-healing image pre-flight (image-prune incident fix). The
+        # pinned image is verified locally BEFORE any launch is attempted:
+        # a missing image means the container could never start, so the
+        # launch is never attempted. If the actor's repository-owned pinned
+        # build script exists, exactly one bounded rebuild is executed per
+        # job; the image is re-inspected afterwards. Anything short of a
+        # locally present image fails the job fast with the distinct
+        # image-missing outcome instead of three doomed launches
+        # dying as generic ACP connection errors. No external registry pull
+        # ever happens here: recovery is regeneration from the pinned
+        # repository script only.
+        preflight = self._image_preflight(actor)
+        if not preflight["image_present"]:
+            failure = image_missing_failure_reason(actor, preflight)
+            finished = time.time()
+            details = {
+                "job_id": job_id,
+                "outcome": _IMAGE_MISSING_OUTCOME,
+                "exit_code": None,
+                "error": failure,
+                "image_preflight": preflight,
+                "docker_command": None,
+                "protocol_result": {},
+                "acp_session_metadata": None,
+                "usage_accounting": build_usage_accounting(None, []),
+                "protocol_message_count": 0,
+                "protocol_methods": [],
+                "protocol_exchanges": [],
+                "session_updates": [],
+                "permission_requests": [],
+                "container_stderr": "",
+                "timeout_container_cleanup": None,
+                "transport_teardown_exceeded_bound": False,
+                "session_completed": False,
+                "teardown_death_after_completion": False,
+                "prompt_sha256": None,
+            }
+            details.update(
+                {
+                    "schema_version": 1,
+                    "actor_catalog_identity": actor.catalog_identity,
+                    "actor_identity": actor.actor_urn,
+                    "triggering_event_id": event_key,
+                    "attempt": attempt,
+                    "started_at_unix": started,
+                    "finished_at_unix": finished,
+                    "duration_seconds": finished - started,
+                    "resource_limits": {
+                        "cpus": actor.runtime.cpu_limit,
+                        "memory": actor.runtime.memory_limit,
+                        "pids": actor.runtime.pids_limit,
+                        "timeout_seconds": actor.runtime.timeout_seconds,
+                    },
+                }
+            )
+            write_json_atomic(log_path, details, redact=delivery is not None, auth_mounts=actor.runtime.auth_mounts)
+            checkpoint.write("image-preflight-failed", **details)
+            return JobResult(
+                job_id=job_id,
+                outcome=_IMAGE_MISSING_OUTCOME,
+                exit_code=None,
+                error=failure,
+                log_path=log_path,
+                started_at=started,
+                finished_at=finished,
+            )
         try:
             details = asyncio.run(
                 self._run_async(
@@ -1001,6 +1275,7 @@ class AcpDockerRuntime:
                 "container_stderr": "",
             }
         finished = time.time()
+        details["image_preflight"] = preflight
         details.update(
             {
                 "schema_version": 1,

@@ -41,6 +41,10 @@ python3 scripts/actors/materialize_goose_openai_compatible.py \
 
 The helper writes mode-0600 host material under `~/.ai-factory/goose-openai-compatible/` and prints only non-secret metadata. The catalog mounts that material read-only at job time. Treat the materialized credential as a secret, never commit or copy it into the repository, and remove the transient material when the deployment is finished.
 
+### Self-healing image pre-flight
+
+Actor images are locally-built artifacts that external cleanup (image prune timers) can silently delete because they are unreferenced between ephemeral jobs. Before launching any actor container, the dispatcher verifies the pinned image exists locally. If it is missing and the actor's repository-owned `build-image.sh` pins exactly that image reference, the dispatcher executes the script exactly once per job as a bounded recovery action (20-minute hard timeout) and re-inspects. If the image is still absent — no script, rebuild failure, or timeout — the job fails fast with outcome `image-missing` and a precise operator-actionable failure reason in the job log, instead of burning doomed retries as generic ACP connection errors. The pre-flight never pulls from external registries: recovery is regeneration from the pinned repository script only. Rebuild evidence (script path, exit status, output tails) is recorded in the `image_preflight` section of every job log.
+
 ## Running the machinery
 
 **Singleton invariant (critical):** run exactly one active dispatcher, one Reactor, and one Provisioner per event topic. Scan-then-publish is not atomic across independent processes; never start a second instance against a topic until the prior one is stopped.

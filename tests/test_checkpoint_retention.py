@@ -272,7 +272,7 @@ class FinalRecordTranscriptTest(unittest.TestCase):
             patch("acp.spawn_agent_process", fake_spawn),
             patch(
                 "ai_factory_runtime.runtime.subprocess.run",
-                return_value=__import__("types").SimpleNamespace(returncode=0, stdout="", stderr=""),
+                return_value=__import__("types").SimpleNamespace(returncode=0, stdout="sha256:fake-image-id", stderr=""),
             ),
         ):
             runtime.run_job(actor, event, attempt=1, job_id=job_id)

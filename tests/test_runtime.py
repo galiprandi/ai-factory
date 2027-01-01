@@ -147,7 +147,11 @@ class RuntimeDurabilityTest(unittest.TestCase):
             # asyncio requires one for its internal self-pipe. Restoring the
             # interpreter primitive here permits no network access: it is a
             # process-local asynchronous wakeup primitive only.
-            with patch("socket.socketpair", _socket.socketpair), patch("acp.spawn_agent_process", fake_spawn):
+            with (
+                patch("socket.socketpair", _socket.socketpair),
+                patch("acp.spawn_agent_process", fake_spawn),
+                patch("ai_factory_runtime.runtime.image_present_locally", return_value=True),
+            ):
                 result = runtime.run_job(actor, event, attempt=1, job_id="durability-test")
             self.assertEqual(result.outcome, "exited")
             self.assertEqual(result.exit_code, -9)
@@ -453,9 +457,11 @@ class RuntimeBoundedTeardownTest(unittest.TestCase):
         self.assertIn("acp-transport-teardown-returned", stages)
 
         # Container hygiene: exactly one force-removal of exactly this job's
-        # uniquely named container, never any other workload.
+        # uniquely named container, never any other workload. (The pre-flight
+        # image inspection is filtered out: it is read-only daemon state, not
+        # workload mutation.)
         self.assertEqual(
-            [cmd for cmd, _kwargs in docker_calls],
+            [cmd for cmd, _kwargs in docker_calls if cmd[:2] != ["docker", "image"]],
             [["docker", "rm", "-f", f"ai-factory-job-{self.JOB_ID}"]],
         )
 
@@ -534,8 +540,10 @@ class RuntimeBoundedTeardownTest(unittest.TestCase):
         self.assertIn("transport-close-started", process.events)
         self.assertNotIn("transport-close-returned", process.events)
         # The kill-first container removal still happened before the wedge.
+        # (The pre-flight image inspection is filtered out: read-only daemon
+        # state, not workload mutation.)
         self.assertEqual(
-            [cmd for cmd, _kwargs in docker_calls],
+            [cmd for cmd, _kwargs in docker_calls if cmd[:2] != ["docker", "image"]],
             [["docker", "rm", "-f", "ai-factory-job-prefixed-wedge"]],
         )
 
@@ -619,6 +627,7 @@ class RuntimeBoundedTeardownTest(unittest.TestCase):
         with (
             patch("socket.socketpair", _socket.socketpair),
             patch("acp.spawn_agent_process", lambda *_args, **_kwargs: HangingEnterSpawn()),
+            patch("ai_factory_runtime.runtime.image_present_locally", return_value=True),
         ):
             thread, elapsed, holder = self._run_job_in_daemon_thread(runtime, actor, "wedge-spawn")
 
@@ -749,6 +758,7 @@ class RuntimeBoundedTeardownTest(unittest.TestCase):
         with (
             patch("socket.socketpair", _socket.socketpair),
             patch("acp.spawn_agent_process", fake_spawn),
+            patch("ai_factory_runtime.runtime.image_present_locally", return_value=True),
         ):
             started = time.monotonic()
             result = runtime.run_job(actor, event, attempt=1, job_id="stderr-wedge")
