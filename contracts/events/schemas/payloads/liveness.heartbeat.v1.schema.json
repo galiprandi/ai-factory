@@ -23,29 +23,71 @@
     "status": {
       "description": "Dispatcher operating state: idle (no active job, healthy) or busy (executing a job).",
       "type": "string",
-      "enum": ["idle", "busy"]
+      "enum": [
+        "idle",
+        "busy"
+      ]
     },
     "active_job_id": {
       "description": "Job identifier currently in execution, when the dispatcher is busy.",
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "active_job_started_at_unix": {
       "description": "Start time of the currently active job as seconds since the Unix epoch, when the dispatcher is busy.",
-      "type": ["number", "null"]
+      "type": [
+        "number",
+        "null"
+      ]
     },
     "last_consumed_offset": {
       "description": "Last consumed Kafka offset on the monitored topic partition set, when known.",
-      "type": ["integer", "null"],
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 0
     },
     "last_consumed_at_unix": {
       "description": "Time of the last consumed bus event as seconds since the Unix epoch, when known.",
-      "type": ["number", "null"]
+      "type": [
+        "number",
+        "null"
+      ]
     },
     "jobs_completed_in_window": {
       "description": "Number of jobs that reached a terminal dispatcher outcome in the emission window since the previous heartbeat.",
       "type": "integer",
       "minimum": 0
+    },
+    "probe_hold": {
+      "description": "Model-probe hold state when a dispatch is parked on evidence of provider/model incapacity: the bounded attempt budget is not consumed while the dispatcher re-probes on a bounded backoff. Null when no probe hold is active. Additive optional liveness evidence; never causes work.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "triggering_event_id",
+        "model_probe_failures",
+        "next_probe_at_unix"
+      ],
+      "properties": {
+        "triggering_event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_probe_failures": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "next_probe_at_unix": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

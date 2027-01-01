@@ -74,6 +74,7 @@ class HeartbeatEmitter:
         self._active_job_started_at: float | None = None
         self._last_consumed_offset: int | None = None
         self._last_consumed_at: float | None = None
+        self._probe_hold: dict[str, Any] | None = None
 
     # -- state feeding -------------------------------------------------
 
@@ -85,6 +86,24 @@ class HeartbeatEmitter:
         self._active_job_id = None
         self._active_job_started_at = None
         self._window_completed += 1
+
+    def note_probe_hold(self, triggering_event_id: str, *, failures: int, next_probe_at: float) -> None:
+        """Record one model-probe hold so heartbeat payloads expose it.
+
+        A probe-held job never launches a container, so it never surfaces
+        through the busy/active-job fields; without this note a factory
+        waiting on an incapacitated provider would look healthily idle in
+        exactly the degraded window supervision must observe.
+        """
+
+        self._probe_hold = {
+            "triggering_event_id": str(triggering_event_id),
+            "model_probe_failures": int(failures),
+            "next_probe_at_unix": float(next_probe_at),
+        }
+
+    def clear_probe_hold(self) -> None:
+        self._probe_hold = None
 
     @property
     def active_job_id(self) -> str | None:
@@ -109,6 +128,7 @@ class HeartbeatEmitter:
             "last_consumed_offset": self._last_consumed_offset,
             "last_consumed_at_unix": self._last_consumed_at,
             "jobs_completed_in_window": self._window_completed,
+            "probe_hold": self._probe_hold,
         }
 
     def due(self) -> bool:

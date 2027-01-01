@@ -102,6 +102,8 @@ from ai_factory_runtime.merger import (
 )
 from ai_factory_runtime.routing import RoutingBlockError, parse_routing_block
 from ai_factory_runtime.runtime import AcpDockerRuntime, JobResult, check_docker_available, write_json_atomic
+from ai_factory_runtime.model_probe import PROBE_ESCALATION_REASON
+from ai_factory_runtime.runtime import _MODEL_PROBE_FAILED_OUTCOME as MODEL_PROBE_FAILED_OUTCOME
 from ai_factory_runtime.store import DispatcherStore, normalize_event_id, same_uuid
 from ai_factory_events.cancellation import (
     CANCELLATION_APPLIED_TYPE,
@@ -115,6 +117,12 @@ DISPATCHER_ACTOR = "urn:ai-factory:actor:dispatcher"
 RUNTIME_SOURCE = "urn:ai-factory:producer:actor-runtime"
 INTERVENTION_REQUESTED = "ai_factory.human_intervention.requested.v1"
 INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
+#: Bounded model-probe hold backoff progression (seconds): 60, then 300,
+#: then 900. Probe wait time never consumes the bounded actor attempt
+#: budget; after the third failed probe cycle the dispatcher escalates to a
+#: human with the distinct ``model probe failed`` reason as evidence of
+#: provider/model incapacity.
+PROBE_BACKOFF_SECONDS: tuple[float, ...] = (60.0, 300.0, 900.0)
 IMPLEMENTATION_COMPLETED_V1 = "ai_factory.implementation.completed.v1"
 AUDIT_COMPLETED_V1 = "ai_factory.audit.completed.v1"
 MERGE_COMPLETED_V1 = "ai_factory.merge.completed.v1"
@@ -2190,6 +2198,150 @@ class Dispatcher:
             log_fields["publication"] = "deduplicated-existing-causal-intervention"
         self.log("audit-correction-budget-exhausted", **log_fields)
 
+    def publish_probe_escalation(
+        self,
+        triggering_event: dict[str, Any],
+        record: dict[str, Any],
+        failure: str,
+        probe_evidence: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Publish exactly one human escalation for model-probe exhaustion.
+
+        This is evidence of provider/model incapacity, not actor failure: the
+        reason string ``model probe failed`` is distinct so operators can tell
+        deployment-level incapacity apart from ordinary retries-exhausted
+        escalations at a glance.
+        """
+
+        escalation_key = str(record["event_id"])
+        probe_detail = ""
+        if isinstance(probe_evidence, dict):
+            probe_error = probe_evidence.get("error")
+            probe_model = probe_evidence.get("model")
+            if probe_model:
+                probe_detail += f" Probe model: {probe_model}."
+            if probe_error:
+                probe_detail += f" Final probe evidence: {probe_error}."
+        request = construct_event(
+            type=INTERVENTION_REQUESTED,
+            source=DISPATCHER_SOURCE,
+            actor=DISPATCHER_ACTOR,
+            caused_by=triggering_event,
+            subject=f"dispatcher-model-probe-exhaustion/{escalation_key}",
+            data={
+                "summary": PROBE_ESCALATION_REASON,
+                "context": (
+                    f"Dispatch record {escalation_key} driven by triggering event {triggering_event['id']} "
+                    f"of type {triggering_event['type']} never started: the model probe failed through its "
+                    "entire bounded backoff budget (three probe cycles), which is evidence the deployed "
+                    "provider endpoint or model is not serving. No bounded attempt budget was consumed."
+                    f"{probe_detail}"
+                ),
+                "options": [
+                    "approve re-dispatch of the original triggering event",
+                    "abandon this work item",
+                ],
+            },
+        )
+        request, metadata, created = self.publish_intervention_event_once(request)
+        if created:
+            self.log(
+                "intervention-request-published",
+                intervention_request_id=request["id"],
+                triggering_event_id=triggering_event["id"],
+                reason=PROBE_ESCALATION_REASON,
+                topic=metadata.topic,
+                partition=metadata.partition,
+                offset=metadata.offset,
+            )
+        else:
+            self.log(
+                "intervention-request-publication-deduplicated",
+                intervention_request_id=request["id"],
+                triggering_event_id=triggering_event["id"],
+            )
+        return request
+
+    def _apply_model_probe_failure(self, record: dict[str, Any], result: JobResult, *, attempt: int) -> str:
+        """Hold or escalate a job whose model probe failed before any launch.
+
+        Probe wait time never consumes the bounded attempt budget: the
+        record's ``attempts`` counter is rolled back to its pre-execution
+        value and probe cycles are accounted in the separate
+        ``model_probe_failures`` field. The hold itself is scheduled state
+        (visible in dispatcher state and heartbeats through the ordinary
+        ``job-launching``/``retry-scheduled`` log stream) with its own
+        bounded backoff progression; after the probe backoff budget is
+        exhausted the chain escalates to a human with the distinct
+        ``model probe failed`` reason.
+        """
+
+        key = str(record["event_id"])
+        # ``record`` is the store's live dict and already carries the
+        # incremented attempt counter from the launch preamble above; the
+        # pre-launch budget is exactly one less.
+        prior_attempts = max(0, attempt - 1)
+        probe_failures = int(record.get("model_probe_failures", 0)) + 1
+        failure = str(result.error or PROBE_ESCALATION_REASON)
+        probe_evidence = None
+        try:
+            import json as _json
+
+            log_details = _json.loads(Path(result.log_path).read_text(encoding="utf-8"))
+            if isinstance(log_details.get("model_probe"), dict):
+                probe_evidence = log_details["model_probe"]
+        except Exception:
+            probe_evidence = None
+        if probe_failures >= len(PROBE_BACKOFF_SECONDS):
+            # Probe backoff budget exhausted: the provider/model is
+            # mechanically evidenced as not serving. Escalate exactly once
+            # with the distinct incapacity reason; never retry blindly.
+            request = self.publish_probe_escalation(
+                record["triggering_event"], record, failure, probe_evidence=probe_evidence
+            )
+            self.store.update_record(
+                key,
+                status="escalated",
+                attempts=prior_attempts,
+                model_probe_failures=probe_failures,
+                last_failure=failure,
+                intervention_request_id=request["id"],
+            )
+            self.heartbeat.clear_probe_hold()
+            self.log(
+                "job-escalated-terminal",
+                triggering_event_id=key,
+                attempt=prior_attempts,
+                job_id=result.job_id,
+                intervention_request_id=request["id"],
+                model_probe_failures=probe_failures,
+                reason=PROBE_ESCALATION_REASON,
+                log_path=str(result.log_path),
+            )
+            return "escalated"
+        backoff = PROBE_BACKOFF_SECONDS[probe_failures - 1]
+        next_attempt = self._now() + backoff
+        self.store.update_record(
+            key,
+            status="scheduled",
+            attempts=prior_attempts,
+            model_probe_failures=probe_failures,
+            next_attempt_at=next_attempt,
+            last_failure=failure,
+        )
+        self.heartbeat.note_probe_hold(key, failures=probe_failures, next_probe_at=next_attempt)
+        self.heartbeat.maybe_emit()
+        self.log(
+            "model-probe-hold",
+            triggering_event_id=key,
+            model_probe_failures=probe_failures,
+            job_id=result.job_id,
+            next_probe_in_seconds=backoff,
+            next_attempt_at=next_attempt,
+            attempt_budget_consumed=False,
+        )
+        return "probe-hold"
+
     def execute_record(self, record: dict[str, Any]) -> str:
         triggering_event = record["triggering_event"]
         cancellation = self._cancellation_covering(triggering_event)
@@ -2256,6 +2408,7 @@ class Dispatcher:
             attempt=attempt,
             actor=actor.catalog_identity,
         )
+        self.heartbeat.clear_probe_hold()
         self.heartbeat.note_job_started(f"{record['event_id']}-attempt-{attempt}")
         try:
             result, delivery_receipt = self._run_job_lifecycle(actor, triggering_event, attempt=attempt, record=record)
@@ -2356,6 +2509,12 @@ class Dispatcher:
                 last_failure=verification_error,
             )
             raise DispatcherError(verification_error)
+        if result.outcome == MODEL_PROBE_FAILED_OUTCOME:
+            # Probe failure is evidence of provider/model incapacity, not
+            # actor behavior. The job never started: the hold is scheduled
+            # state with its own bounded backoff, and the bounded attempt
+            # budget is rolled back so probe wait never consumes it.
+            return self._apply_model_probe_failure(record, result, attempt=attempt)
         failure = self._failure_outcome(result)
         if result.error:
             failure += f": {result.error}"
