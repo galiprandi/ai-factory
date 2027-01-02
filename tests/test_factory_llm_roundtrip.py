@@ -105,7 +105,7 @@ class ScriptedAgent:
         if document is None:
             raise AssertionError("status output is not valid JSON")
         if document["status"] == "ok":
-            return document["data"]
+            return document["data"], document
         # Acceptable truthful outcome in a broker-less environment: the error
         # must be structured and instructional, never a traceback.
         error = document.get("error") or {}
@@ -113,7 +113,47 @@ class ScriptedAgent:
             raise AssertionError(f"status failed in an unexplained way: {error}")
         if "traceback" in (error.get("message") or "").lower():
             raise AssertionError("status leaked a traceback for an expected failure")
-        return None
+        return None, document
+
+    # -- step 2b: answer the canonical monitoring question --------------------
+
+    def answer_attention_question(self, status_data: dict | None, status_document: dict) -> dict:
+        """Answer 'does anything require attention right now?' using only tool output.
+
+        The agent must be able to answer from the status envelope alone: the
+        exception-first contract exposes ``attention_required`` and, when true,
+        an ``exceptions`` object naming what requires attention. A broker-less
+        environment yields a structured environment error, which is itself a
+        truthful answer about attention: the bus is unreachable.
+        """
+
+        if status_data is not None:
+            if "attention_required" not in status_data:
+                raise AssertionError(
+                    "status output does not answer the canonical monitoring question: "
+                    "no 'attention_required' field in the exception-first envelope"
+                )
+            if status_data["attention_required"]:
+                exceptions = status_data.get("exceptions")
+                if not isinstance(exceptions, dict) or not exceptions:
+                    raise AssertionError(
+                        "attention_required is true but exceptions does not name what requires attention"
+                    )
+            return {
+                "answerable": True,
+                "attention_required": bool(status_data["attention_required"]),
+                "exceptions": status_data.get("exceptions"),
+            }
+        return {
+            "answerable": True,
+            "attention_required": True,
+            "exceptions": {
+                "environment": {
+                    "code": (status_document.get("error") or {}).get("code"),
+                    "note": "bus unreachable from this environment: monitoring itself is degraded, which requires attention",
+                }
+            },
+        }
 
     # -- step 3: construct one validated write invocation --------------------
 
@@ -178,7 +218,9 @@ class LlmRoundTripTest(unittest.TestCase):
     def test_zero_documentation_agent_round_trip(self):
         agent = ScriptedAgent(CLI)
         manifest = agent.discover_interface()
-        agent.inspect_status(manifest)  # may be None in broker-less runs; must not crash
+        status_data, status_document = agent.inspect_status(manifest)
+        answer = agent.answer_attention_question(status_data, status_document)
+        self.assertTrue(answer["answerable"])
         result = agent.construct_write_invocation(manifest)
         self.assertEqual(result["command"], "cancel")
         # The full transcript must show the agent never needed anything but the binary.
@@ -193,8 +235,11 @@ def record_evidence() -> Path:
     try:
         manifest = agent.discover_interface()
         outcome["steps"]["discover"] = "ok"
-        status = agent.inspect_status(manifest)
+        status, status_document = agent.inspect_status(manifest)
         outcome["steps"]["status"] = "ok" if status is not None else "truthful-environment-error"
+        attention = agent.answer_attention_question(status, status_document)
+        outcome["steps"]["attention_question"] = "answered"
+        outcome["attention_answer"] = attention
         write_result = agent.construct_write_invocation(manifest)
         outcome["steps"]["write_dry_run"] = write_result["data"]["event"]["type"]
         outcome["verdict"] = "pass"

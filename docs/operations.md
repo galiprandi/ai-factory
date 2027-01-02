@@ -24,13 +24,17 @@ No broker, no Docker, no network:
 
 ## Unified operator CLI (`factory`)
 
-`scripts/factory` is the machine-first unified operator entry point over the `ai_factory_ops` SDK; the legacy single-purpose scripts beneath it remain working. Its canonical output contract is one versioned JSON envelope per invocation (`schema_version`, `command`, `status`, `data`, `error`); `--human` appends a human summary. The interface is self-discoverable in flight — the complete machine-readable manifest (every command, parameter, enum, example) is generated from the same registry that implements the parser:
+`scripts/factory` is the machine-first unified operator entry point over the `ai_factory_ops` SDK; the legacy single-purpose scripts beneath it remain working. Its canonical output contract is one versioned JSON envelope per invocation (`schema_version`, `command`, `status`, `data`, `error`); `--human` appends a human summary. The interface is self-discoverable in flight — the complete machine-readable manifest (every command, parameter, enum, example) is generated from the same registry that implements the parser.
+
+Monitoring is exception-first: `factory status` answers "does anything require my attention right now?" in bounded JSON (`attention_required`, `exception_count`, `exceptions` naming pending interventions, stalled chains, stale actors, probe holds, invalid bus messages). A healthy factory is tiny output. The projection discriminates work from telemetry mechanically: liveness heartbeats are actor telemetry and never constitute work chains — they surface only under `actors health`. Chain lifecycle phases (intake/gatekeeper/build/audit/merge/correction) are derived causally from each chain's own facts; underivable states degrade honestly to `unknown`. Terminal chains (merged, cancelled, rejected at the gate) never appear in the default live board.
 
 ```sh
 python3 scripts/factory discover        # complete JSON interface manifest
-python3 scripts/factory status          # live board: in-flight chains, pending escalations, recent merges
-python3 scripts/factory chains list [--state escalated]
-python3 scripts/factory chains show <correlation-id>
+python3 scripts/factory status          # exception-first attention check: 'does anything require attention?'
+python3 scripts/factory status --board  # opt-in: include per-chain live board rows (phase, lane position)
+python3 scripts/factory chains list [--state escalated|completed|in-flight]   # work chains only, never telemetry
+python3 scripts/factory chains show <correlation-id>   # compact causal timeline drill-down
+python3 scripts/factory actors health   # liveness heartbeats projected as actor health (never chains)
 python3 scripts/factory events tail [--count 25]
 python3 scripts/factory events query --type ai_factory.merge.completed.v2
 ```

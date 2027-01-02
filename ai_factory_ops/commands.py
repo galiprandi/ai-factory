@@ -51,6 +51,16 @@ COMMANDS: list[dict[str, Any]] = [
         ),
         "params": [
             {
+                "name": "--board",
+                "kind": "flag",
+                "required": False,
+                "default": False,
+                "description": (
+                    "Opt-in verbosity: include per-chain live board rows (correlation id, title, "
+                    "lifecycle phase, time-in-phase, lane position). Default output is exceptions-first only."
+                ),
+            },
+            {
                 "name": "--database",
                 "kind": "path",
                 "required": False,
@@ -67,7 +77,7 @@ COMMANDS: list[dict[str, Any]] = [
         ],
         "write": False,
         "output_schema": "urn:ai-factory:cli:factory-status.v1",
-        "examples": ["factory status", "factory status --human"],
+        "examples": ["factory status", "factory status --board", "factory status --human"],
     },
     {
         "name": "chains list",

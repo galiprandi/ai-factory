@@ -171,6 +171,7 @@ def factory_status(
     *,
     database: str = DEFAULT_DATABASE,
     timeout_seconds: float = 30.0,
+    include_board: bool = False,
     stall_threshold_seconds: float = monitoring.DEFAULT_STALL_THRESHOLD_SECONDS,
     actor_stale_seconds: float = monitoring.DEFAULT_ACTOR_STALE_SECONDS,
 ) -> dict[str, Any]:
@@ -180,8 +181,10 @@ def factory_status(
     in bounded JSON: pending human interventions, stalled in-flight chains,
     stale or absent actor heartbeats, active model-probe holds, and invalid
     bus messages. A healthy factory yields ``attention_required: false`` and
-    an empty exceptions object. The live work board and actor health are
-    included compactly; per-chain drill-down lives in ``chains show``.
+    an empty exceptions object — tiny output. Verbosity is opt-in, never
+    default: the live work board rows are included only with
+    ``include_board`` (the board is always available as ``chains list``);
+    per-chain drill-down lives in ``chains show``.
     """
 
     _catch_up_projection(database, timeout_seconds)
@@ -209,43 +212,39 @@ def factory_status(
     )
 
     board = []
-    for row in projection["live"]:
-        board.append(
-            {
-                "correlation_id": row["correlation_id"],
-                "title": row.get("title"),
-                "phase": row.get("phase"),
-                "time_in_phase_seconds": row.get("time_in_phase_seconds"),
-                "lane": row.get("lane"),
-            }
-        )
+    if include_board:
+        for row in projection["live"]:
+            board.append(
+                {
+                    "correlation_id": row["correlation_id"],
+                    "title": row.get("title"),
+                    "phase": row.get("phase"),
+                    "time_in_phase_seconds": row.get("time_in_phase_seconds"),
+                    "lane": row.get("lane"),
+                }
+            )
 
-    actors = [
-        {
-            "component": row["component"],
-            "fresh": row["fresh"],
-            "age_seconds": row["age_seconds"],
-            "status": row.get("status"),
-        }
-        for row in actor_rows
-    ]
-
-    return {
+    result = {
         "generated_at": now.isoformat().replace("+00:00", "Z"),
         "attention_required": exceptions["attention_required"],
         "exception_count": exceptions["exception_count"],
         "exceptions": exceptions["exceptions"],
         "live_work": {
-            "in_flight_chain_count": len(board),
+            "in_flight_chain_count": len(projection["live"]),
             "chains": board,
         },
-        "actor_health": actors,
+        "actor_health": {
+            "actor_count": len(actor_rows),
+            "fresh_count": sum(1 for row in actor_rows if row["fresh"]),
+        },
         "visibility_note": (
             "Bus-derived visibility only: actor-internal progress is not on the bus; "
             "absence of completion is the only honest in-flight signal. Liveness heartbeats "
-            "are actor telemetry and appear under actor_health, never as work chains."
+            "are actor telemetry and appear under actor health, never as work chains. "
+            "Board rows are opt-in: 'factory status --board' or 'factory chains list'."
         ),
     }
+    return result
 
 
 def chains_list(
