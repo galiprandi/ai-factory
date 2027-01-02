@@ -65,6 +65,12 @@ WORK_ANCHOR_PREFIXES = (
 # conservative: a single build job legitimately runs for tens of minutes
 # without emitting intermediate bus facts (the honesty bound of the current
 # contract), so the threshold sits well beyond the slowest observed cycle.
+#
+# Lane position is considered before naming a stall (pitch use case 1): a
+# chain queued behind other chains in its lane (position > 1) is silent BY
+# DESIGN — the lane leader owns the executor — so queue silence is never a
+# stall exception. Only lane-active chains (position 1) and chains with no
+# derivable lane are stall-judged.
 DEFAULT_STALL_THRESHOLD_SECONDS = 4 * 60 * 60  # 4 hours
 
 # Actor freshness: heartbeats are emitted every ~30 seconds in both idle and
@@ -466,12 +472,23 @@ def derive_exceptions(
     Every exception is derived from bus facts only: pending interventions,
     stalled chains, stale actor heartbeats, silent actors (no heartbeat ever
     observed while work is in flight), probe holds, and invalid bus messages.
+
+    Stall judgment considers lane position, per the pitch: chains queued
+    behind other chains in their lane (lane position > 1) are silent by
+    design — the lane leader owns the executor — so their silence is queue
+    discipline, not a stall. Only lane-active chains (position 1) and chains
+    whose lane cannot be derived are stall-judged. ``derive_lane_positions``
+    must run over ``live_rows`` before this function (ops does so).
     """
 
     moment = now or datetime.now(timezone.utc)
 
     stalled = []
     for row in live_rows:
+        lane = row.get("lane")
+        if isinstance(lane, dict) and lane.get("position", 1) > 1:
+            # Queued behind other chains in its lane: silence is expected.
+            continue
         last_dt = _parse_time(row.get("last_time"))
         age = _seconds_between(last_dt, moment)
         if age is not None and age > stall_threshold_seconds:

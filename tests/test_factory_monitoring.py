@@ -378,6 +378,54 @@ class ExceptionFirstStatusTest(unittest.TestCase):
         self.assertEqual(stalled[0]["correlation_id"], facts[0]["correlationid"])
         self.assertEqual(stalled[0]["phase"], "build")
 
+    def test_queued_chain_silence_is_not_stall_exception(self):
+        # Pitch use case 1: lane position must be considered. A chain queued
+        # behind others in its lane (position > 1) is silent BY DESIGN — the
+        # lane leader owns the executor — so queue silence is never a stall.
+        leader = submission_chain(stop_at="build")
+        follower = submission_chain(stop_at="build")
+        # same target repository, follower younger → position 2
+        for event in follower:
+            event["time"] = minutes_ago(30)
+        facts = leader + follower
+        status = self._run_status(facts, stall_threshold_seconds=60.0)
+        stalled_ids = [
+            item["correlation_id"]
+            for item in status["exceptions"].get("stalled_chains", [])
+        ]
+        self.assertIn(leader[0]["correlationid"], stalled_ids)
+        self.assertNotIn(follower[0]["correlationid"], stalled_ids)
+
+    def test_only_lane_leader_is_stall_judged_in_silent_lane(self):
+        # Reproduces the auditor's counterexample directly: chain at lane
+        # position 3 with queued_behind=2 silent beyond the threshold must
+        # not be reported as stalled.
+        chains = [submission_chain(stop_at="build") for _ in range(3)]
+        for index, chain in enumerate(chains):
+            for event in chain:
+                # order: first chain oldest → positions 1, 2, 3
+                event["time"] = minutes_ago(90 - 30 * index)
+        facts = [event for chain in chains for event in chain]
+        status = self._run_status(facts, stall_threshold_seconds=60.0)
+        stalled = status["exceptions"].get("stalled_chains", [])
+        stalled_ids = [item["correlation_id"] for item in stalled]
+        self.assertEqual(stalled_ids, [chains[0][0]["correlationid"]])
+
+    def test_lane_less_chain_is_still_stall_judged(self):
+        # A chain with no derivable lane (null) cannot appeal to queue
+        # discipline — it must be stall-judged like a lane-active chain.
+        pitch = make_event(
+            PITCH_APPROVED,
+            {"title": "bare pitch", "pitch_text": "p"},
+            time=minutes_ago(50),
+        )
+        status = self._run_status([pitch], stall_threshold_seconds=60.0)
+        stalled_ids = [
+            item["correlation_id"]
+            for item in status["exceptions"].get("stalled_chains", [])
+        ]
+        self.assertIn(pitch["correlationid"], stalled_ids)
+
     def test_stale_actor_heartbeat_is_exception(self):
         facts = heartbeat_chain(count=3)
         for event in facts:
