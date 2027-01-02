@@ -294,6 +294,315 @@ class ResolveEnumDiscoveryTest(unittest.TestCase):
                 )
 
 
+class StatusTerminalFoldingTest(unittest.TestCase):
+    """Regression: factory status folds terminal chains out of the live board.
+
+    Fixture chains cover merge.completed, cancellation.applied, and the
+    not-buildable intake verdict — all must be terminal, never reported as
+    in-flight — while genuinely in-flight chains stay on the concise board.
+    """
+
+    MERGED_CHAIN = "aaaaaaaa-0000-0000-0000-000000000001"
+    CANCELLED_CHAIN = "aaaaaaaa-0000-0000-0000-000000000002"
+    REJECTED_CHAIN = "aaaaaaaa-0000-0000-0000-000000000003"
+    LIVE_CHAIN = "aaaaaaaa-0000-0000-0000-000000000004"
+
+    def _fixture_facts(self):
+        return [
+            {
+                "id": self.MERGED_CHAIN,
+                "correlationid": self.MERGED_CHAIN,
+                "type": "ai_factory.pitch.approved.v1",
+                "time": "2026-12-31T09:00:00Z",
+                "data": {"title": "merged work", "pitch_text": "x"},
+            },
+            {
+                "id": "bbbbbbbb-0000-0000-0000-000000000001",
+                "correlationid": self.MERGED_CHAIN,
+                "type": "ai_factory.merge.completed.v2",
+                "time": "2026-12-31T10:00:00Z",
+                "data": {"repository": "o/r", "summary": "merged", "commit": "abc", "pr_number": 1},
+            },
+            {
+                "id": self.CANCELLED_CHAIN,
+                "correlationid": self.CANCELLED_CHAIN,
+                "type": "ai_factory.pitch.approved.v1",
+                "time": "2026-12-31T09:00:00Z",
+                "data": {"title": "cancelled work", "pitch_text": "x"},
+            },
+            {
+                "id": "bbbbbbbb-0000-0000-0000-000000000002",
+                "correlationid": self.CANCELLED_CHAIN,
+                "type": "ai_factory.work_cancellation.applied.v2",
+                "time": "2026-12-31T10:00:00Z",
+                "data": {"work_id": self.CANCELLED_CHAIN, "boundary": "pre-launch"},
+            },
+            {
+                "id": self.REJECTED_CHAIN,
+                "correlationid": self.REJECTED_CHAIN,
+                "type": "ai_factory.intake.submitted.v1",
+                "time": "2026-12-31T09:00:00Z",
+                "data": {"title": "rejected intake"},
+            },
+            {
+                "id": "bbbbbbbb-0000-0000-0000-000000000003",
+                "correlationid": self.REJECTED_CHAIN,
+                "type": "ai_factory.intake.verdict_recorded.v1",
+                "time": "2026-12-31T10:00:00Z",
+                "data": {"verdict": "not-buildable", "submission_title": "rejected intake"},
+            },
+            {
+                "id": self.LIVE_CHAIN,
+                "correlationid": self.LIVE_CHAIN,
+                "type": "ai_factory.pitch.approved.v1",
+                "time": "2027-01-01T09:00:00Z",
+                "data": {"title": "live work", "pitch_text": "x"},
+            },
+        ]
+
+    def _status(self, **kwargs):
+        with mock.patch.object(ops, "update_projection"), \
+             mock.patch.object(ops, "load_facts", return_value=list(self._fixture_facts())):
+            return ops.factory_status(database=":memory:", **kwargs)
+
+    def test_terminal_chains_are_folded_out_of_the_default_board(self):
+        result = self._status()
+        chains = result["chains"]
+        self.assertNotIn(self.MERGED_CHAIN, chains)
+        self.assertNotIn(self.CANCELLED_CHAIN, chains)
+        self.assertNotIn(self.REJECTED_CHAIN, chains)
+        self.assertNotIn("terminal_chains", result)
+        self.assertEqual(result["in_flight_chain_count"], 1)
+
+    def test_in_flight_chain_remains_concise_on_the_default_board(self):
+        result = self._status()
+        row = result["chains"][self.LIVE_CHAIN]
+        self.assertEqual(row["correlation_id"], self.LIVE_CHAIN)
+        self.assertEqual(row["state"], "in-flight")
+        self.assertEqual(row["title"], "live work")
+        self.assertEqual(row["phase"], "pitch-approved")
+        self.assertEqual(row["last_time"], "2027-01-01T09:00:00Z")
+        # concise: no event payloads, no jobs/actors/roles detail
+        self.assertNotIn("events", row)
+        self.assertNotIn("jobs", row)
+
+    def test_include_terminal_exposes_history(self):
+        result = self._status(include_terminal=True)
+        terminal = result["terminal_chains"]
+        self.assertEqual(terminal[self.MERGED_CHAIN]["state"], "completed")
+        self.assertEqual(terminal[self.CANCELLED_CHAIN]["state"], "cancelled")
+        self.assertEqual(terminal[self.REJECTED_CHAIN]["state"], "rejected")
+        self.assertEqual(result["terminal_chain_count"], 3)
+        # live chain is not duplicated into history
+        self.assertNotIn(self.LIVE_CHAIN, terminal)
+
+    def test_full_flag_restores_detail_for_live_chains(self):
+        result = self._status(full=True)
+        row = result["chains"][self.LIVE_CHAIN]
+        self.assertIn("event_count", row)
+        self.assertIn("phase", row)
+        self.assertEqual(row["state"], "in-flight")
+
+    def test_cli_status_accepts_new_flags(self):
+        fixture = self._fixture_facts()
+        with mock.patch.object(ops, "update_projection"), \
+             mock.patch.object(ops, "load_facts", return_value=fixture):
+            code, document, _ = run_cli(["status", "--include-terminal", "--database", ":memory:"])
+        self.assertEqual(code, 0)
+        self.assertEqual(document["status"], "ok")
+        self.assertIn("terminal_chains", document["data"])
+
+
+class ChainStateProjectionTest(unittest.TestCase):
+    """Unit-level regression for the shared lifecycle fold."""
+
+    def test_terminal_states_folded_from_bus_facts(self):
+        from ai_factory_events.operational import TERMINAL_STATES, chain_state
+
+        self.assertEqual(
+            chain_state([{"type": "ai_factory.merge.completed.v2", "data": {}}]),
+            "completed",
+        )
+        self.assertEqual(
+            chain_state([{"type": "ai_factory.work_cancellation.applied.v1", "data": {}}]),
+            "cancelled",
+        )
+        self.assertEqual(
+            chain_state([{"type": "ai_factory.work_cancellation.applied.v2", "data": {}}]),
+            "cancelled",
+        )
+        self.assertEqual(
+            chain_state([{"type": "ai_factory.intake.verdict_recorded.v1", "data": {"verdict": "not-buildable"}}]),
+            "rejected",
+        )
+        self.assertEqual(
+            chain_state([{"type": "ai_factory.intake.verdict_recorded.v1", "data": {"verdict": "buildable"}}]),
+            "in-flight",
+        )
+        self.assertIn("cancelled", TERMINAL_STATES)
+        self.assertIn("rejected", TERMINAL_STATES)
+
+    def test_escalation_requires_unresolved_intervention(self):
+        from ai_factory_events.operational import chain_state
+
+        open_chain = [{"type": "ai_factory.human_intervention.requested.v1", "id": "x", "data": {}}]
+        self.assertEqual(chain_state(open_chain), "escalated")
+        resolved_chain = open_chain + [
+            {"type": "ai_factory.human_intervention.resolved.v1", "causationid": "x", "data": {}}
+        ]
+        self.assertEqual(chain_state(resolved_chain), "in-flight")
+
+    def test_per_job_completion_facts_are_mid_chain_not_terminal(self):
+        """Regression for audit correction cycle 1: implementation.completed and
+        audit.completed close one actor job, not the chain. The pipeline
+        continues (dispatcher triggers audit on implementation.completed and
+        merger on audit.completed), so these chains are genuinely in-flight."""
+
+        from ai_factory_events.operational import chain_state
+
+        awaiting_audit = [
+            {"type": "ai_factory.pitch.approved.v1", "data": {}},
+            {"type": "ai_factory.reactor.work_released.v1", "data": {}},
+            {
+                "type": "ai_factory.implementation.completed.v2",
+                "data": {"outcome": "completed", "summary": "done", "repository": "o/r"},
+            },
+        ]
+        self.assertEqual(chain_state(awaiting_audit), "in-flight")
+        awaiting_merge = awaiting_audit + [
+            {"type": "ai_factory.audit.completed.v2", "data": {"verdict": "pass"}},
+        ]
+        self.assertEqual(chain_state(awaiting_merge), "in-flight")
+        # outcome/verdict payload values never terminate a chain on their own
+        self.assertEqual(
+            chain_state([
+                {"type": "ai_factory.implementation.completed.v1", "data": {"outcome": "failed"}}
+            ]),
+            "in-flight",
+        )
+        self.assertEqual(
+            chain_state([{"type": "ai_factory.audit.completed.v1", "data": {"verdict": "pass"}}]),
+            "in-flight",
+        )
+        # only merge.completed terminates the chain as completed
+        self.assertEqual(chain_state(awaiting_merge + [
+            {"type": "ai_factory.merge.completed.v2", "data": {"repository": "o/r", "summary": "m"}}
+        ]), "completed")
+
+    def test_pure_reconcile_pass_chain_is_terminal(self):
+        """A pure provisioner reconcile pass (started+completed) is a closed
+        control-plane chain: nothing follows it. Chains mixing reconcile facts
+        with other work evidence are not affected."""
+
+        from ai_factory_events.operational import chain_state
+
+        reconcile_pass = [
+            {"type": "ai_factory.provisioner.reconcile_started.v1", "data": {}},
+            {"type": "ai_factory.provisioner.reconcile_completed.v1", "data": {}},
+        ]
+        self.assertEqual(chain_state(reconcile_pass), "completed")
+        # a reconcile pass the operator cancelled is cancelled, not completed
+        self.assertEqual(
+            chain_state(reconcile_pass + [
+                {"type": "ai_factory.work_cancellation.applied.v1", "data": {}}
+            ]),
+            "cancelled",
+        )
+        # a chain with work evidence beyond reconcile facts is not folded by them
+        mixed = [
+            {"type": "ai_factory.pitch.approved.v1", "data": {}},
+            {"type": "ai_factory.provisioner.reconcile_completed.v1", "data": {}},
+        ]
+        self.assertEqual(chain_state(mixed), "in-flight")
+        # an in-progress reconcile pass (started only) is in-flight
+        self.assertEqual(
+            chain_state([{"type": "ai_factory.provisioner.reconcile_started.v1", "data": {}}]),
+            "in-flight",
+        )
+
+
+class StatusNoiseCollapsingTest(unittest.TestCase):
+    """The live board is a live-work board: machinery self-observation noise
+    (dispatcher heartbeats, provisioner instance/per-pass chains) must not
+    crowd out work chains on the default board."""
+
+    def test_heartbeat_and_instance_noise_folded_off_default_board(self):
+        facts = [
+            {
+                "id": "noise-1",
+                "correlationid": "noise-1",
+                "type": "ai_factory.liveness.heartbeat.v1",
+                "time": "2027-01-01T10:00:00Z",
+                "data": {"component": "actor-dispatcher"},
+            },
+            {
+                "id": "noise-2",
+                "correlationid": "noise-2",
+                "type": "ai_factory.liveness.heartbeat.v1",
+                "time": "2027-01-01T10:00:30Z",
+                "data": {"component": "actor-dispatcher"},
+            },
+            {
+                "id": "noise-3",
+                "correlationid": "noise-3",
+                "type": "ai_factory.provisioner.instance_created.v1",
+                "time": "2027-01-01T10:01:00Z",
+                "data": {"actor_type": "reactor"},
+            },
+            {
+                "id": "noise-4",
+                "correlationid": "noise-4",
+                "type": "ai_factory.provisioner.actor_declared.v1",
+                "time": "2027-01-01T10:01:30Z",
+                "data": {"actor_type": "reactor"},
+            },
+            {
+                "id": "live-1",
+                "correlationid": "live-1",
+                "type": "ai_factory.pitch.approved.v1",
+                "time": "2027-01-01T10:02:00Z",
+                "data": {"title": "real work", "pitch_text": "x"},
+            },
+        ]
+        with mock.patch.object(ops, "update_projection"), \
+             mock.patch.object(ops, "load_facts", return_value=facts):
+            result = ops.factory_status(database=":memory:")
+        self.assertEqual(result["in_flight_chain_count"], 1)
+        self.assertIn("live-1", result["chains"])
+        self.assertNotIn("noise-1", result["chains"])
+        # noise is visible in history when the operator asks for everything
+        with mock.patch.object(ops, "update_projection"), \
+             mock.patch.object(ops, "load_facts", return_value=facts):
+            full = ops.factory_status(database=":memory:", include_terminal=True)
+        self.assertIn("noise-1", full["terminal_chains"])
+        self.assertEqual(full["terminal_chains"]["noise-1"]["state"], "in-flight")
+
+    def test_chain_awaiting_audit_stays_on_default_board(self):
+        """The exact state the auditor proved was folded off the board."""
+        facts = [
+            {
+                "id": "chain-x",
+                "correlationid": "chain-x",
+                "type": "ai_factory.pitch.approved.v1",
+                "time": "2027-01-01T09:00:00Z",
+                "data": {"title": "awaiting audit work", "pitch_text": "x"},
+            },
+            {
+                "id": "chain-x-impl",
+                "correlationid": "chain-x",
+                "type": "ai_factory.implementation.completed.v2",
+                "time": "2027-01-01T09:30:00Z",
+                "data": {"outcome": "completed", "summary": "done", "repository": "o/r"},
+            },
+        ]
+        with mock.patch.object(ops, "update_projection"), \
+             mock.patch.object(ops, "load_facts", return_value=facts):
+            result = ops.factory_status(database=":memory:")
+        self.assertIn("chain-x", result["chains"])
+        self.assertEqual(result["chains"]["chain-x"]["state"], "in-flight")
+        self.assertEqual(result["chains"]["chain-x"]["phase"], "implementation")
+
+
 class SdkNoPrintTest(unittest.TestCase):
     """The SDK is the reusable core: it must never print."""
 

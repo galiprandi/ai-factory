@@ -44,9 +44,12 @@ COMMANDS: list[dict[str, Any]] = [
         "synopsis": (
             "Exception-first attention check: answers 'does anything require my attention right "
             "now?' in bounded JSON. Exceptions: pending human interventions, stalled in-flight "
-            "chains, stale or silent actors, active model-probe holds, invalid bus messages. "
-            "Empty exceptions = healthy factory. Also carries the compact live work board "
-            "(in-flight chains only, with lifecycle phase and lane position) and actor health. "
+            "chains (lane-aware: queued chains are silent by design, never stalled), stale or "
+            "silent actors, active model-probe holds, invalid bus messages. Empty exceptions = "
+            "healthy factory = tiny output. Also carries the compact live work board: genuinely "
+            "in-flight chains only, concise one-row-per-chain objects small enough for an agent "
+            "context — chains whose terminal fact (merge completed, cancellation applied, "
+            "not-buildable verdict) exists on the bus are folded out of the live board. "
             "Liveness heartbeats are actor telemetry and never appear as work chains."
         ),
         "params": [
@@ -58,6 +61,26 @@ COMMANDS: list[dict[str, Any]] = [
                 "description": (
                     "Opt-in verbosity: include per-chain live board rows (correlation id, title, "
                     "lifecycle phase, time-in-phase, lane position). Default output is exceptions-first only."
+                ),
+            },
+            {
+                "name": "--include-terminal",
+                "kind": "flag",
+                "required": False,
+                "default": False,
+                "description": (
+                    "Also expose terminal/historical chains (merged, cancelled, rejected) "
+                    "and machinery noise groups under terminal_chains. Default: hidden — the board is live work only."
+                ),
+            },
+            {
+                "name": "--full",
+                "kind": "flag",
+                "required": False,
+                "default": False,
+                "description": (
+                    "Full per-chain detail (event counts, first/last times) in board rows "
+                    "instead of the concise default rows. Event payloads stay behind: factory chains show <id>"
                 ),
             },
             {
@@ -77,7 +100,13 @@ COMMANDS: list[dict[str, Any]] = [
         ],
         "write": False,
         "output_schema": "urn:ai-factory:cli:factory-status.v1",
-        "examples": ["factory status", "factory status --board", "factory status --human"],
+        "examples": [
+            "factory status",
+            "factory status --board",
+            "factory status --human",
+            "factory status --include-terminal",
+            "factory status --full",
+        ],
     },
     {
         "name": "chains list",
@@ -93,7 +122,7 @@ COMMANDS: list[dict[str, Any]] = [
                 "kind": "enum",
                 "required": False,
                 "default": None,
-                "choices": ["in-flight", "escalated", "completed"],
+                "choices": ["in-flight", "escalated", "completed", "cancelled", "rejected"],
                 "description": "Optional chain-state filter.",
             },
             {

@@ -30,8 +30,10 @@ Monitoring is exception-first: `factory status` answers "does anything require m
 
 ```sh
 python3 scripts/factory discover        # complete JSON interface manifest
-python3 scripts/factory status          # exception-first attention check: 'does anything require attention?'
-python3 scripts/factory status --board  # opt-in: include per-chain live board rows (phase, lane position)
+python3 scripts/factory status          # exception-first attention check: 'does anything require attention?' — live board concise, terminal chains and machinery noise folded out
+python3 scripts/factory status --board  # opt-in: include full per-chain live board rows (phase, time-in-phase, lane position)
+python3 scripts/factory status --include-terminal   # also expose terminal/historical chains (merged/cancelled/rejected) and noise groups
+python3 scripts/factory status --full               # full per-chain detail in board rows instead of concise rows
 python3 scripts/factory chains list [--state escalated|completed|in-flight]   # work chains only, never telemetry
 python3 scripts/factory chains show <correlation-id>   # compact causal timeline drill-down
 python3 scripts/factory actors health   # liveness heartbeats projected as actor health (never chains)

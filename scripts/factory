@@ -189,6 +189,8 @@ def run_command(name: str, args: argparse.Namespace) -> dict[str, Any]:
             database=get("database"),
             timeout_seconds=get("timeout_seconds"),
             include_board=get("board", False),
+            include_terminal=get("include_terminal", False),
+            full=get("full", False),
         )
     if name == "chains list":
         return sdk.chains_list(
