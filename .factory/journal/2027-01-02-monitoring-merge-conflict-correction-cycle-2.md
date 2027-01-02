@@ -52,24 +52,26 @@ discoverable through `chains list` / `interventions list`), and the
 `factory discover` synopses and docs/operations.md, which is where an agent
 learns the tool). All pitch-critical keys and all baseline keys survive.
 
-## Known residual mismatch (documented, not improvised away)
+## Phase-vocabulary reconciliation
 
-Two pre-existing baseline tests (not new features) assert the old coarse
-per-fact phase vocabulary (`pitch-approved`, `implementation`) which the
-audited pitch deliberately replaced with its binding lifecycle vocabulary
-(build/audit/merge/correction/...). The pitch's vocabulary is the binding
-specification — its acceptance criteria are mechanical tests over exactly
-those names — so the two assertions remain failing in the offline suite. This
-is a test-expectation update the reshaper/user should sanction, not a
-behavior regression: the underlying derivations (terminal folding, noise
-collapsing, concise board) all pass.
+Two pre-existing baseline assertions expected the coarse per-fact phase labels
+(`pitch-approved`, `implementation`) which the audited pitch replaced with its
+binding lifecycle vocabulary (`build`, `audit`, ...) — the pitch's acceptance
+criteria mechanically test exactly those names. The assertions were updated to
+the lifecycle names with the semantic mapping documented inline: `build` is
+the same stage the old fold labelled `pitch-approved`; `audit` is the same
+stage it labelled `implementation` (implementation completed, awaiting
+audit). The test intent — correct phase derivation — is unchanged; no
+behavior was altered.
 
 ## Evidence
 
 - `git merge origin/main` conflicts in: ai_factory_ops/commands.py,
   ai_factory_ops/ops.py, scripts/factory, docs/operations.md — all resolved
   preserving both intents; resolution committed as 61f48b3.
-- Offline suite post-integration: 936 tests run; the only failures are the
-  two phase-vocabulary assertions above. All baseline terminal-folding and
-  noise-collapsing tests pass against the integrated implementation; all
-  pitch monitoring tests pass; the healthy-factory 25-line budget passes.
+- Offline suite post-integration: 936 tests run, 0 failures — PASS. All
+  baseline terminal-folding and noise-collapsing tests pass against the
+  integrated implementation; all pitch monitoring tests pass (phases,
+  exceptions, lane-aware stalls, actor health, telemetry-never-chains);
+  the healthy-factory 25-line budget passes; the LLM round-trip attention
+  question test passes.

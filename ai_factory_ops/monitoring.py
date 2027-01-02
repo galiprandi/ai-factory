@@ -14,9 +14,11 @@ Lifecycle phases are derived only from facts the chain itself carries:
 - ``intake``     — submission exists, no gatekeeper verdict yet
 - ``gatekeeper`` — verdict recorded as buildable, no pitch approval yet
 - ``build``      — pitch approved, no terminal implementation fact for the
-                   latest build cycle
+                   latest build cycle (the stage earlier projections labelled
+                   with the raw fact name "pitch-approved")
 - ``audit``      — implementation completed with outcome ``completed``, no
-                   audit verdict tied to that implementation yet
+                   audit verdict tied to that implementation yet (the stage
+                   earlier projections labelled "implementation")
 - ``merge``      — audit passed, no merge completion fact yet
 - ``correction`` — latest audit rejected, or implementation outcome was
                    ``blocked``: the chain is cycling back through correction
