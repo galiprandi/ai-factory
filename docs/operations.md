@@ -28,12 +28,31 @@ No broker, no Docker, no network:
 
 ```sh
 python3 scripts/factory discover        # complete JSON interface manifest
-python3 scripts/factory status          # live board: in-flight chains, pending escalations, recent merges
+python3 scripts/factory status          # ¿Estado? — exceptions, in-flight work with phase/age, lane evidence, recent merges
+python3 scripts/factory production      # ¿Qué está produciendo la fábrica? — in-flight + recently completed in one unit
+python3 scripts/factory work status 58            # ¿El trabajo X ya está? — by PR number…
+python3 scripts/factory work status e3942659      # …by correlation id prefix…
+python3 scripts/factory work status 'cancellation closes'  # …or by title fragment
+python3 scripts/factory stalled         # ¿Está trabada? — in-flight chains silent beyond threshold, lane evidence
 python3 scripts/factory chains list [--state escalated]
 python3 scripts/factory chains show <correlation-id>
 python3 scripts/factory events tail [--count 25]
 python3 scripts/factory events query --type ai_factory.merge.completed.v2
 ```
+
+The read verbs consume a persistent incremental projection (SQLite at
+`.factory/projections/operational.sqlite` by default) that checkpoints its bus
+offset: cold start replays once, steady-state queries apply only new events —
+cost is decoupled from bus size. Projection corruption, schema drift, or
+checkpoint discontinuity is detected and rebuilt honestly from retained bus
+truth, reported in the `projection` provenance block of every read response —
+never silently trusted. Point-lookup ambiguity (e.g. a short prefix or shared
+title fragment matching several chains) exits non-zero with an instructional
+error listing candidates — never a guess. Every read document carries the
+stable dashboard section keys `exceptions` / `in_flight` / `recent_completed` /
+`actor_health` under `board_schema_version` versioning; the CLI rendering is a
+thin adapter over the `ai_factory_ops` SDK document, ready for a future
+dashboard consuming the same SDK.
 
 Write verbs validate-first through the event SDK and support `--dry-run` (validate without publishing):
 
