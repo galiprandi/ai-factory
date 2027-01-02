@@ -1,0 +1,47 @@
+{
+  "command": "status",
+  "data": {
+    "actor_health": {
+      "actor_count": 1,
+      "fresh_count": 1
+    },
+    "attention_required": true,
+    "exception_count": 4,
+    "exceptions": {
+      "invalid_bus_messages": {
+        "count": 15
+      },
+      "pending_interventions": [
+        {
+          "correlation_id": "b5c13192-a950-44eb-a33b-7144cdd5228d",
+          "intervention_id": "dfa6a4ac-6440-4f42-a771-21dd9d6698ce",
+          "since": "2027-01-02T01:15:33.799776Z",
+          "summary": "Automated actor retries exhausted"
+        }
+      ],
+      "stalled_chains": [
+        {
+          "correlation_id": "b069f593-98c0-4788-8239-fee2d3c0d699",
+          "phase": "merge",
+          "silent_for_seconds": 417543.7,
+          "title": "Pitch: MP-29 — merge-conflict correction loop on the same audited branch"
+        },
+        {
+          "correlation_id": "eae96974-7e9e-42b7-891b-4abbd71ad3ae",
+          "phase": "merge",
+          "silent_for_seconds": 614665.6,
+          "title": "Feature: game state persistence across sessions"
+        }
+      ]
+    },
+    "generated_at": "2027-01-02T08:16:13.897916Z",
+    "live_work": {
+      "chains": [],
+      "in_flight_chain_count": 37
+    },
+    "visibility_note": "Bus-derived visibility only: actor-internal progress is not on the bus; absence of completion is the only honest in-flight signal. Liveness heartbeats are actor telemetry and appear under actor health, never as work chains. Board rows are opt-in: 'factory status --board' or 'factory chains list'."
+  },
+  "error": null,
+  "schema_version": 1,
+  "status": "ok"
+}
