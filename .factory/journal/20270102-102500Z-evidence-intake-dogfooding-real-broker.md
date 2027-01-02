@@ -124,6 +124,9 @@ carries the run label).
 
 - `.factory/evidence/intake-dogfooding/intake-dogfooding-20270102-102009Z.json`
   — full harness evidence artifact (status `pass`).
+- `.factory/evidence/intake-dogfooding/intake-dogfooding-20270102-102332Z.json`
+  — second independent run, also `pass` (fresh fact ids, 18 heartbeat facts):
+  the evidence is reproducible, not a one-off.
 - Harness stdout log fragments quoted above; all fact ids and offsets are in
   the artifact.
 - `./validate.sh`: 914 tests green offline.
