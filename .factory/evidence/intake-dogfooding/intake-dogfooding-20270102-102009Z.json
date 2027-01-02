@@ -1,0 +1,106 @@
+{
+  "batch_serialization": {
+    "exactly_one_intake": true,
+    "exactly_one_release": true,
+    "first_come_first_served": true,
+    "held_while_nonterminal": true,
+    "released_after_terminal_merge": true
+  },
+  "bootstrap_servers": [
+    "host.docker.internal:9092"
+  ],
+  "dogfooding_chain": {
+    "acceptance": {
+      "id": "b73843f8-04b2-42ec-9d7e-6d2f308ffad8",
+      "type": "ai_factory.reactor.registration_accepted.v1"
+    },
+    "checks": {
+      "acceptance_caused_by_registration": true,
+      "intake_carries_routing": true,
+      "intake_carries_work_text": true,
+      "intake_caused_by_release": true,
+      "intake_correlation_rooted_in_registration": true,
+      "release_caused_by_registration": true,
+      "release_correlation_rooted_in_registration": true
+    },
+    "correlationid": "82e1b064-fd4c-4476-8474-649a3718976a",
+    "intake": {
+      "id": "b6d34692-1a9c-43d6-8e6f-b4e6ac542eae",
+      "type": "ai_factory.intake.submitted.v1"
+    },
+    "registration": {
+      "id": "82e1b064-fd4c-4476-8474-649a3718976a",
+      "type": "ai_factory.reactor.work_registered.v1"
+    },
+    "release": {
+      "id": "76b28a00-a638-4af4-b29f-5605b9ab491c",
+      "type": "ai_factory.reactor.work_released.v1"
+    }
+  },
+  "harness": "intake-dogfooding",
+  "isolation": "isolated smoke topic only; no operational-topic publication; no dispatcher or gatekeeper started or consuming the smoke topic; terminal merge chains fabricated inside the smoke topic so production construction can never be triggered",
+  "liveness_heartbeat_facts": 7,
+  "run_label": "8e3aab65",
+  "started_at": "20270102-101951Z",
+  "status": "pass",
+  "steps": [
+    {
+      "step": "reactor-started"
+    },
+    {
+      "delivery": {
+        "offset": 1262,
+        "partition": 0,
+        "topic": "ai-factory.smoke.v1"
+      },
+      "entry_point": "ai_factory_ops.ops.submit_pitch",
+      "event_id": "82e1b064-fd4c-4476-8474-649a3718976a",
+      "event_type": "ai_factory.reactor.work_registered.v1",
+      "step": "entry-point-submitted"
+    },
+    {
+      "acceptance_id": "b73843f8-04b2-42ec-9d7e-6d2f308ffad8",
+      "checks": {
+        "acceptance_caused_by_registration": true,
+        "intake_carries_routing": true,
+        "intake_carries_work_text": true,
+        "intake_caused_by_release": true,
+        "intake_correlation_rooted_in_registration": true,
+        "release_caused_by_registration": true,
+        "release_correlation_rooted_in_registration": true
+      },
+      "intake_id": "b6d34692-1a9c-43d6-8e6f-b4e6ac542eae",
+      "registration_id": "82e1b064-fd4c-4476-8474-649a3718976a",
+      "release_id": "76b28a00-a638-4af4-b29f-5605b9ab491c",
+      "step": "causal-chain-verified"
+    },
+    {
+      "registration_id": "cada0499-aea0-4c0f-ac01-316b927935a0",
+      "step": "chain-two-registered"
+    },
+    {
+      "held": true,
+      "releases_for_chain_two": 0,
+      "step": "chain-two-held-while-one-nonterminal"
+    },
+    {
+      "merge_event_id": "2866a1e6-6243-43ac-a912-d3880b7a07dd",
+      "step": "chain-one-merge-fabricated"
+    },
+    {
+      "intake_caused_by_release": true,
+      "intake_correlation": true,
+      "intake_count": 1,
+      "release_count": 1,
+      "step": "chain-two-released-after-merge"
+    },
+    {
+      "heartbeat_facts": 7,
+      "step": "reactor-liveness-observable"
+    },
+    {
+      "step": "harness-pass"
+    }
+  ],
+  "topic": "ai-factory.smoke.v1"
+}

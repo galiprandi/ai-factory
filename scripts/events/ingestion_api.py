@@ -46,6 +46,7 @@ from ai_factory_events.errors import ConfigurationError, ContractError  # noqa: 
 
 ENDPOINT_PATH = "/v1/pitch-approvals"
 PITCH_APPROVED_TYPE = "ai_factory.pitch.approved.v1"
+WORK_REGISTERED_TYPE = "ai_factory.reactor.work_registered.v1"
 API_SOURCE = "urn:ai-factory:producer:ingestion-api"
 ACTOR_URN_PREFIX = "urn:ai-factory:actor:"
 
@@ -282,8 +283,50 @@ def ingest_pitch_approved(
     payload = {
         field: document[field] for field in PAYLOAD_FIELDS if field in document
     }
+    # The single enforced intake path is reactor registration: direct
+    # pitch.approved publication bypasses the gatekeeper chain AND all
+    # dependency/concurrency enforcement. The API therefore registers the
+    # work instead; the reactor publishes intake.submitted after release
+    # selection. Routing is derived mechanically from the pitch text's
+    # routing frontmatter — never guessed.
+    from ai_factory_runtime.routing import RoutingBlockError, parse_routing_block
+
+    pitch_text = payload.get("pitch_text")
+    routing = None
+    routing_error: str | None = None
+    if isinstance(pitch_text, str) and pitch_text.strip():
+        try:
+            routing = parse_routing_block(pitch_text)
+        except RoutingBlockError as error:
+            routing_error = str(error)
+    if routing is None and isinstance(pitch_text, str) and pitch_text.strip():
+        # Loud failure: submitting unrouted text through the enforced intake
+        # path is impossible — registration requires machine-readable routing
+        # frontmatter, and silent fallback to an unenforced fact type is
+        # exactly the bypass this API must not perform.
+        raise RequestInputError(
+            "request-pitch-unrouted",
+            "pitch_text carries no valid routing frontmatter block "
+            "(---\\ntarget_repository: owner/repo\\nbase_branch: main\\n---); "
+            "registration is the single enforced intake path and requires explicit routing"
+            + (f": {routing_error}" if routing_error else ""),
+            status=422,
+        )
+    # Missing/empty/mistyped pitch_text (no routing derivable): construct the
+    # registration payload shape anyway so canonical SDK payload validation
+    # reports the exact field failure codes — never publish anything.
+    registration_payload = {
+        "title": payload.get("title"),
+        "work_text": pitch_text,
+        "target_repository": routing.target_repository if routing else None,
+        "base_branch": routing.base_branch if routing else None,
+        "dependencies": [],
+    }
+    payload = {
+        key: value for key, value in registration_payload.items() if value is not None
+    }
     event = construct_event(
-        type=PITCH_APPROVED_TYPE,
+        type=WORK_REGISTERED_TYPE,
         source=API_SOURCE,
         actor=ACTOR_URN_PREFIX + actor_suffix,
         data=payload,

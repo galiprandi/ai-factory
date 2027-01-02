@@ -468,8 +468,43 @@ class Consumer:
         except Exception:
             pass
 
-    def subscribe(self, *_args: Any, **_kwargs: Any) -> None:
-        raise KafkaException("shim consumer supports manual assignment only")
+    def subscribe(self, topics: Any = None, on_assign: Any = None, *_args: Any, **_kwargs: Any) -> None:
+        """Manual-assignment emulation of consumer-group subscription.
+
+        The ai-factory services subscribe with an on_assign callback whose
+        only effect is assigning exactly the topic's own partitions (plus
+        start-at-end offset rewriting). kafka-python group subscription is
+        deliberately not used: the factory never commits offsets and the
+        singleton invariant is enforced operationally, so group membership
+        would add broker-side coordination with no semantic benefit. The
+        emulation therefore resolves the topic's partitions through metadata
+        and invokes the same assignment callback (or assigns directly when
+        no callback is given), preserving the exact service-visible surface.
+        """
+
+        topic_list = list(topics or [])
+        if len(topic_list) != 1:
+            raise KafkaException("shim subscribe supports exactly one topic")
+        topic = topic_list[0]
+        try:
+            partitions = self._consumer.partitions_for_topic(topic)
+        except Exception as error:
+            raise KafkaException(f"metadata fetch failed: {type(error).__name__}: {error}") from error
+        if partitions is None:
+            raise KafkaException(f"unknown topic in shim subscribe: {topic}")
+        assigned = [TopicPartition(topic, partition) for partition in sorted(partitions)]
+        if on_assign is not None:
+            on_assign(self, assigned)
+        else:
+            self.assign(assigned)
 
     def commit(self, *_args: Any, **_kwargs: Any) -> None:
-        raise KafkaException("shim consumer never commits offsets")
+        """Deliberate no-op: the ai-factory services reconcile from the bus by
+        full replay, so committed offsets are a consumption-position
+        optimization only, never correctness input. kafka-python manual
+        assignment does not expose per-message synchronous commits through
+        the surface this shim emulates; silently accepting the commit keeps
+        the service-visible contract (commit success) while replay remains
+        the authoritative restart boundary exactly as designed.
+        """
+        return None

@@ -227,9 +227,37 @@ python3 scripts/events/liveness_supervisor.py run \
 
 Dispatcher heartbeat defaults: 30s cadence, file at `.factory/dispatcher-state/heartbeat.json`. Supervisor defaults: 120s staleness window checked every 15s.
 
+The Reactor additionally emits contract-valid `ai_factory.liveness.heartbeat.v1` facts on the bus (subject `liveness/reactor`, 30s cadence, best-effort) so reactor silence is observable through the same bus-fact machinery: a reactor that stopped consuming — the failure class in which dependency and concurrency enforcement dies silently — leaves a bounded-window heartbeat gap instead of no signal at all. Bypassed intake (an `ai_factory.intake.submitted.v1` fact whose causal chain contains no reactor release) is surfaced by the running reactor as exactly one `ai_factory.human_intervention.requested.v1` escalation per bypassing intake fact, caused by that fact.
+
 ## Intake submission
 
-Work enters as `ai_factory.intake.submitted.v1` facts through the generic event CLI (no separate intake HTTP endpoint). Before publishing, run the local deterministic lint — it applies the same mechanical checks the gatekeeper applies host-side (schema validity plus existence of explicitly referenced existing paths in the target repository at the declared base branch) so deterministic rejections are caught before submission:
+**Registration is the single enforced intake path.** Work enters as `ai_factory.reactor.work_registered.v1` facts; the Reactor applies dependency and per-target-repository concurrency policy at release selection and publishes the `ai_factory.intake.submitted.v1` fact itself once the release fires. Direct publication of `intake.submitted` is not an intake path — the generic event CLI fails closed on it, and the Reactor loudly escalates any bypassing intake fact it observes on the bus.
+
+The primary entry point is the unified operator CLI. The pitch file must carry routing frontmatter at the very start:
+
+```sh
+cat > /tmp/my-pitch.md <<'EOF'
+---
+target_repository: galiprandi/ai-factory
+base_branch: main
+---
+
+# Approved pitch
+
+Add one sentence to README.md documenting intake submissions.
+EOF
+
+python3 scripts/factory pitch submit /tmp/my-pitch.md --title 'Document intake submissions' --dry-run  # validate
+python3 scripts/factory pitch submit /tmp/my-pitch.md --title 'Document intake submissions'            # register
+```
+
+Dependencies on other registrations are declared at registration time (repeatable):
+
+```sh
+python3 scripts/factory pitch submit followup.md --dependency <registration-event-uuid>
+```
+
+The lower-level `reactor-cli register` entry point (see the Reactor section above) registers the same way. Before registering, run the local deterministic lint — it applies the same mechanical checks the gatekeeper applies host-side (schema validity plus existence of explicitly referenced existing paths in the target repository at the declared base branch) so deterministic rejections are caught before submission:
 
 ```sh
 python3 scripts/events/event_cli.py lint-intake \
@@ -237,39 +265,18 @@ python3 scripts/events/event_cli.py lint-intake \
 # exit code 0: lint passed; non-zero: fix the reported references or schema issues first
 ```
 
-The lint clones the target repository shallowly and credential-free; pass `--repo-root <path>` to reuse an existing checkout at the base branch state instead.
+The lint clones the target repository shallowly and credential-free; pass `--repo-root <path>` to reuse an existing checkout at the base branch state instead. The lint payload shape is the intake shape (`title`, `work_text`, `target_repository`, `base_branch`); the registration carries the same fields plus `dependencies`.
 
-Then publish the intake payload:
+Re-entry after a negative verdict is a **new registration** of the sharpened work text. The causal link to the abandoned chain is human-auditable through the work text and title; there is no causal re-entry publication outside the registration path.
 
-```sh
-cat > /tmp/intake-payload.json <<'JSON'
-{
-  "title": "Document intake submissions",
-  "work_text": "Add one sentence to README.md documenting that intake submissions use event type ai_factory.intake.submitted.v1.",
-  "target_repository": "galiprandi/ai-factory",
-  "base_branch": "main"
-}
-JSON
+### Real-broker dogfooding of the enforced intake path
 
-python3 scripts/events/event_cli.py publish \
-  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
-  --type ai_factory.intake.submitted.v1 \
-  --actor human.example-submitter \
-  --data-file /tmp/intake-payload.json \
-  --subject intake/example
-```
-
-Re-entry after a negative verdict is a **new** intake submission whose causation points at the rejecting verdict and whose correlation matches the original chain root:
+`scripts/events/intake_dogfooding_harness.py` proves the enforced path end to end against the real broker using only the isolated smoke topic — the same evidence class as the MP-28 reactor harness. It submits a fresh routed pitch through the exact production entry-point function, runs a real Reactor instance against the real broker, and verifies the full causal chain registration → acceptance → release → intake, the same-repository batch serialization (chain two held while chain one is non-terminal, exactly one release after chain one's terminal merge), and the reactor liveness-heartbeat surface. It never writes to the operational topic and never starts a dispatcher or gatekeeper, so no production construction can be triggered. The evidence artifact lands in `.factory/evidence/intake-dogfooding/`:
 
 ```sh
-python3 scripts/events/event_cli.py publish \
-  --bootstrap-servers "$AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS" \
-  --type ai_factory.intake.submitted.v1 \
-  --actor human.example-submitter \
-  --data-file /tmp/sharpened-intake-payload.json \
-  --correlation-id '<original-chain-root-uuid>' \
-  --causation-id '<rejecting-verdict-event-uuid>' \
-  --subject intake/example-reentry
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS=lenovo.local:9092 \
+  python3 scripts/events/intake_dogfooding_harness.py
+# sandboxed containers without mDNS resolution: prefix PYTHONPATH=<repo>/kafka_shim
 ```
 
 ## Human intervention resolution

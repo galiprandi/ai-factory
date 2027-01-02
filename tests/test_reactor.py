@@ -885,5 +885,198 @@ class ActiveChainConcurrencyTest(unittest.TestCase):
         self.assertEqual(1, len(rows))
 
 
+class IntakeBypassDetectionTest(unittest.TestCase):
+    """MP-intake-enforcement: a direct intake submission is a loud incident.
+
+    The single enforced intake path is registration -> release -> intake. An
+    intake.submitted fact whose causation chain contains no reactor release
+    proves a bypassing entry point; the reactor must surface it through the
+    existing human-intervention fact machinery instead of absorbing it
+    silently.
+    """
+
+    def _direct_intake(self) -> dict[str, Any]:
+        return construct_event(
+            type=INTAKE_SUBMITTED,
+            source="urn:ai-factory:producer:bypassing-tool",
+            actor=ACTOR,
+            data={
+                "title": "bypassed work",
+                "work_text": "do things",
+                "target_repository": "example/repository",
+                "base_branch": "main",
+            },
+        )
+
+    def test_direct_intake_publication_produces_loud_intervention_fact(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        intake = self._direct_intake()
+        bus.append(intake)
+        reactor.handle_event(intake)
+        interventions = [
+            e for e in bus if e["type"] == "ai_factory.human_intervention.requested.v1"
+        ]
+        self.assertEqual(1, len(interventions))
+        intervention = interventions[0]
+        # The escalation is causally anchored in the bypassing intake fact.
+        self.assertEqual(intake["id"], intervention["causationid"])
+        self.assertIn("bypass", intervention["data"]["summary"])
+        self.assertIn(intake["id"], intervention["data"]["context"])
+        # The contract-valid fact passes strict validation.
+        self.assertEqual([], validate_event(intervention, contract=Contract.load()))
+
+    def test_bypass_escalation_is_idempotent_per_intake_within_one_process(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        intake = self._direct_intake()
+        bus.append(intake)
+        reactor.handle_event(intake)
+        reactor.handle_event(intake)
+        interventions = [
+            e for e in bus if e["type"] == "ai_factory.human_intervention.requested.v1"
+        ]
+        self.assertEqual(1, len(interventions))
+
+    def test_reactor_released_intake_is_never_escalated(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        reg = registration("legitimate")
+        bus.append(reg)
+        reactor.process_registration(reg)
+        intakes = [e for e in bus if e["type"] == INTAKE_SUBMITTED]
+        self.assertEqual(1, len(intakes))
+        # The reactor consumes its own release-caused intake from the bus.
+        reactor.handle_event(intakes[0])
+        interventions = [
+            e for e in bus if e["type"] == "ai_factory.human_intervention.requested.v1"
+        ]
+        self.assertEqual([], interventions)
+
+
+class ReactorLivenessTest(unittest.TestCase):
+    """Silent-death hardening: the reactor heartbeat makes its own death observable."""
+
+    def test_heartbeat_publication_is_contract_valid(self):
+        bus: list[dict[str, Any]] = []
+        reactor, publisher = make_reactor(bus)
+        self.assertTrue(reactor.maybe_emit_heartbeat(force=True))
+        heartbeats = [e for e in bus if e["type"] == "ai_factory.liveness.heartbeat.v1"]
+        self.assertEqual(1, len(heartbeats))
+        heartbeat = heartbeats[0]
+        self.assertEqual([], validate_event(heartbeat, contract=Contract.load()))
+        self.assertEqual("reactor", heartbeat["data"]["component"])
+        self.assertEqual("liveness/reactor", heartbeat["subject"])
+
+    def test_heartbeat_cadence_suppresses_premature_emission(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        self.assertTrue(reactor.maybe_emit_heartbeat(force=True))
+        # Immediate second emission within the cadence window is suppressed.
+        self.assertFalse(reactor.maybe_emit_heartbeat())
+        heartbeats = [e for e in bus if e["type"] == "ai_factory.liveness.heartbeat.v1"]
+        self.assertEqual(1, len(heartbeats))
+
+    def test_heartbeat_publication_failure_never_raises(self):
+        bus: list[dict[str, Any]] = []
+        reactor, publisher = make_reactor(bus)
+
+        class BrokenPublisher:
+            def publish(self, event):  # noqa: ANN001 - test double
+                raise RuntimeError("broker dead")
+
+        reactor._publisher = BrokenPublisher()
+        # Must not raise; best-effort by design.
+        self.assertFalse(reactor.maybe_emit_heartbeat(force=True))
+
+
+class BatchSerializationRegressionTest(unittest.TestCase):
+    """Regression proof for the 2027-01-01 six-chain same-repository batch.
+
+    Reference scenario: six zero-dependency chains against one target
+    repository submitted as a batch. Post-fix, chain two must not release
+    while chain one is non-terminal — the batch serializes in
+    first-come-first-served order, exactly the failure class the enforcement
+    machinery exists to prevent.
+    """
+
+    def test_six_chain_batch_serializes_one_at_a_time(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)  # default limit 1 everywhere
+        registrations = [
+            registration(
+                f"chain-{index}",
+                target_repository="galiprandi/sudoku",
+                time_value=f"2027-01-01T21:2{index}:00Z",
+            )
+            for index in range(6)
+        ]
+        for reg in registrations:
+            bus.append(reg)
+        for reg in registrations:
+            reactor.process_registration(reg)
+
+        # Exactly one chain released after the full batch is registered.
+        intakes = [e for e in bus if e["type"] == INTAKE_SUBMITTED]
+        self.assertEqual(1, len(intakes))
+        self.assertEqual("chain-0", intakes[0]["data"]["title"])
+        # All six registrations are accepted — deferral is not rejection.
+        acceptances = [e for e in bus if e["type"] == REACTOR_REGISTRATION_ACCEPTED]
+        self.assertEqual(6, len(acceptances))
+        self.assertEqual([], [e for e in bus if e["type"] == REACTOR_REGISTRATION_REJECTED])
+
+        # The batch then serializes strictly in intake-fact order: each chain
+        # releases only after its predecessor reaches terminal merge.
+        for index in range(6):
+            released_titles = sorted(
+                e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED
+            )
+            self.assertEqual([f"chain-{index}"], released_titles[-1:])
+            self.assertEqual(index + 1, len(released_titles))
+            intake = next(
+                e for e in bus
+                if e["type"] == INTAKE_SUBMITTED and e["data"]["title"] == f"chain-{index}"
+            )
+            chain_documents, merge = continue_chain_documents(intake)
+            bus.extend(chain_documents)
+            reactor.handle_event(merge)
+
+        # All six chains eventually released exactly once — no loss, no
+        # duplication, no reordering.
+        final_titles = sorted(
+            e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED
+        )
+        self.assertEqual([f"chain-{i}" for i in range(6)], final_titles)
+        self.assertEqual(6, len([e for e in bus if e["type"] == REACTOR_WORK_RELEASED]))
+
+    def test_second_chain_does_not_release_while_first_is_non_terminal(self):
+        bus: list[dict[str, Any]] = []
+        reactor, _publisher = make_reactor(bus)
+        reg_a = registration("chain-one", target_repository="galiprandi/sudoku")
+        reg_b = registration("chain-two", target_repository="galiprandi/sudoku")
+        bus.extend([reg_a, reg_b])
+        reactor.process_registration(reg_a)
+        reactor.process_registration(reg_b)
+        # Chain one is in flight but nowhere near terminal: a mid-chain
+        # implementation fact does not free the slot.
+        intake_a = next(
+            e for e in bus if e["type"] == INTAKE_SUBMITTED and e["data"]["title"] == "chain-one"
+        )
+        pitch = caused_event(
+            "ai_factory.pitch.approved.v1",
+            intake_a,
+            {"title": "chain-one", "pitch_text": "pitch"},
+        )
+        impl = caused_event(
+            "ai_factory.implementation.completed.v2",
+            pitch,
+            {"outcome": "completed", "summary": "done", "repository": "galiprandi/sudoku"},
+        )
+        bus.extend([pitch, impl])
+        reactor.handle_event(impl)
+        titles = sorted(e["data"]["title"] for e in bus if e["type"] == INTAKE_SUBMITTED)
+        self.assertEqual(["chain-one"], titles)
+
+
 if __name__ == "__main__":
     unittest.main()

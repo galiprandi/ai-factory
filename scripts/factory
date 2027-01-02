@@ -103,6 +103,8 @@ def build_parser() -> argparse.ArgumentParser:
                 kwargs["type"] = _positive_float
             if param.get("choices"):
                 kwargs["choices"] = list(param["choices"])
+            if param.get("repeatable") and not param.get("positional"):
+                kwargs["action"] = "append"
             if param.get("positional"):
                 sub.add_argument(param["name"], **kwargs)
             else:
@@ -208,6 +210,7 @@ def run_command(name: str, args: argparse.Namespace) -> dict[str, Any]:
             get("file"),
             title=get("title"),
             actor=get("actor"),
+            dependencies=get("dependency") or [],
             dry_run=get("dry_run", False),
         )
     if name == "cancel":

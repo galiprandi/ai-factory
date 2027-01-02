@@ -29,11 +29,17 @@ SMOKE_TOPIC = "ai-factory.smoke.v1"
 EVENTS_TOPIC = "ai-factory.events.v1"
 
 
+ROUTED_PITCH_TEXT = (
+    "---\ntarget_repository: example/repo\nbase_branch: main\n---\n\n"
+    "# Approved pitch: offline test\n\nThis is offline test payload text.\n"
+)
+
+
 def valid_request() -> dict:
     return {
         "actor": "human.german",
         "title": "MP-05 offline test pitch",
-        "pitch_text": "# Approved pitch: offline test\n\nThis is offline test payload text.\n",
+        "pitch_text": ROUTED_PITCH_TEXT,
     }
 
 
@@ -79,7 +85,9 @@ class SuccessfulIngestionTest(unittest.TestCase):
         self.assertEqual(len(factory.publisher.published_events), 1)
         event = factory.publisher.published_events[0]
         self.assertIs(event, outcome.event)
-        self.assertEqual(event["type"], ingestion_api.PITCH_APPROVED_TYPE)
+        # The ingestion API registers work with the reactor — the single
+        # enforced intake path — never publishing bypassing pitch.approved facts.
+        self.assertEqual(event["type"], ingestion_api.WORK_REGISTERED_TYPE)
         self.assertEqual(event["source"], ingestion_api.API_SOURCE)
         self.assertEqual(event["actor"], "urn:ai-factory:actor:human.german")
         self.assertEqual(uuid.UUID(event["id"]).hex, uuid.UUID(event["correlationid"]).hex)
@@ -89,7 +97,10 @@ class SuccessfulIngestionTest(unittest.TestCase):
             event["data"],
             {
                 "title": valid_request()["title"],
-                "pitch_text": valid_request()["pitch_text"],
+                "work_text": valid_request()["pitch_text"],
+                "target_repository": "example/repo",
+                "base_branch": "main",
+                "dependencies": [],
             },
         )
 
@@ -107,7 +118,7 @@ class SuccessfulIngestionTest(unittest.TestCase):
         self.assertEqual(document["status"], "published")
         self.assertEqual(document["event"]["id"], outcome.event["id"])
         self.assertEqual(document["event"]["correlationid"], outcome.event["correlationid"])
-        self.assertEqual(document["event"]["type"], ingestion_api.PITCH_APPROVED_TYPE)
+        self.assertEqual(document["event"]["type"], ingestion_api.WORK_REGISTERED_TYPE)
         self.assertEqual(document["delivery"]["topic"], SMOKE_TOPIC)
         self.assertEqual(document["delivery"]["partition"], 0)
         self.assertEqual(document["delivery"]["offset"], 123)
@@ -351,7 +362,7 @@ class ContentLengthParsingTest(unittest.TestCase):
 class SurrogateSafeErrorRenderingTest(unittest.TestCase):
     def test_validation_failure_with_surrogate_input_is_machine_readable(self):
         request = valid_request()
-        request["pitch_text"] = "bad \ud800 surrogate"
+        request["pitch_text"] = ROUTED_PITCH_TEXT.split("\n\n", 1)[0] + "\n\nbad \ud800 surrogate"
         factory = FakePublisherFactory()
         with self.assertRaises(ingestion_api.PitchApprovalValidationError) as context:
             ingest(request, factory)
@@ -364,15 +375,15 @@ class SurrogateSafeErrorRenderingTest(unittest.TestCase):
 
     def test_control_characters_and_noncharacters_in_payload_still_publish(self):
         request = valid_request()
-        request["pitch_text"] = "# markdown\n\ntab\tbell\x07 noncharacter\uffff end\n"
+        request["pitch_text"] = ROUTED_PITCH_TEXT.split("\n\n", 1)[0] + "\n\n# markdown\n\ntab\tbell\x07 noncharacter\uffff end\n"
         outcome = ingest(request, FakePublisherFactory())
-        self.assertEqual(outcome.event["data"]["pitch_text"], request["pitch_text"])
+        self.assertEqual(outcome.event["data"]["work_text"], request["pitch_text"])
 
     def test_paired_astral_characters_in_payload_publish(self):
         request = valid_request()
-        request["pitch_text"] = "emoji \U0001f600 legitimate astral character"
+        request["pitch_text"] = ROUTED_PITCH_TEXT.split("\n\n", 1)[0] + "\n\nemoji \U0001f600 legitimate astral character"
         outcome = ingest(request, FakePublisherFactory())
-        self.assertEqual(outcome.event["data"]["pitch_text"], request["pitch_text"])
+        self.assertEqual(outcome.event["data"]["work_text"], request["pitch_text"])
 
 
 if __name__ == "__main__":

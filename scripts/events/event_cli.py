@@ -451,11 +451,35 @@ def command_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+INTAKE_SUBMITTED_TYPE = "ai_factory.intake.submitted.v1"
+REACTOR_RELEASED_INTAKE_NOTE = (
+    "direct publication of ai_factory.intake.submitted.v1 is not an intake path: it bypasses "
+    "reactor registration, so the work would run with zero dependency management and zero "
+    "per-target-repository concurrency enforcement. The single enforced entry is reactor "
+    "registration — use 'factory pitch submit <file>' (or reactor-cli register). The reactor "
+    "itself publishes intake.submitted after release selection."
+)
+
+
+def reject_direct_intake_publication(event_type: Any, *, command: str) -> None:
+    """Fail closed on direct intake submission publication.
+
+    The reactor is the only legitimate producer of intake.submitted facts,
+    causally downstream of a release. Every other publication bypasses
+    dependency and concurrency enforcement entirely; it must be a loud usage
+    error at the entry point, never a silent bus fact.
+    """
+
+    if event_type == INTAKE_SUBMITTED_TYPE:
+        raise CliUsageFailure(f"{command}: {REACTOR_RELEASED_INTAKE_NOTE}")
+
+
 def command_publish(args: argparse.Namespace) -> int:
     data = parse_payload_file(
         read_file_bytes(args.data_file, description="payload data"),
         path_text=args.data_file,
     )
+    reject_direct_intake_publication(args.type, command="publish")
     event = construct_cli_event(args, data)
     contract = Contract.load()
     validate_before_publish(event, command="publish", target=args.data_file, contract=contract)
@@ -493,6 +517,9 @@ def parse_valid_json_for_metadata(raw: bytes) -> Any:
 def command_publish_file(args: argparse.Namespace) -> int:
     target = args.file
     raw = read_file_bytes(target, description="event")
+    parsed = parse_valid_json_for_metadata(raw)
+    if isinstance(parsed, dict):
+        reject_direct_intake_publication(parsed.get("type"), command="publish-file")
     contract = Contract.load()
     validate_before_publish(raw, command="publish-file", target=target, contract=contract)
 

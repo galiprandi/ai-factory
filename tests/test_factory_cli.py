@@ -184,12 +184,67 @@ class DryRunPublicationTest(unittest.TestCase):
     def test_pitch_submit_dry_run(self):
         pitch = Path(self.id().replace(".", "_") + ".md")
         try:
-            pitch.write_text("# Approved pitch\n\nDo the thing.\n", encoding="utf-8")
+            pitch.write_text(
+                "---\ntarget_repository: example/repo\nbase_branch: main\n---\n\n"
+                "# Approved pitch\n\nDo the thing.\n",
+                encoding="utf-8",
+            )
             with mock.patch("ai_factory_ops.ops.EventPublisher") as publisher:
                 code, document, _ = run_cli(["pitch", "submit", str(pitch), "--dry-run"])
             self.assertEqual(code, 0)
             publisher.assert_not_called()
-            self.assertEqual(document["data"]["event"]["type"], "ai_factory.pitch.approved.v1")
+            # Registration is the single enforced intake path: submit must never
+            # bypass the reactor with a direct pitch.approved publication.
+            self.assertEqual(document["data"]["event"]["type"], "ai_factory.reactor.work_registered.v1")
+        finally:
+            pitch.unlink(missing_ok=True)
+
+    def test_pitch_submit_rejects_missing_routing_block_before_any_publish(self):
+        pitch = Path(self.id().replace(".", "_") + ".md")
+        try:
+            pitch.write_text("# Approved pitch\n\nDo the thing.\n", encoding="utf-8")
+            with mock.patch("ai_factory_ops.ops.EventPublisher") as publisher:
+                code, document, _ = run_cli(["pitch", "submit", str(pitch), "--dry-run"])
+            self.assertNotEqual(code, 0)
+            publisher.assert_not_called()
+            self.assertEqual(document["error"]["code"], "usage-error")
+            self.assertIn("routing block", document["error"]["message"])
+        finally:
+            pitch.unlink(missing_ok=True)
+
+    def test_pitch_submit_dry_run_with_dependencies(self):
+        pitch = Path(self.id().replace(".", "_") + ".md")
+        try:
+            pitch.write_text(
+                "---\ntarget_repository: example/repo\nbase_branch: main\n---\n\n"
+                "# Approved pitch\n\nDo the thing.\n",
+                encoding="utf-8",
+            )
+            with mock.patch("ai_factory_ops.ops.EventPublisher") as publisher:
+                code, document, _ = run_cli([
+                    "pitch", "submit", str(pitch), "--dry-run",
+                    "--dependency", "11111111-2222-4333-8444-555555555555",
+                ])
+            self.assertEqual(code, 0)
+            publisher.assert_not_called()
+            self.assertEqual(document["data"]["event"]["type"], "ai_factory.reactor.work_registered.v1")
+        finally:
+            pitch.unlink(missing_ok=True)
+
+    def test_pitch_submit_rejects_malformed_dependency_before_any_publish(self):
+        pitch = Path(self.id().replace(".", "_") + ".md")
+        try:
+            pitch.write_text(
+                "---\ntarget_repository: example/repo\nbase_branch: main\n---\n\ntext\n",
+                encoding="utf-8",
+            )
+            with mock.patch("ai_factory_ops.ops.EventPublisher") as publisher:
+                code, document, _ = run_cli([
+                    "pitch", "submit", str(pitch), "--dry-run", "--dependency", "not-a-uuid",
+                ])
+            self.assertNotEqual(code, 0)
+            publisher.assert_not_called()
+            self.assertEqual(document["error"]["code"], "usage-error")
         finally:
             pitch.unlink(missing_ok=True)
 

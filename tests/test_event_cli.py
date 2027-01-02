@@ -458,6 +458,72 @@ class PublishFileCommandOfflineTest(unittest.TestCase):
         self.assertIn("time-malformed", stderr)
 
 
+class DirectIntakePublicationBlockedTest(unittest.TestCase):
+    """Direct intake.submitted publication is not an intake path.
+
+    The reactor is the sole legitimate intake producer, causally downstream
+    of a release. Entry tools must fail loudly on the bypass instead of
+    letting unenforced work onto the bus.
+    """
+
+    def test_publish_of_intake_submitted_fails_loudly_before_any_publisher(self):
+        payload = json.dumps(
+            {
+                "title": "bypass",
+                "work_text": "do things",
+                "target_repository": "example/repo",
+                "base_branch": "main",
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            data_file = write_temp_file(directory, "data.json", payload)
+            with configured_publisher_mock() as publisher_class:
+                code, stdout, stderr = invoke_cli(
+                    [
+                        "publish",
+                        "--type",
+                        "ai_factory.intake.submitted.v1",
+                        "--data-file",
+                        data_file,
+                        "--topic",
+                        SMOKE_TOPIC,
+                        "--actor",
+                        "manual.operator",
+                    ],
+                    environ={event_cli.BOOTSTRAP_SERVERS_ENV: "lenovo.local:9092"},
+                )
+        self.assertNotEqual(code, 0)
+        publisher_class.assert_not_called()
+        self.assertIn("bypasses reactor registration", stderr)
+        self.assertIn("registration", stderr)
+
+    def test_publish_file_of_intake_submitted_fails_loudly_before_any_publisher(self):
+        event = {
+            "id": str(uuid.uuid4()),
+            "type": "ai_factory.intake.submitted.v1",
+            "source": "urn:ai-factory:producer:test",
+            "actor": "urn:ai-factory:actor:manual.operator",
+            "time": "2027-01-02T00:00:00Z",
+            "data": {
+                "title": "bypass",
+                "work_text": "do things",
+                "target_repository": "example/repo",
+                "base_branch": "main",
+            },
+        }
+        event["correlationid"] = event["id"]
+        with tempfile.TemporaryDirectory() as directory:
+            event_file = write_temp_file(directory, "event.json", json.dumps(event))
+            with configured_publisher_mock() as publisher_class:
+                code, stdout, stderr = invoke_cli(
+                    ["publish-file", event_file, "--topic", SMOKE_TOPIC],
+                    environ={event_cli.BOOTSTRAP_SERVERS_ENV: "lenovo.local:9092"},
+                )
+        self.assertNotEqual(code, 0)
+        publisher_class.assert_not_called()
+        self.assertIn("bypasses reactor registration", stderr)
+
+
 class TailRenderingTest(unittest.TestCase):
     def setUp(self):
         self.contract = event_cli.Contract.load()
