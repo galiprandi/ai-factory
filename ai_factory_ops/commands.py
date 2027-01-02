@@ -161,8 +161,12 @@ COMMANDS: list[dict[str, Any]] = [
     {
         "name": "pitch submit",
         "synopsis": (
-            "Ingest one approved pitch file: the complete UTF-8 file text becomes the "
-            "pitch.approved payload pitch_text. Validate-first publication through the event SDK."
+            "Register one approved pitch file with the reactor: the complete UTF-8 file text "
+            "becomes the registration work_text verbatim, and routing comes from the file's "
+            "frontmatter block (target_repository/base_branch). This is the single enforced "
+            "intake path: the reactor applies dependency and per-target-repository concurrency "
+            "policy at release selection before any gatekeeper chain starts. Validate-first "
+            "publication through the event SDK."
         ),
         "params": [
             {
@@ -170,7 +174,7 @@ COMMANDS: list[dict[str, Any]] = [
                 "kind": "path",
                 "required": True,
                 "positional": True,
-                "description": "Path to the approved pitch file.",
+                "description": "Path to the approved pitch file (must carry routing frontmatter).",
             },
             {
                 "name": "--title",
@@ -178,6 +182,17 @@ COMMANDS: list[dict[str, Any]] = [
                 "required": False,
                 "default": None,
                 "description": "Human-readable pitch title (default: the file name stem).",
+            },
+            {
+                "name": "--dependency",
+                "kind": "string",
+                "required": False,
+                "default": None,
+                "repeatable": True,
+                "description": (
+                    "Registration event UUID this work depends on; repeatable. The reactor holds "
+                    "the release until every dependency reaches terminal merge."
+                ),
             },
             {
                 "name": "--actor",
@@ -202,6 +217,7 @@ COMMANDS: list[dict[str, Any]] = [
         "examples": [
             "factory pitch submit pitch.md --title 'My pitch' --dry-run",
             "factory pitch submit pitch.md --title 'My pitch'",
+            "factory pitch submit followup.md --dependency 11111111-2222-4333-8444-555555555555",
         ],
     },
     {

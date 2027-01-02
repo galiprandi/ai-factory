@@ -48,6 +48,13 @@ from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC, SMOKE_TOPIC
 from ai_factory_runtime.concurrency_policy import repository_limit
 
 INTAKE_SUBMITTED = "ai_factory.intake.submitted.v1"
+INTERVENTION_REQUESTED_TYPE = "ai_factory.human_intervention.requested.v1"
+HEARTBEAT_EVENT_TYPE = "ai_factory.liveness.heartbeat.v1"
+REACTOR_HEARTBEAT_SUBJECT = "liveness/reactor"
+#: Heartbeat cadence. Best-effort by design: heartbeat emission failure must
+#: never kill the reactor, exactly like the dispatcher heartbeat contract —
+#: its purpose is making reactor silence observable, not gating work.
+DEFAULT_HEARTBEAT_INTERVAL_SECONDS = 30.0
 REACTOR_WORK_REGISTERED = "ai_factory.reactor.work_registered.v1"
 REACTOR_REGISTRATION_ACCEPTED = "ai_factory.reactor.registration_accepted.v1"
 REACTOR_REGISTRATION_REJECTED = "ai_factory.reactor.registration_rejected.v1"
@@ -961,6 +968,7 @@ class ReactorConfig:
     poll_seconds: float = 0.5
     start_at_end: bool = False
     concurrency_policy: dict[str, int] | None = None
+    heartbeat_interval_seconds: float = DEFAULT_HEARTBEAT_INTERVAL_SECONDS
 
 
 class Reactor:
@@ -1000,6 +1008,15 @@ class Reactor:
         self._documents: list[dict[str, Any]] = []
         self._closed = False
         self._assigned_at_end = False
+        self._last_heartbeat_at: float | None = None
+        self._last_consumed_offset: int | None = None
+        self._last_consumed_at: float | None = None
+        # Bypass escalations already published by this process, keyed by the
+        # bypassing intake submission event id. Restart re-escalation for the
+        # same unresolved bypass is intentional noise: every bypass is an
+        # operator-visible incident, deduplicated per subject on the bus only
+        # within one process lifetime.
+        self._bypass_escalations: set[str] = set()
 
     def log(self, event: str, **fields: Any) -> None:
         payload = {
@@ -1388,8 +1405,142 @@ class Reactor:
             )
             released.append(registration_id)
 
+    def _is_reactor_caused_intake(self, event: dict[str, Any]) -> bool:
+        """True when the intake submission is causally downstream of a release.
+
+        The only legitimate intake producer path is registration -> release ->
+        intake. An intake fact whose causation chain does not include a
+        reactor release proves a bypassing entry point: work entering the
+        factory without dependency or concurrency enforcement.
+        """
+
+        causation = event.get("causationid")
+        if not isinstance(causation, str) or not _is_uuid(causation):
+            return False
+        states = self.projection()
+        release_ids = {
+            normalize_event_id(state.release_event["id"])
+            for state in states.values()
+            if state.release_event is not None
+        }
+        try:
+            normalized = normalize_event_id(causation)
+        except (ValueError, TypeError, AttributeError):
+            return False
+        return normalized in release_ids
+
+    def escalate_intake_bypass(self, event: dict[str, Any]) -> dict[str, Any] | None:
+        """Publish one loud intervention fact for one bypassing intake submission.
+
+        The bypassed chain is not rewritten and not re-registered — rewriting
+        causality would fabricate history. The escalation makes the enforcement
+        hole operator-visible inside the existing fact machinery, caused by the
+        bypassing intake fact itself so the evidence chain is inspectable.
+        """
+
+        intake_id = str(event.get("id"))
+        if intake_id in self._bypass_escalations:
+            return None
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        title = str(data.get("title") or "untitled")
+        repository = str(data.get("target_repository") or "unknown")
+        intervention = construct_event(
+            type=INTERVENTION_REQUESTED_TYPE,
+            source=REACTOR_SOURCE,
+            actor=REACTOR_ACTOR,
+            caused_by=event,
+            subject=f"reactor-intake-bypass/{intake_id}",
+            data={
+                "summary": (
+                    "Intake bypass detected: work entered the factory without reactor "
+                    "registration — dependency and concurrency enforcement absent"
+                ),
+                "context": (
+                    f"intake.submitted fact {intake_id} ({title!r}, target {repository}) is not "
+                    "caused by any reactor release visible on the bus. The single enforced intake "
+                    "path is registration -> acceptance -> release -> intake submission. This chain "
+                    "is running with zero dependency management and zero per-repository concurrency "
+                    "enforcement; it can overlap sibling chains against the same target repository "
+                    "and age their branches into merge conflicts. The reactor does not rewrite "
+                    "causality or retro-register live work. To restore enforcement for this work, "
+                    "cancel the bypassing chain and re-register it through the registration entry "
+                    "point; to accept the risk, resolve this intervention explicitly."
+                ),
+                "options": [
+                    "cancel the bypassing chain and re-register the work through the reactor registration entry point",
+                    "accept this one chain running unenforced and resolve the intervention",
+                ],
+            },
+        )
+        metadata = self._publish_and_observe(intervention)
+        self._bypass_escalations.add(intake_id)
+        self.log(
+            "intake-bypass-escalated",
+            intake_submission_event_id=intake_id,
+            intervention_event_id=intervention["id"],
+            target_repository=repository,
+            topic=metadata.topic,
+            partition=metadata.partition,
+            offset=metadata.offset,
+        )
+        return intervention
+
+    def maybe_emit_heartbeat(self, *, force: bool = False) -> bool:
+        """Emit one best-effort liveness heartbeat fact when the cadence is due.
+
+        The heartbeat is a normal bus fact: reactor silence within a bounded
+        window is itself observable evidence that the enforcement path is
+        dead, closing the silent-death class where the reactor stopped
+        consuming without any signal. Emission failure is logged, never
+        raised — exactly the dispatcher heartbeat contract.
+        """
+
+        now = self._now()
+        if not force and self._last_heartbeat_at is not None:
+            if (now - self._last_heartbeat_at) < self.config.heartbeat_interval_seconds:
+                return False
+        self._last_heartbeat_at = now
+        event = construct_event(
+            type=HEARTBEAT_EVENT_TYPE,
+            source=REACTOR_SOURCE,
+            actor=REACTOR_ACTOR,
+            subject=REACTOR_HEARTBEAT_SUBJECT,
+            data={
+                "component": "reactor",
+                "emitted_at_unix": float(now),
+                "status": "idle",
+                "active_job_id": None,
+                "active_job_started_at_unix": None,
+                "last_consumed_offset": self._last_consumed_offset,
+                "last_consumed_at_unix": self._last_consumed_at,
+                "jobs_completed_in_window": 0,
+                "probe_hold": None,
+            },
+        )
+        try:
+            self.publisher.publish(event)
+            return True
+        except Exception as error:  # noqa: BLE001 - best-effort by design
+            self.log(
+                "heartbeat-publish-failed",
+                error=f"{type(error).__name__}: {error}",
+            )
+            return False
+
     def handle_event(self, event: dict[str, Any]) -> str:
         self.observe(event)
+        if event.get("type") == INTAKE_SUBMITTED and not self._is_reactor_caused_intake(event):
+            # The enforcement path exists exactly once: registration -> release
+            # -> intake. Any intake submission outside that causal chain is a
+            # bypass and must be loud, never silently absorbed.
+            try:
+                self.escalate_intake_bypass(event)
+            except Exception as error:  # noqa: BLE001 - escalation must not kill enforcement
+                self.log(
+                    "intake-bypass-escalation-failed",
+                    intake_submission_event_id=str(event.get("id")),
+                    error=f"{type(error).__name__}: {error}",
+                )
         if event.get("type") == REACTOR_WORK_REGISTERED:
             return self.process_registration(event)
         if event.get("type") == CANCELLATION_REQUESTED_TYPE:
@@ -1414,12 +1565,19 @@ class Reactor:
             return "invalid-ignored"
         outcome = self.handle_event(event)
         self.commit_message(message)
+        try:
+            self._last_consumed_offset = int(message.offset())
+        except Exception:  # noqa: BLE001 - liveness metadata must never break consumption
+            pass
+        self._last_consumed_at = self._now()
         return outcome
 
     def run_forever(self) -> None:
         self.startup_validate()
         self.log("reactor-started", topic=self.config.topic)
+        self.maybe_emit_heartbeat(force=True)
         while not self._closed:
+            self.maybe_emit_heartbeat()
             message = self.consumer.poll(self.config.poll_seconds)
             if message is None:
                 continue

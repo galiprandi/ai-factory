@@ -44,6 +44,7 @@ INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
 CANCELLATION_REQUESTED = "ai_factory.work_cancellation.requested.v1"
 MERGE_COMPLETED_V2 = "ai_factory.merge.completed.v2"
 PITCH_APPROVED = "ai_factory.pitch.approved.v1"
+WORK_REGISTERED = "ai_factory.reactor.work_registered.v1"
 
 OPERATOR_SOURCE = "urn:ai-factory:producer:factory-cli"
 OPERATOR_ACTOR_PREFIX = "urn:ai-factory:actor:operator."
@@ -724,14 +725,26 @@ def submit_pitch(
     *,
     title: str | None = None,
     actor: str | None = None,
+    dependencies: list[str] | None = None,
     dry_run: bool = False,
     topic: str = DEFAULT_PUBLISH_TOPIC,
 ) -> dict[str, Any]:
-    """Ingest one approved pitch file as a pitch.approved fact (validate-first).
+    """Register one approved pitch file with the reactor (validate-first).
 
-    The complete UTF-8 file text becomes the payload ``pitch_text``, exactly
-    like the ingestion API path this verb wraps.
+    The single enforced intake path is reactor registration: the reactor
+    accepts the registration, applies dependency and per-target-repository
+    concurrency policy at release selection, and only then publishes the
+    ``intake.submitted`` fact that starts the gatekeeper chain. Direct
+    publication of ``pitch.approved`` or ``intake.submitted`` bypasses that
+    enforcement entirely and is not an intake path.
+
+    The pitch file must carry the routing frontmatter block
+    (``target_repository``/``base_branch``); the complete UTF-8 file text
+    becomes the registration ``work_text`` verbatim — the gatekeeper
+    transposes routing metadata mechanically downstream.
     """
+
+    from ai_factory_runtime.routing import RoutingBlockError, parse_routing_block
 
     path = Path(pitch_file)
     try:
@@ -744,11 +757,33 @@ def submit_pitch(
         raise OpsUsageError(f"pitch file {pitch_file!r} is not valid UTF-8: {error}") from error
     if not pitch_text.strip():
         raise OpsUsageError(f"pitch file {pitch_file!r} is empty; an approved pitch must carry text")
+    try:
+        routing = parse_routing_block(pitch_text)
+    except RoutingBlockError as error:
+        raise OpsUsageError(
+            f"pitch file {pitch_file!r} carries no valid routing block: {error}. "
+            "Registration requires machine-readable routing frontmatter at the start of the file: "
+            "---\\ntarget_repository: owner/repo\\nbase_branch: main\\n---"
+        ) from error
     resolved_title = str(title).strip() if title and str(title).strip() else path.stem
+    dependency_ids = [str(value) for value in (dependencies or [])]
+    for dependency in dependency_ids:
+        try:
+            uuid.UUID(dependency)
+        except ValueError as error:
+            raise OpsUsageError(
+                f"--dependency value {dependency!r} is not a registration event UUID"
+            ) from error
     event = construct_event(
-        type=PITCH_APPROVED,
+        type=WORK_REGISTERED,
         source=OPERATOR_SOURCE,
         actor=_actor_urn(actor),
-        data={"title": resolved_title, "pitch_text": pitch_text},
+        data={
+            "title": resolved_title,
+            "work_text": pitch_text,
+            "target_repository": routing.target_repository,
+            "base_branch": routing.base_branch,
+            "dependencies": dependency_ids,
+        },
     )
     return _publish_event(event, dry_run=dry_run, topic=topic)
