@@ -39,7 +39,6 @@ from ai_factory_github import (
     push_branch,
     ref_commit_sha,
     scan_workdir_for_credentials,
-    try_merge_ref,
 )
 from ai_factory_runtime.catalog import ActorEntry
 from ai_factory_runtime.routing import RoutingConfig, parse_routing_block
@@ -386,128 +385,6 @@ def finalize_delivery(
     return receipt
 
 
-def attempt_mechanical_reconciliation(
-    *,
-    repository: str,
-    branch: str,
-    base_branch: str,
-    workdir_root: Path,
-    job_id: str,
-    secret: PatSecret,
-) -> dict[str, Any]:
-    """Attempt a purely mechanical reconciliation of a stale delivery branch.
-
-    When the merger finds a classified merge conflict, the delivery branch's
-    base may simply differ from the current base-branch tip because sibling
-    chains merged meanwhile — pure branch aging, not a semantic collision.
-    This function is the deterministic reconciliation step: no agent
-    involvement, no history rewriting (never a rebase, never an amend, never
-    a force push). It clones the delivery branch into a fresh ephemeral
-    workdir, refreshes the remote refs through the credentialed boundary, and
-    when the branch's merge-base with the base branch differs from the
-    current base tip it merges ``origin/<base_branch>`` into the branch as an
-    ordinary merge commit.
-
-    Outcomes (machine-readable receipt ``outcome`` field):
-
-    - ``reconciled``: the merge applied cleanly; the updated branch is
-      pushed through the ordinary policy-checked push path at its new head.
-    - ``already-current``: the branch already integrates the current base
-      tip; nothing needed pushing.
-    - ``conflict``: the mechanical merge stopped on conflicts; the workdir
-      is destroyed and the caller routes into the builder correction loop
-      unchanged. Nothing is pushed.
-    - ``transport-failed``/any exception: no semantic meaning; the caller
-      treats it as a transient failure, never as a conflict.
-
-    The function never merges the pull request, never touches the base
-    branch, and never mutates any history: the only mutation is ordinary
-    forward-only commits on the delivery branch plus a non-forced push.
-    """
-
-    workdir = Path(workdir_root) / f"{job_id}-mechanical-reconciliation"
-    receipt: dict[str, Any] = {
-        "repository": repository,
-        "branch": branch,
-        "base_branch": base_branch,
-    }
-    prepare = prepare_workdir(
-        repo=repository,
-        workdir=workdir,
-        actor_name="ai-factory-mechanical-reconciliation",
-        actor_email="ai-factory-mechanical-reconciliation@ai-factory.local",
-        secret=secret,
-        checkout_ref=branch,
-    )
-    try:
-        fetch_remote_refs(workdir=workdir, secret=secret)
-        base_ref = f"origin/{base_branch}"
-        base_tip = ref_commit_sha(workdir=workdir, ref=base_ref)
-        if base_tip is None:
-            shutil.rmtree(workdir, ignore_errors=True)
-            raise DeliveryError(
-                f"the base ref {base_ref!r} does not resolve after fetch; reconciliation impossible, failing closed"
-            )
-        merge_base = current_merge_base(workdir=workdir, base_ref=base_ref)
-        receipt["base_tip_sha"] = base_tip
-        receipt["merge_base_sha"] = merge_base
-        receipt["stale"] = merge_base != base_tip
-        if merge_base == base_tip:
-            # The branch already carries the current base tip in its
-            # ancestry: no staleness exists that a mechanical merge could
-            # repair. Whatever GitHub reported is not branch aging.
-            receipt["outcome"] = "already-current"
-            receipt["head_sha"] = ref_commit_sha(workdir=workdir, ref="HEAD")
-            return receipt
-        merge = try_merge_ref(
-            workdir=workdir,
-            merge_ref=base_ref,
-            actor_name="ai-factory-mechanical-reconciliation",
-            actor_email="ai-factory-mechanical-reconciliation@ai-factory.local",
-            message=(
-                f"Merge {base_branch} into {branch}: mechanical branch-aging reconciliation\n\n"
-                "Deterministic reconciliation by the ai-factory merger machinery: the "
-                "delivery branch base differed from the current base-branch tip and the "
-                "integration applied cleanly without conflicts. No agent involvement, no "
-                "history rewriting."
-            ),
-        )
-        receipt["merge"] = merge
-        if merge["outcome"] == "conflict":
-            receipt["outcome"] = "conflict"
-            return receipt
-        if merge["outcome"] == "already-up-to-date":
-            receipt["outcome"] = "already-current"
-            receipt["head_sha"] = str(merge["head_sha"])
-            return receipt
-        # Clean merge: the merge commit itself is factory-authored mechanical
-        # integration work. Push it through the dedicated integration push
-        # path: the agent-diff authorship policy cannot apply to integration
-        # content (it would misclassify already-upstream commits), so the
-        # adapter enforces the mechanical invariants that DO apply — exactly
-        # one factory-authored merge commit, fast-forward-only over the
-        # remote delivery branch tip, denylist intact, never forced.
-        hits = scan_workdir_for_credentials(workdir, secret)
-        if hits:
-            raise DeliveryError(
-                f"credential scan of the reconciliation workdir found token material in {hits}; refusing push, failing closed"
-            )
-        from ai_factory_github.adapter import push_integration_branch
-
-        push = push_integration_branch(
-            workdir=workdir,
-            branch=branch,
-            secret=secret,
-        )
-        receipt["outcome"] = "reconciled"
-        receipt["head_sha"] = str(push["head_sha"])
-        receipt["push"] = push
-        receipt["prepare_receipt"] = {"credential_scan": prepare.get("credential_scan")}
-        return receipt
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-
-
 def cleanup_delivery(context: DeliveryContext) -> None:
     """Best-effort removal of the ephemeral workdir after terminal handling."""
 
@@ -563,3 +440,446 @@ def build_prompt(*, pitch_text: str, operator_guidance: str | None = None) -> st
     """
 
     return operator_guidance_section(operator_guidance) + PROMPT_TEMPLATE.format(pitch_text=pitch_text, workdir=CONTAINER_WORKDIR)
+
+
+# ---------------------------------------------------------------------------
+# MP-39 deterministic pre-merge mechanical reconciliation support.
+#
+# The conservative explicit definition of a mechanically resolvable conflict:
+# every conflicted path is conflicted ONLY in diff3 hunks whose base region
+# is EMPTY (both sides added distinct blocks over an unchanged or absent
+# base region) AND whose ours-side and theirs-side added contents are
+# disjoint. Any same-region overlapping edit — a non-empty base region, or
+# both sides adding identical or intersecting content — is semantic by
+# construction and never reconciled mechanically. Non-textual conflicts
+# (binary files, delete/modify, submodules, symlinks) and unparsable marker
+# structure are semantic: absence of proof is never mechanical.
+
+MECHANICAL_CLASSIFICATION_CLEAN = "clean"
+MECHANICAL_CLASSIFICATION_MECHANICAL = "mechanical"
+MECHANICAL_CLASSIFICATION_SEMANTIC = "semantic"
+
+
+def _normalize_lines(lines: list[str]) -> list[str]:
+    """Strip trailing blank context from a conflict-side line list.
+
+    Diff3 conflict hunks include the exact conflicted region lines; the
+    mechanical comparison below operates on the exact content, so the only
+    normalization allowed is removal of empty trailing lines that the merge
+    machinery itself pads into adjacent-addition hunks. No whitespace or
+    content normalization beyond that — the classifier is conservative by
+    exactness.
+    """
+
+    normalized = list(lines)
+    while normalized and not normalized[-1].strip():
+        normalized.pop()
+    return normalized
+
+
+def classify_conflict_hunk(hunk: dict[str, Any]) -> dict[str, Any]:
+    """Classify one captured diff3 conflict hunk against the explicit mechanical definition.
+
+    Returns ``{"classification": "mechanical"|"semantic", "reason": str,
+    "replacement": [...] | None}``. Mechanical means exactly: empty base
+    region AND disjoint non-empty ours/theirs additions; the replacement is
+    the deterministic both-sides-preserved resolution — ours lines followed
+    by theirs lines, in stable order. Anything else is semantic. The
+    classifier invents nothing: no fuzzy matching, no heuristics, no
+    learning.
+    """
+
+    if hunk.get("unparsed"):
+        return {
+            "classification": MECHANICAL_CLASSIFICATION_SEMANTIC,
+            "reason": "conflict marker structure unparsable; absence of proof is never mechanical",
+            "replacement": None,
+        }
+    base = list(hunk.get("base", []))
+    ours = _normalize_lines(list(hunk.get("ours", [])))
+    theirs = _normalize_lines(list(hunk.get("theirs", [])))
+    if base:
+        return {
+            "classification": MECHANICAL_CLASSIFICATION_SEMANTIC,
+            "reason": (
+                "conflict hunk has a non-empty base region: both sides edited the same pre-existing "
+                "region, which is a same-region overlapping edit — semantic by construction"
+            ),
+            "replacement": None,
+        }
+    if not ours or not theirs:
+        return {
+            "classification": MECHANICAL_CLASSIFICATION_SEMANTIC,
+            "reason": (
+                "conflict hunk has an empty side: one side deleted content the other added/edited, "
+                "which is a same-region overlapping edit — semantic by construction"
+            ),
+            "replacement": None,
+        }
+    ours_set = set(ours)
+    theirs_set = set(theirs)
+    if ours_set & theirs_set:
+        return {
+            "classification": MECHANICAL_CLASSIFICATION_SEMANTIC,
+            "reason": (
+                "both sides added content with identical lines: the additions overlap in content "
+                "and ordering cannot be settled mechanically — semantic by construction"
+            ),
+            "replacement": None,
+        }
+    if ours == theirs:
+        return {
+            "classification": MECHANICAL_CLASSIFICATION_SEMANTIC,
+            "reason": "both sides added identical content blocks — semantic by construction",
+            "replacement": None,
+        }
+    # Both-sides-added-distinct-blocks over an empty base region: the only
+    # mechanically resolvable shape. The deterministic resolution preserves
+    # BOTH sides verbatim in stable order (delivery-side lines first, then
+    # base-branch lines) — never discarding either.
+    return {
+        "classification": MECHANICAL_CLASSIFICATION_MECHANICAL,
+        "reason": "both sides added distinct disjoint blocks over an empty base region",
+        "replacement": ours + theirs,
+    }
+
+
+def classify_conflicts(conflicts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Classify the complete captured conflict evidence of one mechanical merge.
+
+    Returns ``{"classification": "clean"|"mechanical"|"semantic",
+    "resolutions": [...], "semantic_hunks": [...]}``. The classification is
+    conjunctive and conservative: ONE semantic hunk anywhere makes the whole
+    conflict semantic — mechanical reconciliation never partially resolves.
+    ``resolutions`` is populated only in the fully mechanical case, as the
+    exact per-path per-hunk replacement plan ``apply_merge_tree`` consumes.
+    ``semantic_hunks`` always carries the exact evidence rows (path, hunk
+    index, classification reason, and the conflicted content of both sides)
+    for every non-mechanical hunk, so the correction context can name
+    precisely which hunks are semantic.
+    """
+
+    if not conflicts:
+        return {
+            "classification": MECHANICAL_CLASSIFICATION_CLEAN,
+            "resolutions": [],
+            "semantic_hunks": [],
+        }
+    resolutions: list[dict[str, Any]] = []
+    semantic_hunks: list[dict[str, Any]] = []
+    any_semantic = False
+    for entry in conflicts:
+        path = entry["path"]
+        if entry.get("non_textual"):
+            any_semantic = True
+            semantic_hunks.append(
+                {
+                    "path": path,
+                    "index": None,
+                    "reason": "non-textual conflict (binary/delete-modify/symlink/submodule); never mechanical",
+                    "ours": [],
+                    "base": [],
+                    "theirs": [],
+                }
+            )
+            continue
+        path_resolution: dict[str, Any] = {"path": path, "hunks": []}
+        for index, hunk in enumerate(entry["hunks"]):
+            verdict = classify_conflict_hunk(hunk)
+            if verdict["classification"] == MECHANICAL_CLASSIFICATION_MECHANICAL:
+                path_resolution["hunks"].append({"index": index, "replacement": verdict["replacement"]})
+            else:
+                any_semantic = True
+                semantic_hunks.append(
+                    {
+                        "path": path,
+                        "index": index,
+                        "reason": verdict["reason"],
+                        "ours": list(hunk.get("ours", []))[:200],
+                        "base": list(hunk.get("base", []))[:200],
+                        "theirs": list(hunk.get("theirs", []))[:200],
+                    }
+                )
+        if path_resolution["hunks"]:
+            resolutions.append(path_resolution)
+    return {
+        "classification": MECHANICAL_CLASSIFICATION_SEMANTIC if any_semantic else MECHANICAL_CLASSIFICATION_MECHANICAL,
+        "resolutions": resolutions if not any_semantic else [],
+        "semantic_hunks": semantic_hunks,
+    }
+
+
+class ReconciliationVerificationError(DeliveryError):
+    """The reconciled tree failed its deterministic verification."""
+
+
+def validate_reconciled_tree(
+    *,
+    workdir: Path,
+    repository_validation_command: str | None = None,
+    timeout_seconds: int = 1800,
+) -> dict[str, Any]:
+    """Run the target repository's own deterministic quality gate in the merged tree.
+
+    The reconciled candidate must pass the same validation a delivery must
+    pass BEFORE anything is pushed. The gate is the target repository's own
+    validation machinery: ``validate.sh`` at the repository root when present
+    and executable, else ``repository_validation_command`` when the caller
+    supplies one, else absence of a discoverable gate is a verification
+    failure by construction — the reconciler never guesses at validation and
+    never pushes an unverified tree. Offline repositories whose validation
+    needs a Python interpreter resolve it through the script itself; this
+    runner adds no environment of its own beyond PATH/HOME inheritance.
+
+    Returns ``{"validated": True, "command": ..., "exit_code": 0,
+    "output_tail": str}``. Any non-zero exit, missing gate, or execution
+    error raises ReconciliationVerificationError with the evidence; the
+    caller treats it as "the reconciliation did not happen".
+    """
+
+    import subprocess
+
+    workdir_p = Path(workdir)
+    script = workdir_p / "validate.sh"
+    command: list[str]
+    if script.is_file():
+        command = ["bash", "validate.sh"]
+    elif repository_validation_command:
+        command = ["bash", "-c", repository_validation_command]
+    else:
+        raise ReconciliationVerificationError(
+            "the reconciled tree carries no discoverable validation gate "
+            "(no executable validate.sh at the repository root and no explicit validation command); "
+            "the reconciliation is unverifiable and did not happen"
+        )
+    try:
+        result = subprocess.run(
+            command,
+            cwd=str(workdir_p),
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ReconciliationVerificationError(
+            f"validation of the reconciled tree could not execute: {type(error).__name__}: {error}"
+        )
+    output_tail = (result.stdout + "\n" + result.stderr)[-4000:]
+    if result.returncode != 0:
+        raise ReconciliationVerificationError(
+            "the reconciled tree FAILED the repository validation gate "
+            f"(exit {result.returncode}); the reconciliation did not happen. "
+            f"Output tail: {output_tail[-2000:]}"
+        )
+    return {
+        "validated": True,
+        "command": " ".join(command),
+        "exit_code": result.returncode,
+        "output_tail": output_tail,
+    }
+
+
+MECHANICAL_RECONCILIATION_ACTOR = "ai-factory-mechanical-reconciliation"
+MECHANICAL_RECONCILIATION_EMAIL = "ai-factory-mechanical-reconciliation@ai-factory.local"
+
+
+def attempt_mechanical_reconciliation(
+    *,
+    repository: str,
+    branch: str,
+    base_branch: str,
+    workdir_root: Path,
+    job_id: str,
+    secret: PatSecret,
+    push: bool = True,
+) -> dict[str, Any]:
+    """Deterministic pre-merge mechanical reconciliation of a stale delivery branch.
+
+    The full reconciliation step the pitch requires:
+
+    1. Clone/fetch both tips, merge ``origin/<base_branch>`` into the
+       delivery branch inside an ephemeral credential-free workdir WITHOUT
+       committing, and capture the exact conflict evidence.
+    2. Classify: clean merge → the merged tree is the candidate; conflicts
+       only in the explicit mechanically-resolvable pattern (empty base
+       region, disjoint both-sides additions) → candidate with recorded
+       deterministic resolutions; ANY overlapping same-region edit, any
+       non-textual conflict, any unparsable hunk → semantic, NOT
+       reconcilable mechanically, nothing is pushed ever.
+    3. Verify the candidate tree against the target repository's own
+       validation gate BEFORE pushing. Verification failure means the
+       reconciliation did not happen: nothing is pushed, the truthful
+       receipt says so.
+    4. Only a verified candidate is committed as ONE ordinary factory-
+       authored merge commit and pushed non-forced through the integration
+       push path. The base branch is never touched; history is never
+       rewritten.
+
+    Receipt outcomes: ``reconciled`` (verified candidate pushed),
+    ``already-current`` (branch already integrates the base tip),
+    ``semantic-conflict`` (conflicts exist outside the mechanical
+    definition — the receipt carries the exact semantic-hunk evidence for
+    the correction context), ``verification-failed`` (the candidate did not
+    pass the validation gate; no mutation happened), ``unresolvable`` (the
+    mechanical resolution application itself failed closed). Transport or
+    mechanical failure of the machinery raises — ambiguity is never a
+    conflict and never a reconciliation.
+    """
+
+    from ai_factory_github import apply_merge_tree, capture_conflict_evidence, commit_merge_tree, abort_in_progress_merge
+
+    workdir = Path(workdir_root) / f"{job_id}-mechanical-reconciliation"
+    receipt: dict[str, Any] = {
+        "repository": repository,
+        "branch": branch,
+        "base_branch": base_branch,
+    }
+    prepare = prepare_workdir(
+        repo=repository,
+        workdir=workdir,
+        actor_name=MECHANICAL_RECONCILIATION_ACTOR,
+        actor_email=MECHANICAL_RECONCILIATION_EMAIL,
+        secret=secret,
+        checkout_ref=branch,
+    )
+    try:
+        fetch_remote_refs(workdir=workdir, secret=secret)
+        base_ref = f"origin/{base_branch}"
+        base_tip = ref_commit_sha(workdir=workdir, ref=base_ref)
+        if base_tip is None:
+            raise DeliveryError(
+                f"the base ref {base_ref!r} does not resolve after fetch; reconciliation impossible, failing closed"
+            )
+        merge_base = current_merge_base(workdir=workdir, base_ref=base_ref)
+        receipt["base_tip_sha"] = base_tip
+        receipt["merge_base_sha"] = merge_base
+        receipt["stale"] = merge_base != base_tip
+        if merge_base == base_tip:
+            receipt["outcome"] = "already-current"
+            receipt["head_sha"] = ref_commit_sha(workdir=workdir, ref="HEAD")
+            return receipt
+
+        # Probe the conflict evidence FIRST without mutating anything
+        # (no-commit merge), classify it, and only then produce the
+        # candidate tree through the resolution application machinery.
+        probe = apply_merge_tree(workdir=workdir, merge_ref=base_ref, resolutions=None)
+        conflicts = probe["conflicts"]
+        if probe["outcome"] == "tree-applied" and not conflicts:
+            # Clean merge: the tree was left staged by the probe? No — the
+            # probe with no resolutions and no conflicts leaves the merged
+            # tree staged and uncommitted. The candidate exists already.
+            receipt["conflict_classification"] = MECHANICAL_CLASSIFICATION_CLEAN
+            classification = {
+                "classification": MECHANICAL_CLASSIFICATION_CLEAN,
+                "resolutions": [],
+                "semantic_hunks": [],
+            }
+            candidate_staged = True
+        else:
+            classification = classify_conflicts(conflicts)
+            receipt["conflict_classification"] = classification["classification"]
+            candidate_staged = False
+        receipt["conflicts_evidence_bytes"] = sum(
+            len(line) + 1
+            for entry in conflicts
+            for hunk in entry["hunks"]
+            for line in (hunk.get("ours", []) + hunk.get("base", []) + hunk.get("theirs", []))
+        )
+
+        if classification["classification"] == MECHANICAL_CLASSIFICATION_SEMANTIC:
+            receipt["outcome"] = "semantic-conflict"
+            receipt["semantic_hunks"] = classification["semantic_hunks"]
+            receipt["conflicts"] = [
+                {"path": entry["path"], "hunk_count": len(entry["hunks"]), "non_textual": bool(entry.get("non_textual"))}
+                for entry in conflicts
+            ]
+            # The probe already aborted its in-progress merge on unresolved
+            # conflicts. Nothing was ever committed or pushed.
+            return receipt
+
+        if not candidate_staged:
+            # Fully mechanical conflicts: apply the recorded deterministic
+            # resolutions. The application is byte-exact against the captured
+            # evidence; any drift or leftover fails closed.
+            applied = apply_merge_tree(workdir=workdir, merge_ref=base_ref, resolutions=classification["resolutions"])
+            if applied["outcome"] != "tree-applied":
+                receipt["outcome"] = "unresolvable"
+                receipt["unresolved"] = applied.get("unresolved", [])
+                receipt["detail"] = (
+                    "mechanical resolution application could not produce a clean tree; "
+                    "the reconciliation did not happen, nothing was pushed"
+                )
+                return receipt
+            receipt["resolutions"] = [
+                {
+                    "path": resolution["path"],
+                    "hunks": [
+                        {"index": hunk["index"], "replacement_line_count": len(hunk["replacement"])}
+                        for hunk in resolution["hunks"]
+                    ],
+                }
+                for resolution in classification["resolutions"]
+            ]
+
+        # The merged tree now stands staged and uncommitted in the ephemeral
+        # workdir. Verify BEFORE committing/pushing: the candidate must pass
+        # the target repository's own deterministic quality gate. Files are
+        # staged but present in the worktree exactly as the merged content —
+        # the validation runs on the real merged tree.
+        try:
+            verification = validate_reconciled_tree(workdir=workdir)
+        except ReconciliationVerificationError as error:
+            abort_in_progress_merge(workdir=workdir)
+            receipt["outcome"] = "verification-failed"
+            receipt["verification_error"] = str(error)
+            return receipt
+        receipt["verification"] = verification
+
+        if not push:
+            # Dry-run/verification-only seam for offline harness evidence:
+            # the candidate is verified but the caller wants no mutation.
+            abort_in_progress_merge(workdir=workdir)
+            receipt["outcome"] = "verified-not-pushed"
+            return receipt
+
+        hits = scan_workdir_for_credentials(workdir, secret)
+        if hits:
+            abort_in_progress_merge(workdir=workdir)
+            raise DeliveryError(
+                f"credential scan of the reconciliation workdir found token material in {hits}; refusing push, failing closed"
+            )
+        merge_commit = commit_merge_tree(
+            workdir=workdir,
+            actor_name=MECHANICAL_RECONCILIATION_ACTOR,
+            actor_email=MECHANICAL_RECONCILIATION_EMAIL,
+            message=(
+                f"Merge {base_branch} into {branch}: verified mechanical branch-aging reconciliation\n\n"
+                "Deterministic reconciliation by the ai-factory merger machinery: the delivery "
+                "branch base differed from the current base-branch tip. The integration applied "
+                + (
+                    "cleanly without conflicts. "
+                    if classification["classification"] == MECHANICAL_CLASSIFICATION_CLEAN
+                    else "with conflicts only in the explicit mechanically-resolvable pattern "
+                    "(empty base region, disjoint both-sides additions); the recorded deterministic "
+                    "resolutions preserve BOTH sides verbatim in stable order. "
+                )
+                + "The reconciled tree passed the repository validation gate before this commit "
+                "was created. No agent involvement, no history rewriting."
+            ),
+        )
+        from ai_factory_github.adapter import push_integration_branch
+
+        pushed = push_integration_branch(
+            workdir=workdir,
+            branch=branch,
+            secret=secret,
+        )
+        receipt["outcome"] = "reconciled"
+        receipt["head_sha"] = str(pushed["head_sha"])
+        receipt["merge_commit_sha"] = str(merge_commit["head_sha"])
+        receipt["push"] = pushed
+        receipt["prepare_receipt"] = {"credential_scan": prepare.get("credential_scan")}
+        return receipt
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)

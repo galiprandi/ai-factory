@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-factory:schema:merge.reconciliation_recorded.v1",
+  "title": "merge.reconciliation_recorded v1 payload",
+  "description": "Strict payload contract recording one deterministic pre-merge mechanical reconciliation attempt, its conservative classification, and its outcome, causally rooted in the merger arbitration cycle that attempted it. The fact is truthful by construction: a verification failure or a semantic classification is recorded as exactly that, never as a reconciliation. Required: repository, branch, base_branch, audited_commit, classification, outcome, summary. Optional evidence fields carry the exact machine evidence (semantic hunk descriptors, resolution descriptors, verification output tail) with conflicted content lines truncated for payload boundedness.",
+  "type": "object",
+  "required": [
+    "repository",
+    "branch",
+    "base_branch",
+    "audited_commit",
+    "classification",
+    "outcome",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audited_commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "clean",
+        "mechanical",
+        "semantic",
+        "already-current",
+        "unclassifiable"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "reconciled",
+        "already-current",
+        "semantic-conflict",
+        "verification-failed",
+        "unresolvable",
+        "machinery-failed"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reconciled_head": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_tip_sha": {
+      "type": "string",
+      "minLength": 1
+    },
+    "semantic_hunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "index": {
+            "type": ["integer", "null"],
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "base": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "theirs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "resolutions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "hunks"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "index",
+                "replacement_line_count"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "replacement_line_count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": [
+        "validated",
+        "command",
+        "exit_code"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "validated": {
+          "type": "boolean"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "output_tail": {
+          "type": "string"
+        }
+      }
+    },
+    "verification_error": {
+      "type": "string",
+      "minLength": 1
+    },
+    "detail": {
+      "type": "string"
+    }
+  }
+}

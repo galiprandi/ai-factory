@@ -245,6 +245,23 @@ class DeliveryLifecycleTest(unittest.TestCase):
             self.assertEqual(stages[-1], "delivery-finalized")
 
 
+def seed_passing_validation(root: Path, fixture) -> None:
+    """Seed the fixture remote's main with a trivial passing validate.sh.
+
+    The deterministic reconciliation verifies the merged tree against the
+    target repository's own validation gate before pushing; fixture
+    repositories carry the trivial gate so the offline harness exercises the
+    real verification path end to end.
+    """
+
+    work = root / "validation-seed-work"
+    git(["clone", str(fixture.bare), str(work)])
+    (work / "validate.sh").write_text("#!/usr/bin/env bash\nexit 0\n")
+    git(["add", "validate.sh"], cwd=work)
+    git(["commit", "-m", "seed validation gate"], cwd=work)
+    git(["push", "origin", "main"], cwd=work)
+
+
 class MechanicalReconciliationTest(unittest.TestCase):
     """Offline fixture tests for the deterministic branch-aging reconciliation.
 
@@ -262,6 +279,7 @@ class MechanicalReconciliationTest(unittest.TestCase):
         """
 
         fixture = RepoFixture(root)
+        seed_passing_validation(root, fixture)
         branch = "ai-factory/aged-delivery"
         work = root / "delivery-work"
         git(["clone", str(fixture.bare), str(work)])
@@ -336,8 +354,7 @@ class MechanicalReconciliationTest(unittest.TestCase):
                 job_id="job-recon-2",
                 secret=make_secret(),
             )
-            self.assertEqual(receipt["outcome"], "conflict")
-            self.assertIn("conflict", receipt["merge"]["detail"].lower() + receipt["merge"].get("detail", "").lower())
+            self.assertEqual(receipt["outcome"], "semantic-conflict")
             # Nothing moved: the remote branch tip is untouched.
             self.assertEqual(fixture.ref_sha(f"refs/heads/{branch}"), delivery_tip)
             self.assertFalse((root / "workdirs" / "job-recon-2-mechanical-reconciliation").exists())

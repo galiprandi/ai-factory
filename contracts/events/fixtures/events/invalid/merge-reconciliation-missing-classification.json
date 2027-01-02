@@ -1,0 +1,40 @@
+{
+  "specversion": "1.0",
+  "id": "6e0a4c3f-5a7d-4c9e-1f3a-8b4c6d7e9f0a",
+  "source": "urn:ai-factory:producer:contract-fixture.validator",
+  "type": "ai_factory.merge.reconciliation_recorded.v1",
+  "time": "2026-01-02T03:07:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:ai-factory:schema:merge.reconciliation_recorded.v1",
+  "actor": "urn:ai-factory:actor:contract-fixture.operator",
+  "correlationid": "9f1c4a2e-6b7d-4e8f-9a0c-1d2e3f4a5b6c",
+  "causationid": "7a3e1c52-9d4b-4f1e-a8c6-2b5d7f9e1a3c",
+  "subject": "merge-reconciliation/contract-fixture",
+  "data": {
+    "repository": "ai-factory/penguin",
+    "branch": "ai-factory/contract-fixture",
+    "base_branch": "main",
+    "audited_commit": "0123456789abcdef0123456789abcdef01234567",
+    "outcome": "reconciled",
+    "summary": "Fixture reconciliation fact proving merge.reconciliation_recorded contract validation mechanics only.",
+    "reconciled_head": "abcdef0123456789abcdef0123456789abcdef01",
+    "base_tip_sha": "aaaaaa0123456789abcdef0123456789abcdef01",
+    "resolutions": [
+      {
+        "path": "src/module.py",
+        "hunks": [
+          {
+            "index": 0,
+            "replacement_line_count": 7
+          }
+        ]
+      }
+    ],
+    "verification": {
+      "validated": true,
+      "command": "bash validate.sh",
+      "exit_code": 0,
+      "output_tail": "validation passed"
+    }
+  }
+}

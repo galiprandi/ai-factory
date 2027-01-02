@@ -9,6 +9,10 @@ from ai_factory_github.adapter import (
     CHECK_STATE_UNKNOWN,
     EMPTY_TREE_SHA,
     AdapterError,
+    abort_in_progress_merge,
+    apply_merge_tree,
+    capture_conflict_evidence,
+    commit_merge_tree,
     GitHubApi,
     MergeConflictError,
     PolicyViolationError,
@@ -46,6 +50,10 @@ from ai_factory_github.secrets import (
 
 __all__ = [
     "AdapterError",
+    "abort_in_progress_merge",
+    "apply_merge_tree",
+    "capture_conflict_evidence",
+    "commit_merge_tree",
     "CHECK_FAILURE_OUTPUT_LIMIT",
     "CHECK_STATE_FAIL",
     "CHECK_STATE_MISSING",

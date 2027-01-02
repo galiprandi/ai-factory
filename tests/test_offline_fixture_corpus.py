@@ -52,8 +52,8 @@ class ValidFixtureCorpusTest(unittest.TestCase):
         )
         self.assertEqual(
             len(valid_files),
-            37,
-            "this evidence run expects exactly 37 valid fixtures: the ten pre-MP-24 fixtures plus the three MP-24 v2 completion fixtures plus the two MP-25 intake fixtures plus the four MP-28 reactor fixtures plus the MP-31 liveness heartbeat fixture plus the three MP-32/MP-38 work-cancellation fixtures plus the thirteen MP-30 provisioner fixtures plus the MP-30-continuation extra_hosts declaration fixture",
+            38,
+            "this evidence run expects exactly 38 valid fixtures: the ten pre-MP-24 fixtures plus the three MP-24 v2 completion fixtures plus the two MP-25 intake fixtures plus the four MP-28 reactor fixtures plus the MP-31 liveness heartbeat fixture plus the three MP-32/MP-38 work-cancellation fixtures plus the thirteen MP-30 provisioner fixtures plus the MP-30-continuation extra_hosts declaration fixture plus the MP-39 merge reconciliation fixture",
         )
 
 
@@ -63,8 +63,8 @@ class InvalidFixtureCorpusTest(unittest.TestCase):
         invalid_files = sorted(INVALID_EVENTS_DIR.glob("*.json"))
         self.assertEqual(
             len(invalid_files),
-            129,
-            "this evidence run expects exactly 129 invalid fixtures (31 pre-MP-05 fixtures plus 10 pitch.approved payload fixtures plus 22 MP-06 implementation.completed/audit.completed payload fixtures plus 8 MP-12/13 human_intervention payload fixtures plus 8 MP-16/17 merge.completed payload fixtures plus 8 MP-25 intake payload fixtures plus 14 MP-28 reactor payload fixtures plus 26 MP-30 provisioner payload fixtures plus 2 MP-30-continuation extra_hosts fixtures)",
+            137,
+            "this evidence run expects exactly 137 invalid fixtures (31 pre-MP-05 fixtures plus 10 pitch.approved payload fixtures plus 22 MP-06 implementation.completed/audit.completed payload fixtures plus 8 MP-12/13 human_intervention payload fixtures plus 8 MP-16/17 merge.completed payload fixtures plus 8 MP-25 intake payload fixtures plus 14 MP-28 reactor payload fixtures plus 26 MP-30 provisioner payload fixtures plus 2 MP-30-continuation extra_hosts fixtures plus 8 MP-39 merge reconciliation payload fixtures)",
         )
         self.assertEqual(
             len(expectations),

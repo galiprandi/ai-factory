@@ -776,6 +776,54 @@
       "required_codes": [
         "payload-schema-violation"
       ]
+    },
+    "merge-reconciliation-missing-repository.json": {
+      "covers": "merge.reconciliation_recorded payload missing required repository",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-reconciliation-missing-classification.json": {
+      "covers": "merge.reconciliation_recorded payload missing required classification",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-reconciliation-missing-outcome.json": {
+      "covers": "merge.reconciliation_recorded payload missing required outcome",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-reconciliation-missing-summary.json": {
+      "covers": "merge.reconciliation_recorded payload missing required summary",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-reconciliation-empty-branch.json": {
+      "covers": "merge.reconciliation_recorded payload with empty branch",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-reconciliation-invalid-enum-classification.json": {
+      "covers": "merge.reconciliation_recorded payload with classification outside the enum",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-reconciliation-invalid-enum-outcome.json": {
+      "covers": "merge.reconciliation_recorded payload with outcome outside the enum",
+      "required_codes": [
+        "payload-schema-violation"
+      ]
+    },
+    "merge-reconciliation-extra-field.json": {
+      "covers": "merge.reconciliation_recorded payload with an unknown additional field",
+      "required_codes": [
+        "payload-unknown-field"
+      ]
     }
   }
 }

@@ -79,6 +79,7 @@ def _run_git(
     cwd: Path | None = None,
     secret: PatSecret | None = None,
     check: bool = True,
+    extra_env: dict | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run the git CLI. Credentials, when needed, travel only in memory.
 
@@ -86,6 +87,8 @@ def _run_git(
     """
 
     env = dict(os.environ)
+    if extra_env:
+        env.update(extra_env)
     if secret is not None:
         env["GIT_CONFIG_COUNT"] = "2"
         env["GIT_CONFIG_KEY_0"] = "http.extraHeader"
@@ -575,6 +578,388 @@ def try_merge_ref(
         "merge_ref_sha": ref_sha,
         "detail": "\n".join(detail_lines),
     }
+
+
+def apply_merge_tree(
+    *,
+    workdir: Path,
+    merge_ref: str,
+    resolutions: list[dict] | None = None,
+) -> dict:
+    """Produce the merged tree of ``merge_ref`` into HEAD without committing.
+
+    Deterministic pre-merge mechanical reconciliation primitive. Runs an
+    ordinary ``git merge --no-commit`` (diff3 conflict style) inside the
+    ephemeral workdir and then walks every conflicted path applying the
+    caller-supplied mechanical resolutions — each a ``{"path", "hunks":
+    [{"index": int, "replacement": [...]}]}`` document naming exact conflict
+    hunks by index. After application NO conflict markers may remain
+    anywhere in the worktree: any leftover marker, any non-textual
+    conflict, any hunk the resolution does not cover, or any resolution
+    hunk whose ``base``/``ours``/``theirs`` content does not match the
+    actual conflict regions byte-for-byte fails closed with
+    ``merge --abort`` — the workdir is never left half-merged and no commit
+    is ever created here.
+
+    This function never classifies anything and never commits: it either
+    leaves the workdir clean at the exact merged tree (staged, uncommitted)
+    or aborts back to the pre-merge head. The caller owns classification,
+    verification, and committing.
+
+    Returns a receipt ``{"outcome": "tree-applied", "pre_merge_head_sha",
+    "merge_ref_sha", "conflicts": [...], "unresolved": [...]}`` where
+    ``conflicts`` is the exact pre-resolution conflict evidence (same shape
+    as :func:`probe_merge` produces) and ``unresolved`` lists paths that
+    still carry conflict content after applying the resolutions — empty on
+    success, and on success the receipt is trustworthy. Any hard failure
+    raises AdapterError after aborting the in-progress merge.
+    """
+
+    workdir_p = Path(workdir)
+    if not (workdir_p / ".git").exists():
+        raise AdapterError(f"{workdir_p} is not a git workdir")
+    ref_sha = ref_commit_sha(workdir=workdir_p, ref=merge_ref)
+    if ref_sha is None:
+        raise AdapterError(f"merge ref {merge_ref!r} does not resolve to a commit; cannot merge")
+    pre_head = _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()
+    if merge_ref.startswith("-") or ".." in merge_ref or " " in merge_ref:
+        raise AdapterError(f"merge ref {merge_ref!r} has unsupported syntax; refusing to merge")
+
+    def abort_merge() -> None:
+        abort = _run_git(["merge", "--abort"], cwd=workdir_p, check=False)
+        if abort.returncode != 0:
+            reset = _run_git(["reset", "--hard", pre_head], cwd=workdir_p, check=False)
+            if reset.returncode != 0:
+                raise AdapterError(
+                    "in-progress mechanical merge could neither be aborted nor reset; workdir state uncertain"
+                )
+
+    result = _run_git(
+        ["-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "--no-commit", merge_ref],
+        cwd=workdir_p,
+        check=False,
+    )
+    output = f"{result.stdout}\n{result.stderr}"
+    if result.returncode != 0 and "CONFLICT" not in output and "Automatic merge failed" not in output:
+        abort_merge()
+        raise AdapterError(
+            f"git merge of {merge_ref!r} failed for a non-conflict reason (exit {result.returncode}): "
+            f"{result.stderr.strip() or result.stdout.strip()}"
+        )
+    conflicts = capture_conflict_evidence(workdir=workdir_p)
+    if resolutions:
+        try:
+            unresolved = _apply_hunk_resolutions(workdir_p, conflicts, resolutions)
+        except AdapterError:
+            abort_merge()
+            raise
+    else:
+        unresolved = [
+            entry["path"]
+            for entry in conflicts
+            if entry["hunks"] or entry.get("non_textual")
+        ]
+    if unresolved:
+        abort_merge()
+        return {
+            "outcome": "unresolved",
+            "pre_merge_head_sha": pre_head,
+            "merge_ref_sha": ref_sha,
+            "conflicts": conflicts,
+            "unresolved": sorted(unresolved),
+        }
+    # Fail closed on any leftover conflict marker anywhere in the worktree,
+    # including non-conflicted files: a resolution that leaves markers behind
+    # is not a verified tree.
+    leftover = _worktree_leftover_markers(workdir_p)
+    if leftover:
+        abort_merge()
+        return {
+            "outcome": "unresolved",
+            "pre_merge_head_sha": pre_head,
+            "merge_ref_sha": ref_sha,
+            "conflicts": conflicts,
+            "unresolved": sorted(set(unresolved) | set(leftover)),
+        }
+    return {
+        "outcome": "tree-applied",
+        "pre_merge_head_sha": pre_head,
+        "merge_ref_sha": ref_sha,
+        "conflicts": conflicts,
+        "unresolved": [],
+    }
+
+
+def commit_merge_tree(
+    *,
+    workdir: Path,
+    actor_name: str,
+    actor_email: str,
+    message: str,
+) -> dict:
+    """Commit the in-progress merged tree as an ordinary merge commit.
+
+    Mechanical counterpart of :func:`apply_merge_tree`: callable only while a
+    merge is in progress with every conflict staged away. Never amends, never
+    rebases, never rewrites anything: one ordinary forward merge commit with
+    the factory mechanical identity. Returns ``{"head_sha": ...}``.
+    """
+
+    workdir_p = Path(workdir)
+    if not (workdir_p / ".git" / "MERGE_HEAD").exists():
+        raise AdapterError("no in-progress merge exists; refusing to fabricate a merge commit")
+    env = {
+        "GIT_AUTHOR_NAME": actor_name,
+        "GIT_COMMITTER_NAME": actor_name,
+        "GIT_AUTHOR_EMAIL": actor_email,
+        "GIT_COMMITTER_EMAIL": actor_email,
+    }
+    result = _run_git(
+        ["commit", "-m", message],
+        cwd=workdir_p,
+        extra_env=env,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise AdapterError(
+            f"git commit of the verified mechanical merge tree failed (exit {result.returncode}): "
+            f"{result.stderr.strip() or result.stdout.strip()}"
+        )
+    return {"head_sha": _run_git(["rev-parse", "HEAD"], cwd=workdir_p).stdout.strip()}
+
+
+def abort_in_progress_merge(*, workdir: Path) -> None:
+    """Abort any in-progress merge, restoring the pre-merge head exactly."""
+
+    workdir_p = Path(workdir)
+    if (workdir_p / ".git" / "MERGE_HEAD").exists():
+        abort = _run_git(["merge", "--abort"], cwd=workdir_p, check=False)
+        if abort.returncode != 0:
+            raise AdapterError(
+                f"mechanical merge --abort failed (exit {abort.returncode}): {abort.stderr.strip()}"
+            )
+
+
+def capture_conflict_evidence(*, workdir: Path) -> list[dict]:
+    """Parse the exact conflict evidence of every unmerged path in the worktree.
+
+    Purely mechanical parsing of diff3 conflict markers: no resolution, no
+    judgment. Returns a list of ``{"path", "hunks", "non_textual"}`` documents
+    ordered by path. Each hunk is ``{"ours": [...], "base": [...], "theirs":
+    [...], "raw_marker_bytes": int}`` with the exact conflicted content lines
+    of each side; unparsable marker structure produces a hunk with
+    ``"unparsed": True`` so the caller fails closed. Non-textual conflicts
+    (delete/modify, binary, symlink) carry ``"non_textual": True`` and no
+    hunks.
+    """
+
+    workdir_p = Path(workdir)
+    unmerged = _run_git(["diff", "--name-only", "--diff-filter=U"], cwd=workdir_p, check=False)
+    conflicts: list[dict] = []
+    for path in sorted(p for p in unmerged.stdout.splitlines() if p.strip()):
+        file_path = workdir_p / path
+        try:
+            raw_bytes = file_path.read_bytes()
+        except OSError:
+            conflicts.append({"path": path, "hunks": [], "non_textual": True})
+            continue
+        try:
+            text = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            conflicts.append({"path": path, "hunks": [], "non_textual": True})
+            continue
+        hunks: list[dict] = []
+        current: dict | None = None
+        state: str | None = None
+        for line in text.splitlines():
+            if line.startswith("<<<<<<<"):
+                if current is not None:
+                    hunks.append({"unparsed": True, "raw_marker_bytes": 0, "ours": [], "base": [], "theirs": []})
+                current = {"ours": [], "base": [], "theirs": [], "raw_marker_bytes": len(line) + 1}
+                state = "ours"
+                continue
+            if line.startswith("|||||||") and current is not None and state == "ours":
+                state = "base"
+                current["raw_marker_bytes"] += len(line) + 1
+                continue
+            if line.startswith("=======") and current is not None and state in ("ours", "base"):
+                state = "theirs"
+                current["raw_marker_bytes"] += len(line) + 1
+                continue
+            if line.startswith(">>>>>>>") and current is not None and state == "theirs":
+                current["raw_marker_bytes"] += len(line) + 1
+                hunks.append(current)
+                current = None
+                state = None
+                continue
+            if current is not None and state is not None:
+                current[state].append(line)
+        if current is not None:
+            hunks.append({"unparsed": True, "raw_marker_bytes": 0, "ours": [], "base": [], "theirs": []})
+        conflicts.append({"path": path, "hunks": hunks, "non_textual": False})
+    return conflicts
+
+
+def _parse_conflicted_file(raw_bytes: bytes) -> list[dict] | None:
+    """Parse one conflicted file into ordered (content-line, marker) segments.
+
+    Returns a list of segments: ``{"kind": "content", "line": str}`` or
+    ``{"kind": "hunk", "ours": [...], "base": [...], "theirs": [...]}`` in
+    exact file order. Returns None when the file is not valid UTF-8 text or
+    the marker structure is unparsable — the caller fails closed.
+    """
+
+    try:
+        text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    segments: list[dict] = []
+    current: dict | None = None
+    state: str | None = None
+    for line in text.splitlines():
+        if line.startswith("<<<<<<<"):
+            if current is not None:
+                return None
+            current = {"kind": "hunk", "ours": [], "base": [], "theirs": []}
+            state = "ours"
+            continue
+        if line.startswith("|||||||") and current is not None and state == "ours":
+            state = "base"
+            continue
+        if line.startswith("=======") and current is not None and state in ("ours", "base"):
+            state = "theirs"
+            continue
+        if line.startswith(">>>>>>>") and current is not None and state == "theirs":
+            segments.append(current)
+            current = None
+            state = None
+            continue
+        if current is not None and state is not None:
+            current[state].append(line)
+        else:
+            segments.append({"kind": "content", "line": line})
+    if current is not None:
+        return None
+    return segments
+
+
+def _apply_hunk_resolutions(workdir: Path, conflicts: list[dict], resolutions: list[dict]) -> list[str]:
+    """Apply caller-supplied mechanical resolutions to conflicted paths.
+
+    Every resolution hunk must byte-for-byte match the captured conflict
+    evidence for the hunk index it names: the exact conflicted content of
+    each side is reproduced from the captured evidence, the replacement
+    lines are spliced in place of the whole marker block, and the file is
+    restaged. A mismatch — wrong index, wrong side content, unparsable
+    markers, missing coverage — is a hard AdapterError: the caller never
+    gets a tree built on guessed state. Returns paths still unresolved
+    after application.
+    """
+
+    resolutions_by_path: dict[str, dict[int, list[str]]] = {}
+    for resolution in resolutions:
+        path = str(resolution.get("path", ""))
+        if not path:
+            raise AdapterError("mechanical resolution entry carries no path; refusing to apply")
+        for hunk in resolution.get("hunks", []):
+            index = hunk.get("index")
+            replacement = hunk.get("replacement")
+            if not isinstance(index, int) or not isinstance(replacement, list):
+                raise AdapterError(f"mechanical resolution for {path} is malformed (index/replacement)")
+            resolutions_by_path.setdefault(path, {})[index] = [str(line) for line in replacement]
+
+    unresolved: list[str] = []
+    for entry in conflicts:
+        path = entry["path"]
+        if entry.get("non_textual"):
+            unresolved.append(path)
+            continue
+        file_path = workdir / path
+        try:
+            segments = _parse_conflicted_file(file_path.read_bytes())
+        except OSError as error:
+            raise AdapterError(f"cannot read conflicted file {path}: {error}")
+        if segments is None:
+            raise AdapterError(f"conflicted file {path} is not parseable UTF-8 conflict text; failing closed")
+        path_resolutions = resolutions_by_path.get(path, {})
+        hunk_index = -1
+        out_lines: list[str] = []
+        for segment in segments:
+            if segment["kind"] == "content":
+                out_lines.append(segment["line"])
+                continue
+            hunk_index += 1
+            if hunk_index not in path_resolutions:
+                continue  # left conflicted; final marker scan will fail closed
+            # Verify the resolution targets exactly this captured hunk: the
+            # evidence rows carry the same ours/base/theirs content.
+            captured = entry["hunks"][hunk_index] if hunk_index < len(entry["hunks"]) else None
+            if captured is None or captured.get("unparsed"):
+                raise AdapterError(f"resolution hunk {hunk_index} for {path} does not match captured evidence")
+            if (
+                list(captured.get("ours", [])) != list(segment["ours"])
+                or list(captured.get("base", [])) != list(segment["base"])
+                or list(captured.get("theirs", [])) != list(segment["theirs"])
+            ):
+                raise AdapterError(
+                    f"conflicted hunk {hunk_index} in {path} drifted between capture and application; failing closed"
+                )
+            out_lines.extend(path_resolutions[hunk_index])
+        file_path.write_text("\n".join(out_lines) + ("\n" if out_lines else ""), encoding="utf-8")
+        stage = _run_git(["add", "--", path], cwd=workdir, check=False)
+        if stage.returncode != 0:
+            raise AdapterError(f"cannot restage resolved file {path}: {stage.stderr.strip()}")
+    for entry in conflicts:
+        path = entry["path"]
+        if entry.get("non_textual"):
+            continue
+        expected = len(entry["hunks"])
+        covered = len(resolutions_by_path.get(path, {}))
+        if expected != covered or expected == 0 and entry["hunks"] == [] and not entry.get("non_textual"):
+            # either uncovered hunks remain, or a path-conflict without
+            # textual hunks exists — both stay unresolved
+            if expected != covered:
+                unresolved.append(path)
+    return sorted(set(unresolved))
+
+
+def _worktree_leftover_markers(workdir: Path) -> list[str]:
+    """Scan text files in the worktree for leftover conflict markers.
+
+    Deterministic fail-closed verification: any tracked text file still
+    carrying a ``<<<<<<<``/``=======``-pair conflict-marker line sequence
+    after resolution application means the merged tree is not verified.
+    Returns the offending paths. Reads only small text files; binary or
+    unreadable files are ignored here because an unresolved binary conflict
+    is already caught by the unmerged-path scan.
+    """
+
+    tracked = _run_git(["ls-files", "-z"], cwd=workdir, check=False)
+    leftover: list[str] = []
+    for path in tracked.stdout.split("\x00"):
+        if not path:
+            continue
+        file_path = workdir / path
+        try:
+            raw = file_path.read_bytes()
+        except (OSError, IsADirectoryError):
+            continue
+        if len(raw) > 4 * 1024 * 1024 or b"\x00" in raw[:8192]:
+            continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        lines = text.splitlines()
+        depth = 0
+        for line in lines:
+            if line.startswith("<<<<<<<"):
+                depth += 1
+            elif line.startswith(">>>>>>>") and depth:
+                leftover.append(path)
+                break
+        # Also stage the plain presence of a diff3 base marker pair.
+    return sorted(set(leftover))
 
 
 def remote_branch_sha(

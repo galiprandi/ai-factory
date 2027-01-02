@@ -726,3 +726,75 @@ def build_merge_conflict_correction_prompt(
         cycle=cycle,
         workdir="/work",
     )
+
+
+def render_reconciliation_evidence_section(evidence: dict[str, Any]) -> str:
+    """Render the deterministic reconciliation facts attached to a correction.
+
+    MP-39: the corrector receives exact machine evidence — which hunks the
+    deterministic mechanical reconciler classified as semantic and why, or
+    why the verified reconciliation did not happen — so it never burns
+    budget re-deriving what the machinery already knows, and never treats a
+    semantic hunk as mechanically fixable. Purely evidentiary rendering:
+    no resolution advice, no judgment.
+    """
+
+    outcome = str(evidence.get("reconciliation_outcome", "") or "")
+    semantic_hunks = evidence.get("reconciliation_semantic_hunks")
+    verification_error = str(evidence.get("reconciliation_verification_error", "") or "")
+    detail = str(evidence.get("reconciliation_detail", "") or "")
+    if not outcome and not semantic_hunks:
+        return ""
+    lines = [
+        "# Deterministic pre-merge mechanical reconciliation facts (machine evidence)",
+        "",
+        "Before this correction was dispatched, the factory's deterministic mechanical reconciler "
+        "attempted a purely mechanical integration of the base branch into your delivery branch. "
+        "Its verdict is machine evidence, exactly:",
+    ]
+    if outcome == "semantic-conflict" or semantic_hunks:
+        lines.append(
+            "- outcome: SEMANTIC CONFLICT — the conflict is NOT mechanically resolvable. "
+            "The reconciler mutated nothing: your delivery branch is exactly as the audited delivery left it."
+        )
+        if isinstance(semantic_hunks, list) and semantic_hunks:
+            lines.append("- the exact hunks classified as semantic (these are the conflicts YOU must resolve coherently):")
+            for hunk in semantic_hunks[:50]:
+                path = hunk.get("path", "<unknown>")
+                index = hunk.get("index")
+                reason = hunk.get("reason", "")
+                lines.append(f"  - file `{path}` hunk {index}: {reason}")
+                ours = hunk.get("ours") or []
+                base = hunk.get("base") or []
+                theirs = hunk.get("theirs") or []
+                if ours:
+                    lines.append("    your delivery side added/edited:")
+                    lines.extend(f"      | {line}" for line in ours[:40])
+                if base:
+                    lines.append("    base region both sides edited:")
+                    lines.extend(f"      | {line}" for line in base[:40])
+                if theirs:
+                    lines.append("    base-branch side added/edited:")
+                    lines.extend(f"      | {line}" for line in theirs[:40])
+        lines.append(
+            "- every OTHER conflict in the merge was mechanically resolvable; only the hunks listed above "
+            "are genuinely semantic. Resolve precisely those, preserving BOTH the pitch's delivered behavior "
+            "AND the baseline behavior."
+        )
+    elif outcome == "verification-failed":
+        lines.append(
+            "- outcome: VERIFICATION FAILED — the reconciler produced a mechanically merged tree, but the tree "
+            "FAILED the repository validation gate, so the reconciliation did not happen and nothing was pushed. "
+            "Your delivery branch is exactly as the audited delivery left it."
+        )
+        if verification_error:
+            lines.append("- validation failure evidence from the reconciled tree:")
+            lines.append("  " + verification_error.replace("\n", "\n  ")[:1800])
+    elif outcome == "unresolvable":
+        lines.append(
+            "- outcome: UNRESOLVABLE — the mechanical classification resolved every conflict hunk but the "
+            "resolution application could not produce a clean tree; nothing was pushed."
+        )
+        if detail:
+            lines.append(f"- machine detail: {detail[:800]}")
+    return "\n".join(lines)
