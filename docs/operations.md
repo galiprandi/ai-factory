@@ -269,6 +269,16 @@ The lint clones the target repository shallowly and credential-free; pass `--rep
 
 Re-entry after a negative verdict is a **new registration** of the sharpened work text. The causal link to the abandoned chain is human-auditable through the work text and title; there is no causal re-entry publication outside the registration path.
 
+### Real-broker dogfooding of the enforced intake path
+
+`scripts/events/intake_dogfooding_harness.py` proves the enforced path end to end against the real broker using only the isolated smoke topic — the same evidence class as the MP-28 reactor harness. It submits a fresh routed pitch through the exact production entry-point function, runs a real Reactor instance against the real broker, and verifies the full causal chain registration → acceptance → release → intake, the same-repository batch serialization (chain two held while chain one is non-terminal, exactly one release after chain one's terminal merge), and the reactor liveness-heartbeat surface. It never writes to the operational topic and never starts a dispatcher or gatekeeper, so no production construction can be triggered. The evidence artifact lands in `.factory/evidence/intake-dogfooding/`:
+
+```sh
+AI_FACTORY_KAFKA_BOOTSTRAP_SERVERS=lenovo.local:9092 \
+  python3 scripts/events/intake_dogfooding_harness.py
+# sandboxed containers without mDNS resolution: prefix PYTHONPATH=<repo>/kafka_shim
+```
+
 ## Human intervention resolution
 
 When automated retries are exhausted or an agent escalates, a `ai_factory.human_intervention.requested.v1` fact is published and the chain halts awaiting the human. The primary path never requires transcribing UUIDs by hand:
