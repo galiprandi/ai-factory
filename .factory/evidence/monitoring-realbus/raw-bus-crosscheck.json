@@ -1,0 +1,35 @@
+{
+  "crosscheck_generated_at": "2027-01-02T08:16:32.525527+00:00",
+  "method": "raw scan over all projected facts (load_facts), independent of monitoring projection code",
+  "total_facts_on_bus": 9651,
+  "pending_intervention_dfa6a4ac": {
+    "request_fact_present": true,
+    "request_time": "2027-01-02T01:15:33.799776Z",
+    "request_summary": "Automated actor retries exhausted",
+    "resolved_facts_pointing_at_it": [],
+    "verdict": "genuinely OPEN \u2014 zero human_intervention.resolved facts anywhere on the bus reference this request"
+  },
+  "stalled_chains": {
+    "b069f593-98c0-4788-8239-fee2d3c0d699": {
+      "fact_count": 7,
+      "latest_fact_time": "2026-12-28T12:17:10.183349Z",
+      "silent_for_seconds": 417562.3,
+      "over_4h_threshold": true
+    },
+    "eae96974-7e9e-42b7-891b-4abbd71ad3ae": {
+      "fact_count": 9,
+      "latest_fact_time": "2026-12-26T05:31:48.271151Z",
+      "silent_for_seconds": 614684.3,
+      "over_4h_threshold": true
+    }
+  },
+  "invalid_bus_messages": {
+    "raw_count": 15
+  },
+  "actor_health": {
+    "actor-dispatcher": {
+      "age_seconds": 18.2,
+      "fresh_within_300s": true
+    }
+  }
+}

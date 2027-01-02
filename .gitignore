@@ -19,3 +19,4 @@ __pycache__/
 .shim/
 .factory/reactor-state/
 .venv-test/
+.build-venv-tmp/

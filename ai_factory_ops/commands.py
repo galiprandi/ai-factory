@@ -42,14 +42,27 @@ COMMANDS: list[dict[str, Any]] = [
     {
         "name": "status",
         "synopsis": (
-            "Live board: genuinely in-flight chains only — chains whose terminal fact "
-            "(merge completed, cancellation applied, not-buildable verdict) exists on the "
-            "bus are folded out. Concise by default: one compact object per chain with "
-            "correlation id, title, current phase, and last event time, small enough to "
-            "paste into an agent context. Plus pending human-intervention escalations and "
-            "recent merges. Read-only, derived from bus facts through the persistent projection."
+            "Exception-first attention check: answers 'does anything require my attention right "
+            "now?' in bounded JSON. Exceptions: pending human interventions, stalled in-flight "
+            "chains (lane-aware: queued chains are silent by design, never stalled), stale or "
+            "silent actors, active model-probe holds, invalid bus messages. Empty exceptions = "
+            "healthy factory = tiny output. Also carries the compact live work board: genuinely "
+            "in-flight chains only, concise one-row-per-chain objects small enough for an agent "
+            "context — chains whose terminal fact (merge completed, cancellation applied, "
+            "not-buildable verdict) exists on the bus are folded out of the live board. "
+            "Liveness heartbeats are actor telemetry and never appear as work chains."
         ),
         "params": [
+            {
+                "name": "--board",
+                "kind": "flag",
+                "required": False,
+                "default": False,
+                "description": (
+                    "Opt-in verbosity: include per-chain live board rows (correlation id, title, "
+                    "lifecycle phase, time-in-phase, lane position). Default output is exceptions-first only."
+                ),
+            },
             {
                 "name": "--include-terminal",
                 "kind": "flag",
@@ -57,7 +70,7 @@ COMMANDS: list[dict[str, Any]] = [
                 "default": False,
                 "description": (
                     "Also expose terminal/historical chains (merged, cancelled, rejected) "
-                    "under terminal_chains. Default: hidden — the board is live work only."
+                    "and machinery noise groups under terminal_chains. Default: hidden — the board is live work only."
                 ),
             },
             {
@@ -66,8 +79,8 @@ COMMANDS: list[dict[str, Any]] = [
                 "required": False,
                 "default": False,
                 "description": (
-                    "Full per-chain detail (actors, roles, jobs, event counts) instead of "
-                    "the concise default rows. Event payloads stay behind: factory chains show <id>"
+                    "Full per-chain detail (event counts, first/last times) in board rows "
+                    "instead of the concise default rows. Event payloads stay behind: factory chains show <id>"
                 ),
             },
             {
@@ -89,6 +102,7 @@ COMMANDS: list[dict[str, Any]] = [
         "output_schema": "urn:ai-factory:cli:factory-status.v1",
         "examples": [
             "factory status",
+            "factory status --board",
             "factory status --human",
             "factory status --include-terminal",
             "factory status --full",
@@ -96,7 +110,12 @@ COMMANDS: list[dict[str, Any]] = [
     },
     {
         "name": "chains list",
-        "synopsis": "List correlation chains known to the bus-derived projection, most recent first.",
+        "synopsis": (
+            "List WORK chains known to the bus-derived projection, most recent first. "
+            "Liveness heartbeats and other actor telemetry are never chains — see 'actors "
+            "health' for those. Default shows live chains only; terminal chains appear only "
+            "under --state completed."
+        ),
         "params": [
             {
                 "name": "--state",
@@ -130,7 +149,11 @@ COMMANDS: list[dict[str, Any]] = [
     },
     {
         "name": "chains show",
-        "synopsis": "Per-chain timeline and state from bus facts: every event in the correlation chain, ordered.",
+        "synopsis": (
+            "Compact causal timeline of one chain: every fact in the correlation group exactly "
+            "once in causal order, trimmed to causally meaningful fields, with the derived "
+            "lifecycle phase. Telemetry-only groups are labeled honestly as non-work."
+        ),
         "params": [
             {
                 "name": "correlation_id",
@@ -157,6 +180,33 @@ COMMANDS: list[dict[str, Any]] = [
         "write": False,
         "output_schema": "urn:ai-factory:cli:chains-show.v1",
         "examples": ["factory chains show 3fa85f64-5717-4562-b3fc-2c963f66afa6"],
+    },
+    {
+        "name": "actors health",
+        "synopsis": (
+            "Actor health projected from liveness heartbeat telemetry: component, last-seen, "
+            "age in seconds, freshness, busy/idle status, probe-hold evidence. Heartbeats are "
+            "actor telemetry and NEVER work chains; stale actors are exceptions in 'status'."
+        ),
+        "params": [
+            {
+                "name": "--database",
+                "kind": "path",
+                "required": False,
+                "default": ".factory/projections/operational.sqlite",
+                "description": "SQLite projection path.",
+            },
+            {
+                "name": "--timeout-seconds",
+                "kind": "number",
+                "required": False,
+                "default": 30.0,
+                "description": "Finite broker replay timeout in seconds.",
+            },
+        ],
+        "write": False,
+        "output_schema": "urn:ai-factory:cli:actors-health.v1",
+        "examples": ["factory actors health"],
     },
     {
         "name": "pitch submit",

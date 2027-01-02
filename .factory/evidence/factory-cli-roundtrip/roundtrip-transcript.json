@@ -1,6 +1,17 @@
 {
+  "attention_answer": {
+    "answerable": true,
+    "attention_required": true,
+    "exceptions": {
+      "environment": {
+        "code": "configuration-error",
+        "note": "bus unreachable from this environment: monitoring itself is degraded, which requires attention"
+      }
+    }
+  },
   "binary": "/work/scripts/factory",
   "steps": {
+    "attention_question": "answered",
     "discover": "ok",
     "status": "truthful-environment-error",
     "write_dry_run": "ai_factory.work_cancellation.requested.v1"
@@ -32,12 +43,21 @@
             {
               "examples": [
                 "factory status",
+                "factory status --board",
                 "factory status --human"
               ],
               "invocation": "factory status",
               "name": "status",
               "output_schema": "urn:ai-factory:cli:factory-status.v1",
               "parameters": [
+                {
+                  "default": false,
+                  "description": "Opt-in verbosity: include per-chain live board rows (correlation id, title, lifecycle phase, time-in-phase, lane position). Default output is exceptions-first only.",
+                  "name": "--board",
+                  "positional": false,
+                  "required": false,
+                  "type": "flag"
+                },
                 {
                   "default": ".factory/projections/operational.sqlite",
                   "description": "SQLite projection path used for bus catch-up and queries.",
@@ -55,7 +75,7 @@
                   "type": "number"
                 }
               ],
-              "synopsis": "Live board: chains in flight with current phase and lane occupancy signals, pending human-intervention escalations, and recent merges. Concise by default; read-only, derived from bus facts through the persistent projection.",
+              "synopsis": "Exception-first attention check: answers 'does anything require my attention right now?' in bounded JSON. Exceptions: pending human interventions, stalled in-flight chains, stale or silent actors, active model-probe holds, invalid bus messages. Empty exceptions = healthy factory. Also carries the compact live work board (in-flight chains only, with lifecycle phase and lane position) and actor health. Liveness heartbeats are actor telemetry and never appear as work chains.",
               "write": false
             },
             {
@@ -97,7 +117,7 @@
                   "type": "number"
                 }
               ],
-              "synopsis": "List correlation chains known to the bus-derived projection, most recent first.",
+              "synopsis": "List WORK chains known to the bus-derived projection, most recent first. Liveness heartbeats and other actor telemetry are never chains \u2014 see 'actors health' for those. Default shows live chains only; terminal chains appear only under --state completed.",
               "write": false
             },
             {
@@ -133,7 +153,35 @@
                   "type": "number"
                 }
               ],
-              "synopsis": "Per-chain timeline and state from bus facts: every event in the correlation chain, ordered.",
+              "synopsis": "Compact causal timeline of one chain: every fact in the correlation group exactly once in causal order, trimmed to causally meaningful fields, with the derived lifecycle phase. Telemetry-only groups are labeled honestly as non-work.",
+              "write": false
+            },
+            {
+              "examples": [
+                "factory actors health"
+              ],
+              "invocation": "factory actors health",
+              "name": "actors health",
+              "output_schema": "urn:ai-factory:cli:actors-health.v1",
+              "parameters": [
+                {
+                  "default": ".factory/projections/operational.sqlite",
+                  "description": "SQLite projection path.",
+                  "name": "--database",
+                  "positional": false,
+                  "required": false,
+                  "type": "path"
+                },
+                {
+                  "default": 30.0,
+                  "description": "Finite broker replay timeout in seconds.",
+                  "name": "--timeout-seconds",
+                  "positional": false,
+                  "required": false,
+                  "type": "number"
+                }
+              ],
+              "synopsis": "Actor health projected from liveness heartbeat telemetry: component, last-seen, age in seconds, freshness, busy/idle status, probe-hold evidence. Heartbeats are actor telemetry and NEVER work chains; stale actors are exceptions in 'status'.",
               "write": false
             },
             {
@@ -530,7 +578,7 @@
       "argv": [
         "/work/scripts/factory",
         "cancel",
-        "27ef66fc-e55a-4a64-a671-c1682739bc31",
+        "0035fb7d-5c93-4027-8716-52ceb8b0cfbf",
         "--reason",
         "agent-generated reason text",
         "--dry-run"
@@ -544,8 +592,8 @@
           "event": {
             "actor": "urn:ai-factory:actor:operator.human",
             "causationid": null,
-            "correlationid": "d70cb61f-0888-4eab-bc99-870389aa8821",
-            "id": "d70cb61f-0888-4eab-bc99-870389aa8821",
+            "correlationid": "b137ed4c-d681-490e-b6e6-e31a79ebbaa9",
+            "id": "b137ed4c-d681-490e-b6e6-e31a79ebbaa9",
             "type": "ai_factory.work_cancellation.requested.v1"
           },
           "published": false,
