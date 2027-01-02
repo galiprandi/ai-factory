@@ -380,7 +380,10 @@ class StatusTerminalFoldingTest(unittest.TestCase):
         self.assertEqual(row["correlation_id"], self.LIVE_CHAIN)
         self.assertEqual(row["state"], "in-flight")
         self.assertEqual(row["title"], "live work")
-        self.assertEqual(row["phase"], "pitch-approved")
+        # "build" is the lifecycle-vocabulary label for the stage the earlier
+        # per-fact fold labelled "pitch-approved": pitch approved, build not
+        # yet completed — the same derivation under the binding phase names.
+        self.assertEqual(row["phase"], "build")
         self.assertEqual(row["last_time"], "2027-01-01T09:00:00Z")
         # concise: no event payloads, no jobs/actors/roles detail
         self.assertNotIn("events", row)
@@ -600,7 +603,10 @@ class StatusNoiseCollapsingTest(unittest.TestCase):
             result = ops.factory_status(database=":memory:")
         self.assertIn("chain-x", result["chains"])
         self.assertEqual(result["chains"]["chain-x"]["state"], "in-flight")
-        self.assertEqual(result["chains"]["chain-x"]["phase"], "implementation")
+        # Lifecycle-vocabulary label for "implementation completed, awaiting audit":
+        # the monitoring projection's binding phase names replaced the earlier
+        # per-fact labels ("implementation") — same derivation, precise name.
+        self.assertEqual(result["chains"]["chain-x"]["phase"], "audit")
 
 
 class SdkNoPrintTest(unittest.TestCase):
