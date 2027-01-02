@@ -200,6 +200,10 @@ def run_command(name: str, args: argparse.Namespace) -> dict[str, Any]:
             database=get("database"),
             timeout_seconds=get("timeout_seconds"),
         )
+    if name == "actors health":
+        return sdk.actors_health(
+            database=get("database"), timeout_seconds=get("timeout_seconds")
+        )
     if name == "pitch submit":
         return sdk.submit_pitch(
             get("file"),

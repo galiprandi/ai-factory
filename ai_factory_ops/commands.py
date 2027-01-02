@@ -42,9 +42,12 @@ COMMANDS: list[dict[str, Any]] = [
     {
         "name": "status",
         "synopsis": (
-            "Live board: chains in flight with current phase and lane occupancy signals, "
-            "pending human-intervention escalations, and recent merges. Concise by default; "
-            "read-only, derived from bus facts through the persistent projection."
+            "Exception-first attention check: answers 'does anything require my attention right "
+            "now?' in bounded JSON. Exceptions: pending human interventions, stalled in-flight "
+            "chains, stale or silent actors, active model-probe holds, invalid bus messages. "
+            "Empty exceptions = healthy factory. Also carries the compact live work board "
+            "(in-flight chains only, with lifecycle phase and lane position) and actor health. "
+            "Liveness heartbeats are actor telemetry and never appear as work chains."
         ),
         "params": [
             {
@@ -68,7 +71,12 @@ COMMANDS: list[dict[str, Any]] = [
     },
     {
         "name": "chains list",
-        "synopsis": "List correlation chains known to the bus-derived projection, most recent first.",
+        "synopsis": (
+            "List WORK chains known to the bus-derived projection, most recent first. "
+            "Liveness heartbeats and other actor telemetry are never chains — see 'actors "
+            "health' for those. Default shows live chains only; terminal chains appear only "
+            "under --state completed."
+        ),
         "params": [
             {
                 "name": "--state",
@@ -102,7 +110,11 @@ COMMANDS: list[dict[str, Any]] = [
     },
     {
         "name": "chains show",
-        "synopsis": "Per-chain timeline and state from bus facts: every event in the correlation chain, ordered.",
+        "synopsis": (
+            "Compact causal timeline of one chain: every fact in the correlation group exactly "
+            "once in causal order, trimmed to causally meaningful fields, with the derived "
+            "lifecycle phase. Telemetry-only groups are labeled honestly as non-work."
+        ),
         "params": [
             {
                 "name": "correlation_id",
@@ -129,6 +141,33 @@ COMMANDS: list[dict[str, Any]] = [
         "write": False,
         "output_schema": "urn:ai-factory:cli:chains-show.v1",
         "examples": ["factory chains show 3fa85f64-5717-4562-b3fc-2c963f66afa6"],
+    },
+    {
+        "name": "actors health",
+        "synopsis": (
+            "Actor health projected from liveness heartbeat telemetry: component, last-seen, "
+            "age in seconds, freshness, busy/idle status, probe-hold evidence. Heartbeats are "
+            "actor telemetry and NEVER work chains; stale actors are exceptions in 'status'."
+        ),
+        "params": [
+            {
+                "name": "--database",
+                "kind": "path",
+                "required": False,
+                "default": ".factory/projections/operational.sqlite",
+                "description": "SQLite projection path.",
+            },
+            {
+                "name": "--timeout-seconds",
+                "kind": "number",
+                "required": False,
+                "default": 30.0,
+                "description": "Finite broker replay timeout in seconds.",
+            },
+        ],
+        "write": False,
+        "output_schema": "urn:ai-factory:cli:actors-health.v1",
+        "examples": ["factory actors health"],
     },
     {
         "name": "pitch submit",

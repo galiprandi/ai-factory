@@ -12,8 +12,11 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from ai_factory_ops import monitoring
 
 from ai_factory_events import (
     Contract,
@@ -28,7 +31,6 @@ from ai_factory_events.errors import ConfigurationError, ContractError, EventSdk
 from ai_factory_events.operational import (
     DEFAULT_DATABASE,
     get_chain,
-    in_flight,
     load_facts,
     update_projection,
 )
@@ -169,46 +171,80 @@ def factory_status(
     *,
     database: str = DEFAULT_DATABASE,
     timeout_seconds: float = 30.0,
+    stall_threshold_seconds: float = monitoring.DEFAULT_STALL_THRESHOLD_SECONDS,
+    actor_stale_seconds: float = monitoring.DEFAULT_ACTOR_STALE_SECONDS,
 ) -> dict[str, Any]:
-    """Live board: in-flight chains, lane occupancy signals, pending escalations, recent merges.
+    """Exception-first attention check: the canonical monitoring question.
 
-    All semantics come from the persistent bus-derived projection; this verb
-    performs projection catch-up first, exactly like the operational CLI.
+    Default output answers "does anything require my attention right now?"
+    in bounded JSON: pending human interventions, stalled in-flight chains,
+    stale or absent actor heartbeats, active model-probe holds, and invalid
+    bus messages. A healthy factory yields ``attention_required: false`` and
+    an empty exceptions object. The live work board and actor health are
+    included compactly; per-chain drill-down lives in ``chains show``.
     """
 
     _catch_up_projection(database, timeout_seconds)
-    board = in_flight(database)
     facts = list(load_facts(database))
+    now = datetime.now(timezone.utc)
 
+    projection = monitoring.project_work_chains(facts, now=now)
+    monitoring.derive_lane_positions(projection["live"])
+    actor_rows = monitoring.project_actor_health(facts, now=now, stale_after_seconds=actor_stale_seconds)
     escalations = pending_interventions(database=database, catch_up=False)
-    merges = [
-        {
-            "id": event.get("id"),
-            "time": event.get("time"),
-            "correlationid": event.get("correlationid"),
-            "summary": (event.get("data") or {}).get("summary"),
-            "repository": (event.get("data") or {}).get("repository"),
-        }
+    invalid_count = sum(
+        1
         for event in facts
-        if str(event.get("type") or "").startswith("ai_factory.merge.completed.")
-    ]
-    merges.sort(key=lambda row: str(row.get("time") or ""))
-    recent_merges = merges[-5:]
+        if isinstance(event.get("_projection"), dict) and not event["_projection"].get("valid", True)
+    )
 
-    chains = {}
-    for key, chain in board.get("chains", {}).items():
-        entry = {k: v for k, v in chain.items() if k != "events"}
-        entry["event_count"] = len(chain.get("events", []))
-        chains[key] = entry
+    exceptions = monitoring.derive_exceptions(
+        live_rows=projection["live"],
+        actor_rows=actor_rows,
+        open_interventions=escalations["interventions"],
+        invalid_message_count=invalid_count,
+        now=now,
+        stall_threshold_seconds=stall_threshold_seconds,
+        stale_after_seconds=actor_stale_seconds,
+    )
+
+    board = []
+    for row in projection["live"]:
+        board.append(
+            {
+                "correlation_id": row["correlation_id"],
+                "title": row.get("title"),
+                "phase": row.get("phase"),
+                "time_in_phase_seconds": row.get("time_in_phase_seconds"),
+                "lane": row.get("lane"),
+            }
+        )
+
+    actors = [
+        {
+            "component": row["component"],
+            "fresh": row["fresh"],
+            "age_seconds": row["age_seconds"],
+            "status": row.get("status"),
+        }
+        for row in actor_rows
+    ]
 
     return {
-        "generated_at": board.get("generated_at"),
-        "in_flight_chain_count": len(chains),
-        "chains": chains,
-        "pending_interventions": escalations["interventions"],
-        "pending_intervention_count": escalations["count"],
-        "recent_merges": list(reversed(recent_merges)),
-        "visibility_note": board.get("visibility_note"),
+        "generated_at": now.isoformat().replace("+00:00", "Z"),
+        "attention_required": exceptions["attention_required"],
+        "exception_count": exceptions["exception_count"],
+        "exceptions": exceptions["exceptions"],
+        "live_work": {
+            "in_flight_chain_count": len(board),
+            "chains": board,
+        },
+        "actor_health": actors,
+        "visibility_note": (
+            "Bus-derived visibility only: actor-internal progress is not on the bus; "
+            "absence of completion is the only honest in-flight signal. Liveness heartbeats "
+            "are actor telemetry and appear under actor_health, never as work chains."
+        ),
     }
 
 
@@ -218,38 +254,76 @@ def chains_list(
     timeout_seconds: float = 30.0,
     state: str | None = None,
 ) -> dict[str, Any]:
-    """List correlation chains known to the projection, most recent first."""
+    """List work chains known to the projection, most recent first.
+
+    Work chains only: liveness heartbeats and other actor telemetry are never
+    chains — they are projected as actor health instead (``actors health``).
+    Terminal chains (merged, cancelled, rejected at the gate) appear only
+    under the explicit ``--state completed`` filter, never in the default
+    live listing.
+    """
 
     _catch_up_projection(database, timeout_seconds)
     facts = list(load_facts(database))
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for event in facts:
-        key = str(event.get("correlationid") or event.get("id") or "unknown")
-        groups.setdefault(key, []).append(event)
+    projection = monitoring.project_work_chains(facts)
+    monitoring.derive_lane_positions(projection["live"])
+
+    def row_state(row: dict[str, Any]) -> str:
+        if row["terminal"] is not None:
+            return "completed"
+        return "in-flight"
 
     rows = []
-    for key, events in groups.items():
-        types = [str(e.get("type") or "") for e in events]
-        terminal = any(".completed." in t for t in types)
-        escalated = any("intervention" in t for t in types) and not any(
-            t.startswith("ai_factory.human_intervention.resolved.") for t in types
-        )
-        chain_state = "completed" if terminal else ("escalated" if escalated else "in-flight")
-        times = sorted(str(e.get("time") or "") for e in events)
+    source = projection["live"] if state in (None, "in-flight") else projection["chains"]
+    escalated_ids = {
+        item.get("correlationid")
+        for item in pending_interventions(database=database, catch_up=False)["interventions"]
+    }
+    for row in source:
+        chain_state = row_state(row)
+        if chain_state == "in-flight" and row["correlation_id"] in escalated_ids:
+            chain_state = "escalated"
+        if state is not None and chain_state != state:
+            continue
         rows.append(
             {
-                "correlation_id": key,
+                "correlation_id": row["correlation_id"],
                 "state": chain_state,
-                "event_count": len(events),
-                "first_time": times[0] if times else None,
-                "last_time": times[-1] if times else None,
-                "event_types": sorted(set(types)),
+                "terminal": row["terminal"],
+                "phase": row.get("phase"),
+                "title": row.get("title"),
+                "event_count": row["event_count"],
+                "first_time": row["first_time"],
+                "last_time": row["last_time"],
+                "lane": row.get("lane"),
             }
         )
     rows.sort(key=lambda row: str(row.get("last_time") or ""), reverse=True)
-    if state is not None:
-        rows = [row for row in rows if row["state"] == state]
     return {"chain_count": len(rows), "chains": rows}
+
+
+def actors_health(
+    *,
+    database: str = DEFAULT_DATABASE,
+    timeout_seconds: float = 30.0,
+    stale_after_seconds: float = monitoring.DEFAULT_ACTOR_STALE_SECONDS,
+) -> dict[str, Any]:
+    """Actor health projected from liveness heartbeat telemetry.
+
+    Heartbeats are actor telemetry, never work chains: this is their only
+    projection surface. Freshness is a bounded-window derivation; stale
+    actors are also exceptions in ``factory status``.
+    """
+
+    _catch_up_projection(database, timeout_seconds)
+    facts = list(load_facts(database))
+    rows = monitoring.project_actor_health(facts, stale_after_seconds=stale_after_seconds)
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "actor_count": len(rows),
+        "stale_after_seconds": stale_after_seconds,
+        "actors": rows,
+    }
 
 
 def chain_show(
@@ -258,16 +332,69 @@ def chain_show(
     database: str = DEFAULT_DATABASE,
     timeout_seconds: float = 30.0,
 ) -> dict[str, Any]:
-    """Per-chain timeline and state from bus facts."""
+    """Compact causal timeline of one chain reconstructed from bus facts.
+
+    Every fact in the correlation group appears exactly once, in causal order,
+    reduced to the envelope fields that carry causal meaning. Payloads are
+    trimmed to compact summary keys so the drill-down fits an agent context.
+    """
 
     _catch_up_projection(database, timeout_seconds)
-    chain = get_chain(database, correlation_id)
-    if chain is None:
+    facts = list(load_facts(database))
+    groups = monitoring.group_by_correlation(facts)
+    events = groups.get(str(correlation_id))
+    if events is None:
         raise OpsUsageError(
             f"no chain with correlation id {correlation_id!r} exists in the bus-derived projection; "
             "list known chains with: factory chains list"
         )
-    return {"chain": chain, "not_found": False}
+
+    timeline = []
+    for index, event in enumerate(events, start=1):
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        summary: dict[str, Any] = {}
+        for key in (
+            "title", "outcome", "verdict", "summary", "component", "status",
+            "repository", "pr_number", "resolution", "work_id",
+        ):
+            if key in data:
+                value = data[key]
+                summary[key] = (value[:200] + "…") if isinstance(value, str) and len(value) > 200 else value
+        timeline.append(
+            {
+                "seq": index,
+                "id": event.get("id"),
+                "type": event.get("type"),
+                "time": event.get("time"),
+                "actor": event.get("actor"),
+                "causationid": event.get("causationid"),
+                "valid": (
+                    event["_projection"].get("valid", True)
+                    if isinstance(event.get("_projection"), dict)
+                    else True
+                ),
+                "summary": summary,
+            }
+        )
+
+    is_work = monitoring.is_work_chain(events)
+    terminal = monitoring.derive_terminal(events)
+    result: dict[str, Any] = {
+        "correlation_id": str(correlation_id),
+        "is_work_chain": is_work,
+        "terminal": terminal,
+        "event_count": len(events),
+        "timeline": timeline,
+        "not_found": False,
+    }
+    if is_work and terminal is None:
+        result["phase"] = monitoring.derive_phase(events)
+    if not is_work:
+        result["telemetry_note"] = (
+            "this correlation group carries no work-anchor facts; it is actor telemetry, "
+            "not a work chain — inspect actor health with: factory actors health"
+        )
+    return {"chain": result, "not_found": False}
 
 
 def pending_interventions(
