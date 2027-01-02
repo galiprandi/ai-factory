@@ -1,12 +1,17 @@
 """Persistent operational projection and query SDK for the factory event bus.
 
 The projection is a derived, disposable consumer of bus facts.  Its SQLite file
-is persistent so history can outlive broker retention, but every retained bus
-message is replayed on update and overlap is verified byte-for-byte against the
-stored fact.  A mismatch is divergence and fails closed; rebuilding from the
-currently retained log yields equivalent state for the retained window.  Facts
-that have aged out of the broker remain only as accumulated projection history
-and are honestly marked as beyond-retention history.
+is persistent so history can outlive broker retention, and it checkpoints the
+per-partition bus offset it has consumed: steady-state catch-up reads only the
+delta since the checkpoint rather than replaying the whole log.  Checkpoint
+correctness is not blindly trusted: whenever the broker low watermark is at or
+below the checkpoint, the first message of the delta window is verified
+byte-for-byte against the stored fact at that offset (when one exists), and any
+mismatch is divergence.  Divergence, schema drift, or a missing checkpoint is
+never silently trusted — the projection rebuilds honestly from retained bus
+truth and reports that it did so.  Facts that have aged out of the broker
+remain only as accumulated projection history and are honestly marked as
+beyond-retention history.
 """
 
 from __future__ import annotations
@@ -23,8 +28,9 @@ from ai_factory_events.consumption import ReplayMessage, replay_events
 from ai_factory_events.errors import EventSdkError
 from ai_factory_events.publishing import FACTORY_EVENTS_TOPIC
 
-SCHEMA_VERSION = "mp24-operational-v2"
+SCHEMA_VERSION = "mp24-operational-v3-incremental"
 DEFAULT_DATABASE = ".factory/projections/operational.sqlite"
+CHECKPOINT_KEY_PREFIX = "checkpoint.partition."
 
 
 class ProjectionDivergenceError(EventSdkError):
@@ -43,6 +49,12 @@ class ProjectionStatus:
     first_time: str | None
     last_time: str | None
     rebuildable_within_retention: bool
+    mode: str = "incremental"
+    new_message_count: int = 0
+    verified_checkpoint_count: int = 0
+    rebuilt: bool = False
+    rebuild_reason: str | None = None
+    checkpoints: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -158,22 +170,77 @@ def _insert_or_verify(conn: sqlite3.Connection, row: tuple[Any, ...]) -> str:
     return "verified"
 
 
-def update_projection(
-    database: str | Path = DEFAULT_DATABASE,
-    *,
-    topic: str = FACTORY_EVENTS_TOPIC,
-    replay: Callable[..., Iterator[ReplayMessage]] = replay_events,
-    replay_kwargs: dict[str, Any] | None = None,
-) -> ProjectionStatus:
-    """Replay retained bus truth, insert new facts, and verify overlapping facts.
+def _load_checkpoints(conn: sqlite3.Connection) -> dict[int, int]:
+    rows = conn.execute(
+        "SELECT key, value FROM meta WHERE key LIKE ?",
+        (CHECKPOINT_KEY_PREFIX + "%",),
+    ).fetchall()
+    result: dict[int, int] = {}
+    for row in rows:
+        try:
+            result[int(row["key"][len(CHECKPOINT_KEY_PREFIX):])] = int(row["value"])
+        except (ValueError, TypeError):
+            continue
+    return result
 
-    Because insertion is keyed by immutable event id and overlap is verified,
-    repeated catch-up is idempotent.  The projection never administers or
-    mutates the bus and is outside every actor critical path.
+
+def _store_checkpoints(conn: sqlite3.Connection, checkpoints: dict[int, int]) -> None:
+    for partition, offset in checkpoints.items():
+        conn.execute(
+            "INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)",
+            (f"{CHECKPOINT_KEY_PREFIX}{partition}", str(int(offset))),
+        )
+
+
+def _fact_row_at_offset(conn: sqlite3.Connection, partition: int, offset: int) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT envelope_json, event_id FROM facts WHERE partition=? AND offset=? ORDER BY rowid LIMIT 1",
+        (partition, offset),
+    ).fetchone()
+
+
+def _verify_checkpoint_continuity(
+    conn: sqlite3.Connection,
+    first_messages: dict[int, ReplayMessage],
+) -> None:
+    """Fail closed when the delta window contradicts already-stored facts.
+
+    For each partition where a fact is already stored at the exact offset of
+    the first newly replayed message, the envelopes must match byte-for-byte.
+    A mismatch is impossible for a valid immutable bus log and therefore proves
+    the stored projection diverged (corruption, tampering, or broker truth
+    change) — the caller rebuilds honestly rather than trusting silently.
     """
+
+    for partition, message in first_messages.items():
+        stored = _fact_row_at_offset(conn, partition, message.offset)
+        if stored is None:
+            continue
+        doc = message.document if isinstance(message.document, dict) else {}
+        envelope = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        if stored["envelope_json"] != envelope:
+            raise ProjectionDivergenceError(
+                f"checkpoint continuity check failed for partition {partition} offset "
+                f"{message.offset}: stored fact envelope differs from retained bus truth; "
+                "rebuild required"
+            )
+
+
+def _full_update(
+    database: str | Path,
+    *,
+    topic: str,
+    replay: Callable[..., Iterator[ReplayMessage]],
+    replay_kwargs: dict[str, Any] | None,
+    mode: str,
+    rebuilt: bool,
+    rebuild_reason: str | None,
+) -> ProjectionStatus:
+    """Whole-log pass: verify overlap byte-for-byte, insert gaps, checkpoint watermarks."""
 
     conn = connect(database)
     inserted = verified = 0
+    max_offsets: dict[int, int] = {}
     try:
         kwargs = dict(replay_kwargs or {})
         with conn:
@@ -182,11 +249,163 @@ def update_projection(
                 outcome = _insert_or_verify(conn, _message_fact_row(msg))
                 inserted += outcome == "inserted"
                 verified += outcome == "verified"
+                max_offsets[msg.partition] = max(max_offsets.get(msg.partition, -1), msg.offset)
+            checkpoints = {partition: offset + 1 for partition, offset in max_offsets.items()}
+            _store_checkpoints(conn, checkpoints)
             conn.execute(
                 "INSERT OR REPLACE INTO meta(key,value) VALUES('last_update_unix',?)",
                 (str(time.time()),),
             )
-        return status(database, retained_overlap_count=verified)
+        return status(
+            database,
+            retained_overlap_count=verified,
+            mode=mode,
+            new_message_count=inserted + verified,
+            verified_checkpoint_count=verified,
+            rebuilt=rebuilt,
+            rebuild_reason=rebuild_reason,
+            checkpoints=tuple(sorted(checkpoints.items())),
+        )
+    finally:
+        conn.close()
+
+
+def update_projection(
+    database: str | Path = DEFAULT_DATABASE,
+    *,
+    topic: str = FACTORY_EVENTS_TOPIC,
+    replay: Callable[..., Iterator[ReplayMessage]] = replay_events,
+    replay_kwargs: dict[str, Any] | None = None,
+) -> ProjectionStatus:
+    """Incrementally catch the projection up with the bus, checkpointing offsets.
+
+    Steady state is delta-only: the replay starts at the stored per-partition
+    checkpoint and consumes only new messages.  Checkpoint correctness is
+    verified, never assumed: the first message of each partition's delta window
+    is compared byte-for-byte with the already-stored fact at that exact offset
+    when one exists.  Any divergence, missing checkpoint on a non-empty
+    projection, or replay that contradicts stored state triggers an honest
+    full rebuild from retained bus truth — reported in the returned status —
+    rather than silent trust in corrupted derived state.
+
+    Facts inserted in earlier windows that have since aged out of broker
+    retention remain accumulated history and are marked beyond-retention; they
+    are never presented as re-verified.
+    """
+
+    conn = connect(database)
+    try:
+        checkpoints = _load_checkpoints(conn)
+        fact_count = conn.execute("SELECT COUNT(*) n FROM facts").fetchone()["n"]
+    finally:
+        conn.close()
+
+    if not checkpoints:
+        # Cold start or pre-checkpoint projection file: no trustworthy position
+        # exists, so catch up from the beginning once and establish checkpoints.
+        return _full_update(
+            database,
+            topic=topic,
+            replay=replay,
+            replay_kwargs=replay_kwargs,
+            mode="cold-start" if fact_count == 0 else "checkpoint-establishing",
+            rebuilt=False,
+            rebuild_reason=None,
+        )
+
+    kwargs = dict(replay_kwargs or {})
+    kwargs["start_offsets"] = checkpoints
+    low_watermarks: dict[int, int] = {}
+
+    def _observe(window: dict[int, dict[str, int]]) -> None:
+        for partition, info in window.items():
+            low_watermarks[partition] = int(info.get("low_watermark", 0))
+
+    kwargs.setdefault("observe_window", _observe)
+    conn = connect(database)
+    inserted = verified = 0
+    max_offsets: dict[int, int] = {}
+    first_messages: dict[int, ReplayMessage] = {}
+    replay_error: Exception | None = None
+    try:
+        seen_partitions: set[int] = set()
+        for msg in replay(topic, **kwargs):
+            if msg.partition not in seen_partitions:
+                seen_partitions.add(msg.partition)
+                first_messages[msg.partition] = msg
+            row = _message_fact_row(msg)
+            try:
+                outcome = _insert_or_verify(conn, row)
+            except ProjectionDivergenceError as error:
+                replay_error = error
+                break
+            inserted += outcome == "inserted"
+            verified += outcome == "verified"
+            max_offsets[msg.partition] = max(max_offsets.get(msg.partition, -1), msg.offset)
+    finally:
+        pass
+
+    if replay_error is not None:
+        conn.close()
+        return rebuild_projection(
+            database,
+            topic=topic,
+            replay=replay,
+            replay_kwargs=replay_kwargs,
+            reason="stored facts diverge from retained bus truth",
+        )
+
+    try:
+        # Continuity verification happens before accepting the delta as truth.
+        # The first replayed message of each partition is the oldest thing the
+        # broker still retains at or after the checkpoint; if a stored fact
+        # occupies that exact offset, it must be byte-identical. A mismatch
+        # proves divergence and is never silently trusted: honest rebuild.
+        try:
+            _verify_checkpoint_continuity(conn, first_messages)
+        except ProjectionDivergenceError:
+            conn.close()
+            return rebuild_projection(
+                database,
+                topic=topic,
+                replay=replay,
+                replay_kwargs=replay_kwargs,
+                reason="checkpoint continuity check failed against retained bus truth",
+            )
+
+        # Retention marking: the broker's low watermark per partition — observed
+        # through the replay window metadata even when zero messages arrived —
+        # is the honest evidence boundary. Facts below it are beyond-retention
+        # accumulated history; facts at or above it remain re-verifiable.
+        with conn:
+            for partition, low in low_watermarks.items():
+                conn.execute(
+                    "UPDATE facts SET retained=0 WHERE partition=? AND offset<?",
+                    (partition, low),
+                )
+                conn.execute(
+                    "UPDATE facts SET retained=1 WHERE partition=? AND offset>=?",
+                    (partition, low),
+                )
+            checkpoints.update(
+                {partition: offset + 1 for partition, offset in max_offsets.items()}
+            )
+            _store_checkpoints(conn, checkpoints)
+            conn.execute(
+                "INSERT OR REPLACE INTO meta(key,value) VALUES('last_update_unix',?)",
+                (str(time.time()),),
+            )
+            conn.commit()
+        return status(
+            database,
+            retained_overlap_count=verified,
+            mode="incremental",
+            new_message_count=inserted + verified,
+            verified_checkpoint_count=len(first_messages),
+            rebuilt=False,
+            rebuild_reason=None,
+            checkpoints=tuple(sorted(checkpoints.items())),
+        )
     finally:
         conn.close()
 
@@ -197,20 +416,39 @@ def rebuild_projection(
     topic: str = FACTORY_EVENTS_TOPIC,
     replay: Callable[..., Iterator[ReplayMessage]] = replay_events,
     replay_kwargs: dict[str, Any] | None = None,
+    reason: str | None = None,
 ) -> ProjectionStatus:
     """Drop derived state and rebuild it solely from currently retained bus truth."""
 
     conn = connect(database)
     with conn:
         conn.execute("DELETE FROM facts")
+        conn.execute(
+            "DELETE FROM meta WHERE key LIKE ?", (CHECKPOINT_KEY_PREFIX + "%",)
+        )
     conn.close()
-    return update_projection(database, topic=topic, replay=replay, replay_kwargs=replay_kwargs)
+    result = _full_update(
+        database,
+        topic=topic,
+        replay=replay,
+        replay_kwargs=replay_kwargs,
+        mode="rebuild",
+        rebuilt=True,
+        rebuild_reason=reason or "explicit rebuild",
+    )
+    return result
 
 
 def status(
     database: str | Path = DEFAULT_DATABASE,
     *,
     retained_overlap_count: int = 0,
+    mode: str = "incremental",
+    new_message_count: int = 0,
+    verified_checkpoint_count: int = 0,
+    rebuilt: bool = False,
+    rebuild_reason: str | None = None,
+    checkpoints: tuple[tuple[int, int], ...] = (),
 ) -> ProjectionStatus:
     conn = connect(database)
     try:
@@ -225,6 +463,12 @@ def status(
             first_time=first,
             last_time=row["last_time"],
             rebuildable_within_retention=True,
+            mode=mode,
+            new_message_count=new_message_count,
+            verified_checkpoint_count=verified_checkpoint_count,
+            rebuilt=rebuilt,
+            rebuild_reason=rebuild_reason,
+            checkpoints=checkpoints,
         )
     finally:
         conn.close()

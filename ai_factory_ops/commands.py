@@ -67,6 +67,112 @@ COMMANDS: list[dict[str, Any]] = [
         "examples": ["factory status", "factory status --human"],
     },
     {
+        "name": "production",
+        "synopsis": (
+            "What is the factory producing: in-flight chains plus recently completed work in one "
+            "glanceable unit. Read-only, derived from bus facts through the persistent incremental "
+            "projection; the JSON document carries the stable dashboard section keys "
+            "(exceptions / in_flight / recent_completed / actor_health)."
+        ),
+        "params": [
+            {
+                "name": "--recent-limit",
+                "kind": "integer",
+                "required": False,
+                "default": 10,
+                "description": "How many recently completed chains to include (default: 10).",
+            },
+            {
+                "name": "--database",
+                "kind": "path",
+                "required": False,
+                "default": ".factory/projections/operational.sqlite",
+                "description": "SQLite projection path used for bus catch-up and queries.",
+            },
+            {
+                "name": "--timeout-seconds",
+                "kind": "number",
+                "required": False,
+                "default": 30.0,
+                "description": "Finite broker replay timeout in seconds.",
+            },
+        ],
+        "write": False,
+        "output_schema": "urn:ai-factory:cli:production-status.v1",
+        "examples": ["factory production", "factory production --recent-limit 5"],
+    },
+    {
+        "name": "work status",
+        "synopsis": (
+            "Point status of one piece of work by whatever handle you have: correlation id prefix, "
+            "pull-request number, or title fragment. Zero matches is instructional not-found; "
+            "multiple matches is instructional ambiguity with a candidate list — never a guess."
+        ),
+        "params": [
+            {
+                "name": "handle",
+                "kind": "string",
+                "required": True,
+                "positional": True,
+                "description": "Correlation id prefix, PR number, or title fragment.",
+            },
+            {
+                "name": "--database",
+                "kind": "path",
+                "required": False,
+                "default": ".factory/projections/operational.sqlite",
+                "description": "SQLite projection path.",
+            },
+            {
+                "name": "--timeout-seconds",
+                "kind": "number",
+                "required": False,
+                "default": 30.0,
+                "description": "Finite broker replay timeout in seconds.",
+            },
+        ],
+        "write": False,
+        "output_schema": "urn:ai-factory:cli:work-status.v1",
+        "examples": [
+            "factory work status 58",
+            "factory work status 3fa85f64",
+            "factory work status 'cancellation closes'",
+        ],
+    },
+    {
+        "name": "stalled",
+        "synopsis": (
+            "Is the factory stuck: in-flight chains silent beyond the threshold, with lane-position "
+            "evidence and terminal verdicts excluded. Read-only, bus-derived."
+        ),
+        "params": [
+            {
+                "name": "--silence-threshold-seconds",
+                "kind": "number",
+                "required": False,
+                "default": 3600.0,
+                "description": "Seconds of bus-evidence silence beyond which an in-flight chain counts as stalled (default: 3600).",
+            },
+            {
+                "name": "--database",
+                "kind": "path",
+                "required": False,
+                "default": ".factory/projections/operational.sqlite",
+                "description": "SQLite projection path.",
+            },
+            {
+                "name": "--timeout-seconds",
+                "kind": "number",
+                "required": False,
+                "default": 30.0,
+                "description": "Finite broker replay timeout in seconds.",
+            },
+        ],
+        "write": False,
+        "output_schema": "urn:ai-factory:cli:stall-report.v1",
+        "examples": ["factory stalled", "factory stalled --silence-threshold-seconds 7200"],
+    },
+    {
         "name": "chains list",
         "synopsis": "List correlation chains known to the bus-derived projection, most recent first.",
         "params": [
