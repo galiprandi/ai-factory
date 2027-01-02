@@ -443,6 +443,67 @@ class MergerEndToEndAccountingTest(unittest.TestCase):
             self.assertEqual(merges[0]["data"]["merged_head_sha"], reconciled_head)
             self.assertTrue(merges[0]["data"]["mechanically_reconciled"])
 
+    def test_at_most_one_reconciliation_per_arbitration_cycle_is_enforced(self):
+        """Boundedness: a second reconciliation attempt inside one arbitration cycle
+        never happens — the guard degrades loudly to bounded re-verification."""
+
+        reconciled_head = "cd" * 20
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = FakeRuntime([("exited", 0)])
+            verdict_doc = {"verdict": "auto-merge", "rationale": "small additive change", "commit": COMMIT}
+            dispatcher, pub, p, impl, audit, context, workdir = self._setup(tmp, runtime, verdict_doc)
+            dispatcher.handle_event(audit)
+            calls = []
+
+            def counting_reconciliation(**kwargs):
+                calls.append(kwargs)
+                return {
+                    "outcome": "reconciled",
+                    "head_sha": reconciled_head,
+                    "conflict_classification": "clean",
+                    "verification": {"validated": True, "command": "bash validate.sh", "exit_code": 0},
+                    "push": {"force": False},
+                }
+
+            pr_states = [
+                make_conflict_pr_state(mergeable=False, number=7),
+                make_conflict_pr_state(mergeable=True, head_sha=reconciled_head, number=7),
+            ]
+            patches = [
+                unittest.mock.patch("ai_factory_runtime.dispatcher.load_pat_secret", return_value=object()),
+                unittest.mock.patch("ai_factory_runtime.dispatcher.prepare_merger_input", return_value=context),
+                unittest.mock.patch("ai_factory_runtime.dispatcher.cleanup_merger_input"),
+                unittest.mock.patch("ai_factory_runtime.dispatcher.read_check_states", return_value=green_report()),
+                unittest.mock.patch("ai_factory_runtime.dispatcher.read_open_pr_state", side_effect=pr_states),
+                unittest.mock.patch(
+                    "ai_factory_runtime.dispatcher.find_open_pr",
+                    return_value={"number": 7, "url": "https://x/7", "head_sha": reconciled_head},
+                ),
+                unittest.mock.patch(
+                    "ai_factory_runtime.dispatcher.merge_pr",
+                    return_value={
+                        "merged": True, "merge_commit": "ef" * 20, "pr_number": 7,
+                        "pr_url": "https://x/7", "branch": "ai-factory/x", "merge_method": "squash",
+                    },
+                ),
+                unittest.mock.patch(
+                    "ai_factory_runtime.dispatcher.attempt_mechanical_reconciliation",
+                    side_effect=counting_reconciliation,
+                ),
+            ]
+            for patcher in patches:
+                patcher.start()
+            try:
+                with mediator_patch():
+                    outcome = dispatcher.process_one_due_job()
+            finally:
+                for patcher in patches:
+                    patcher.stop()
+            self.assertEqual(outcome, "succeeded")
+            # exactly one reconciliation attempt happened within the whole
+            # arbitration cycle even though the merge path re-verify steps ran
+            self.assertEqual(len(calls), 1)
+
     def test_semantic_conflict_fact_and_correction_carry_exact_hunk_evidence(self):
         """(b) semantic classification: truthful fact on the bus + the correction
         context names exactly which hunks are semantic."""

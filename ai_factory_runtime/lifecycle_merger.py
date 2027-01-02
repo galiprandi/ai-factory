@@ -348,6 +348,8 @@ def run_merger_lifecycle(
             "reason": "merge-conflict-budget-exhausted",
         }
 
+    reconciliation_cycle_guard = {"attempted": False}
+
     def mechanical_reconciliation_outcome(
         *,
         evidence: dict[str, Any],
@@ -366,7 +368,28 @@ def run_merger_lifecycle(
         fall through to the builder correction loop (the merge conflicted:
         genuinely semantic, or reconciliation was impossible in a way that
         only the builder can resolve).
+        MP-39 boundedness: AT MOST ONE mechanical reconciliation per merge
+        arbitration cycle. The two invocation sites (pre-arbitration
+        mergeability gate and merge-time race fallback) are mutually
+        exclusive by control flow, and the closure guard below enforces the
+        bound mechanically so no future edit can introduce a reconciliation
+        loop inside one cycle: a second attempt degrades loudly to bounded
+        re-verification instead of reconciling again.
         """
+
+        if reconciliation_cycle_guard["attempted"]:
+            dispatcher.log(
+                "merger-mechanical-reconciliation-second-attempt-refused",
+                triggering_event_id=event_key,
+                commit=commit,
+                branch=branch,
+            )
+            return ("terminal", (success_result(extra_fields=log_extra), {
+                "merger_outcome": "recheck",
+                "reason": "mechanical-reconciliation-already-attempted-this-cycle",
+                "commit": commit,
+            }), None)
+        reconciliation_cycle_guard["attempted"] = True
 
         def publish_reconciliation_fact(
             *,
