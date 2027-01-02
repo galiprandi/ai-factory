@@ -37,8 +37,13 @@ from ai_factory_events.publishing import DEFAULT_PUBLISH_TOPIC
 INTERVENTION_REQUESTED = "ai_factory.human_intervention.requested.v1"
 INTERVENTION_RESOLVED = "ai_factory.human_intervention.resolved.v1"
 CANCELLATION_REQUESTED = "ai_factory.work_cancellation.requested.v1"
+CANCELLATION_APPLIED_PREFIX = "ai_factory.work_cancellation.applied."
 MERGE_COMPLETED_V2 = "ai_factory.merge.completed.v2"
 PITCH_APPROVED = "ai_factory.pitch.approved.v1"
+INTAKE_SUBMITTED = "ai_factory.intake.submitted.v1"
+INTAKE_VERDICT_RECORDED = "ai_factory.intake.verdict_recorded.v1"
+LIVENESS_HEARTBEAT = "ai_factory.liveness.heartbeat.v1"
+REACTOR_FACT_PREFIX = "ai_factory.reactor."
 
 OPERATOR_SOURCE = "urn:ai-factory:producer:factory-cli"
 OPERATOR_ACTOR_PREFIX = "urn:ai-factory:actor:operator."
@@ -148,9 +153,9 @@ def _publish_event(
     return result
 
 
-def _catch_up_projection(database: str, timeout_seconds: float) -> None:
+def _catch_up_projection(database: str, timeout_seconds: float):
     try:
-        update_projection(
+        return update_projection(
             database,
             replay_kwargs={"timeout_seconds": timeout_seconds},
         )
@@ -161,8 +166,288 @@ def _catch_up_projection(database: str, timeout_seconds: float) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Read verbs
+# Question-driven read surface — dashboard-shaped structured documents
 # ---------------------------------------------------------------------------
+#
+# Every read verb below returns a document with the stable section keys a
+# dashboard consumes: ``exceptions`` / ``in_flight`` / ``recent_completed`` /
+# ``actor_health`` (plus ``projection`` provenance). The CLI rendering is a
+# thin adapter over these documents; no presentation logic lives here.
+
+BOARD_SCHEMA_VERSION = 1
+
+
+def _parse_time(value: Any) -> float | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        from datetime import datetime, timezone
+
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except (ValueError, TypeError):
+        return None
+
+
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _is_terminal_type(event_type: str) -> bool:
+    return (
+        ".completed." in event_type
+        or event_type.endswith(".completed")
+        or event_type.startswith(CANCELLATION_APPLIED_PREFIX)
+    )
+
+
+def _chain_terminal_outcome(events: list[dict[str, Any]]) -> str | None:
+    """Terminal outcome of one chain from bus evidence, or None when still open.
+
+    Terminal signals: a merge completion, a work_cancellation.applied fact, or
+    a gatekeeper ``not-buildable`` verdict (the chain's explicit terminal
+    rejection). ``uncertain`` verdicts and implementation/audit completions are
+    NOT chain-terminal: the chain may legitimately continue (re-dispatch, audit
+    retry, merge still pending).
+    """
+
+    for event in events:
+        typ = str(event.get("type") or "")
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        if typ.startswith("ai_factory.merge.completed.") or typ == "ai_factory.merger.merge_completed.v1":
+            return "merged"
+        if typ.startswith(CANCELLATION_APPLIED_PREFIX):
+            return "cancelled"
+        if typ == INTAKE_VERDICT_RECORDED and data.get("verdict") == "not-buildable":
+            return "not-buildable"
+    return None
+
+
+def _chain_title(events: list[dict[str, Any]]) -> str | None:
+    """Best-evidence title for a chain: intake/pitch/reactor registration text."""
+
+    for event in events:
+        typ = str(event.get("type") or "")
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        if typ == INTAKE_SUBMITTED and isinstance(data.get("title"), str):
+            return data["title"]
+        if typ == PITCH_APPROVED and isinstance(data.get("title"), str):
+            return data["title"]
+    for event in events:
+        typ = str(event.get("type") or "")
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        if typ.endswith("reactor.work_registered.v1") and isinstance(data.get("title"), str):
+            return data["title"]
+    return None
+
+
+def _chain_pr(events: list[dict[str, Any]]) -> int | None:
+    for event in events:
+        typ = str(event.get("type") or "")
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        if typ.startswith("ai_factory.merge.completed.") or typ == "ai_factory.merger.merge_completed.v1":
+            pr = data.get("pr_number")
+            if isinstance(pr, int):
+                return pr
+    return None
+
+
+def _chain_phase(events: list[dict[str, Any]]) -> str:
+    """Most advanced bus-evidenced phase of the chain, latest evidence first."""
+
+    types = {str(e.get("type") or "") for e in events}
+    if any(t.startswith("ai_factory.merge.completed.") or t == "ai_factory.merger.merge_completed.v1" for t in types):
+        return "merged"
+    if any(t.startswith("ai_factory.audit.completed.") for t in types):
+        return "audited"
+    if any(t.startswith("ai_factory.implementation.completed.") for t in types):
+        return "implemented"
+    if INTAKE_VERDICT_RECORDED in types:
+        return "verdict-recorded"
+    if any(t.startswith(REACTOR_FACT_PREFIX) for t in types):
+        return "reactor-registered"
+    if INTAKE_SUBMITTED in types or PITCH_APPROVED in types:
+        return "submitted"
+    return "evidence-only"
+
+
+def _group_by_correlation(facts: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for event in facts:
+        key = str(event.get("correlationid") or event.get("id") or "unknown")
+        groups.setdefault(key, []).append(event)
+    for group in groups.values():
+        group.sort(key=lambda e: (str(e.get("time") or ""), str(e.get("id") or "")))
+    return groups
+
+
+def _work_row(correlation_id: str, events: list[dict[str, Any]], *, now_unix: float) -> dict[str, Any]:
+    first_time = next((str(e.get("time")) for e in events if e.get("time")), None)
+    last_time = next((str(e.get("time")) for e in reversed(events) if e.get("time")), None)
+    first_unix = _parse_time(first_time)
+    last_unix = _parse_time(last_time)
+    terminal = _chain_terminal_outcome(events)
+    escalation_open = _chain_has_open_intervention(events)
+    return {
+        "correlation_id": correlation_id,
+        "title": _chain_title(events),
+        "pr_number": _chain_pr(events),
+        "phase": _chain_phase(events),
+        "terminal_outcome": terminal,
+        "escalated": escalation_open,
+        "first_time": first_time,
+        "last_time": last_time,
+        "age_seconds": round(now_unix - first_unix, 1) if first_unix else None,
+        "silence_seconds": round(now_unix - last_unix, 1) if last_unix else None,
+        "event_count": len(events),
+    }
+
+
+def _chain_has_open_intervention(events: list[dict[str, Any]]) -> bool:
+    resolved = {
+        str(e.get("causationid"))
+        for e in events
+        if str(e.get("type") or "").startswith("ai_factory.human_intervention.resolved.")
+    }
+    return any(
+        str(e.get("type") or "") == INTERVENTION_REQUESTED and str(e.get("id")) not in resolved
+        for e in events
+    )
+
+
+def _exceptions_section(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Open interventions with their chain context — what needs operator attention."""
+
+    resolved_ids = {
+        str(e.get("causationid"))
+        for e in facts
+        if str(e.get("type") or "").startswith("ai_factory.human_intervention.resolved.")
+    }
+    rows = []
+    for event in facts:
+        if str(event.get("type") or "") != INTERVENTION_REQUESTED:
+            continue
+        if str(event.get("id")) in resolved_ids:
+            continue
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        rows.append(
+            {
+                "intervention_id": event.get("id"),
+                "correlation_id": event.get("correlationid"),
+                "time": event.get("time"),
+                "summary": data.get("summary"),
+                "options": data.get("options") or [],
+            }
+        )
+    rows.sort(key=lambda row: str(row.get("time") or ""))
+    return rows
+
+
+def _actor_health_section(facts: list[dict[str, Any]], *, now_unix: float) -> dict[str, Any]:
+    """Latest liveness heartbeat per component: evidence-only, no invented state."""
+
+    heartbeats: dict[str, dict[str, Any]] = {}
+    for event in facts:
+        if str(event.get("type") or "") != LIVENESS_HEARTBEAT:
+            continue
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        component = str(data.get("component") or event.get("actor") or "unknown")
+        emitted = data.get("emitted_at_unix")
+        existing = heartbeats.get(component)
+        if existing is None or (isinstance(emitted, (int, float)) and emitted > existing["emitted_at_unix"]):
+            heartbeats[component] = {
+                "component": component,
+                "emitted_at_unix": float(emitted) if isinstance(emitted, (int, float)) else 0.0,
+                "time": event.get("time"),
+                "active_job_id": data.get("active_job_id"),
+                "active_job_started_at_unix": data.get("active_job_started_at_unix"),
+                "jobs_completed": data.get("jobs_completed"),
+            }
+    components = []
+    for component, row in sorted(heartbeats.items()):
+        entry = dict(row)
+        if row["emitted_at_unix"]:
+            entry["silence_seconds"] = round(now_unix - row["emitted_at_unix"], 1)
+        else:
+            entry["silence_seconds"] = None
+        components.append(entry)
+    if not components:
+        return {
+            "components": [],
+            "visibility_note": "no liveness heartbeat facts exist in the projection window; absence of heartbeats is not evidence of death",
+        }
+    return {"components": components, "visibility_note": None}
+
+
+def _board_document(
+    facts: list[dict[str, Any]],
+    *,
+    projection_meta: dict[str, Any],
+) -> dict[str, Any]:
+    """Compose the stable dashboard-shaped board document from projected facts."""
+
+    now_unix = __import__("time").time()
+    groups = _group_by_correlation(facts)
+    # Liveness heartbeats are high-volume operational telemetry, not work
+    # chains: they belong to the actor_health section, never to in-flight work.
+    work_groups = {
+        key: [e for e in events if str(e.get("type") or "") != LIVENESS_HEARTBEAT]
+        for key, events in groups.items()
+    }
+    work_groups = {key: events for key, events in work_groups.items() if events}
+
+    in_flight_rows = []
+    completed_rows = []
+    for key, events in work_groups.items():
+        row = _work_row(key, events, now_unix=now_unix)
+        if row["terminal_outcome"] is None:
+            in_flight_rows.append(row)
+        else:
+            completed_rows.append(row)
+    in_flight_rows.sort(key=lambda row: str(row.get("first_time") or ""))
+    completed_rows.sort(key=lambda row: str(row.get("last_time") or ""), reverse=True)
+
+    merges = [
+        {
+            "id": event.get("id"),
+            "time": event.get("time"),
+            "correlation_id": event.get("correlationid"),
+            "summary": (event.get("data") or {}).get("summary"),
+            "repository": (event.get("data") or {}).get("repository"),
+            "pr_number": (event.get("data") or {}).get("pr_number"),
+        }
+        for event in facts
+        if str(event.get("type") or "").startswith("ai_factory.merge.completed.")
+        or str(event.get("type") or "") == "ai_factory.merger.merge_completed.v1"
+    ]
+    merges.sort(key=lambda row: str(row.get("time") or ""))
+
+    return {
+        "board_schema_version": BOARD_SCHEMA_VERSION,
+        "generated_at": _now_iso(),
+        "exceptions": _exceptions_section(facts),
+        "in_flight": in_flight_rows,
+        "recent_completed": completed_rows[:10],
+        "recent_merges": list(reversed(merges[-5:])),
+        "actor_health": _actor_health_section(facts, now_unix=now_unix),
+        "projection": projection_meta,
+        "visibility_note": (
+            "Live means live according to bus facts. Actor-internal progress is not on the bus; "
+            "absence of completion is the only honest in-flight signal."
+        ),
+    }
+
+
+def _projection_meta(status_obj: Any) -> dict[str, Any]:
+    return {
+        "mode": getattr(status_obj, "mode", None),
+        "fact_count": getattr(status_obj, "fact_count", None),
+        "new_message_count": getattr(status_obj, "new_message_count", None),
+        "rebuilt": getattr(status_obj, "rebuilt", None),
+        "rebuild_reason": getattr(status_obj, "rebuild_reason", None),
+        "checkpoints": [list(pair) for pair in getattr(status_obj, "checkpoints", ()) or ()],
+    }
 
 
 def factory_status(
@@ -170,46 +455,222 @@ def factory_status(
     database: str = DEFAULT_DATABASE,
     timeout_seconds: float = 30.0,
 ) -> dict[str, Any]:
-    """Live board: in-flight chains, lane occupancy signals, pending escalations, recent merges.
+    """Board answering "¿Estado?": exceptions, in-flight work, recent completions, actor health.
 
-    All semantics come from the persistent bus-derived projection; this verb
-    performs projection catch-up first, exactly like the operational CLI.
+    Read path: persistent incremental projection catch-up (delta-only in steady
+    state) then derivation over projected facts. The returned document carries
+    the stable dashboard section keys: exceptions / in_flight / recent_completed
+    / actor_health.
     """
 
-    _catch_up_projection(database, timeout_seconds)
-    board = in_flight(database)
+    status_obj = _catch_up_projection(database, timeout_seconds)
     facts = list(load_facts(database))
+    document = _board_document(facts, projection_meta=_projection_meta(status_obj))
+    # Backwards-compatible aggregate keys retained from the pre-board surface.
+    document["in_flight_chain_count"] = len(document["in_flight"])
+    document["pending_intervention_count"] = len(document["exceptions"])
+    document["pending_interventions"] = document["exceptions"]
+    return document
 
-    escalations = pending_interventions(database=database, catch_up=False)
-    merges = [
-        {
-            "id": event.get("id"),
-            "time": event.get("time"),
-            "correlationid": event.get("correlationid"),
-            "summary": (event.get("data") or {}).get("summary"),
-            "repository": (event.get("data") or {}).get("repository"),
-        }
-        for event in facts
-        if str(event.get("type") or "").startswith("ai_factory.merge.completed.")
-    ]
-    merges.sort(key=lambda row: str(row.get("time") or ""))
-    recent_merges = merges[-5:]
 
-    chains = {}
-    for key, chain in board.get("chains", {}).items():
-        entry = {k: v for k, v in chain.items() if k != "events"}
-        entry["event_count"] = len(chain.get("events", []))
-        chains[key] = entry
+def production_status(
+    *,
+    database: str = DEFAULT_DATABASE,
+    timeout_seconds: float = 30.0,
+    recent_limit: int = 10,
+) -> dict[str, Any]:
+    """Answer "¿Qué está produciendo la fábrica?": in-flight chains plus recently
+    completed work in one glanceable unit, same stable section keys as the board."""
 
-    return {
-        "generated_at": board.get("generated_at"),
-        "in_flight_chain_count": len(chains),
-        "chains": chains,
-        "pending_interventions": escalations["interventions"],
-        "pending_intervention_count": escalations["count"],
-        "recent_merges": list(reversed(recent_merges)),
-        "visibility_note": board.get("visibility_note"),
+    status_obj = _catch_up_projection(database, timeout_seconds)
+    facts = list(load_facts(database))
+    document = _board_document(facts, projection_meta=_projection_meta(status_obj))
+    document["recent_completed"] = document["recent_completed"][:recent_limit]
+    document["question"] = "que-esta-produciendo-la-fabrica"
+    document["summary"] = {
+        "in_flight_count": len(document["in_flight"]),
+        "recent_completed_count": len(document["recent_completed"]),
+        "merged_count": sum(1 for row in document["recent_completed"] if row["terminal_outcome"] == "merged"),
     }
+    return document
+
+
+def resolve_work_handle(
+    handle: str,
+    *,
+    database: str = DEFAULT_DATABASE,
+    timeout_seconds: float = 30.0,
+) -> dict[str, Any]:
+    """Answer "¿El trabajo X ya está?" — point status of one piece of work.
+
+    The handle may be a correlation id prefix, a pull-request number, or a
+    case-insensitive title fragment. Zero matches is an instructional
+    not-found error; multiple matches is an instructional ambiguity error
+    listing candidates — never a guess.
+    """
+
+    if not handle or not str(handle).strip():
+        raise OpsUsageError("the work handle must be non-empty: correlation id prefix, PR number, or title fragment")
+    handle = str(handle).strip()
+
+    status_obj = _catch_up_projection(database, timeout_seconds)
+    facts = list(load_facts(database))
+    groups = _group_by_correlation(facts)
+    work_groups = {
+        key: [e for e in events if str(e.get("type") or "") != LIVENESS_HEARTBEAT]
+        for key, events in groups.items()
+    }
+    work_groups = {key: events for key, events in work_groups.items() if events}
+
+    now_unix = __import__("time").time()
+    rows = {key: _work_row(key, events, now_unix=now_unix) for key, events in work_groups.items()}
+
+    matches: list[str] = []
+    matched_via = None
+    # 1. PR number: exact, unambiguous by nature.
+    if handle.isdigit():
+        pr_number = int(handle)
+        matches = [key for key, row in rows.items() if row.get("pr_number") == pr_number]
+        matched_via = "pr_number"
+    # 2. Correlation id prefix.
+    if not matches:
+        lowered = handle.lower()
+        prefix_matches = [key for key in rows if key.lower().startswith(lowered)]
+        if prefix_matches:
+            matches = prefix_matches
+            matched_via = "correlation_prefix"
+    # 3. Title fragment, case-insensitive substring.
+    if not matches:
+        lowered = handle.lower()
+        title_matches = [
+            key for key, row in rows.items()
+            if isinstance(row.get("title"), str) and lowered in row["title"].lower()
+        ]
+        if title_matches:
+            matches = title_matches
+            matched_via = "title_fragment"
+
+    if not matches:
+        raise OpsUsageError(
+            f"no work matches handle {handle!r} as correlation id prefix, PR number, or title "
+            "fragment in the bus-derived projection; list current production with: factory production"
+        )
+    if len(matches) > 1:
+        candidates = [
+            {
+                "correlation_id": key,
+                "title": rows[key].get("title"),
+                "pr_number": rows[key].get("pr_number"),
+                "phase": rows[key].get("phase"),
+                "terminal_outcome": rows[key].get("terminal_outcome"),
+                "last_time": rows[key].get("last_time"),
+            }
+            for key in sorted(matches, key=lambda k: str(rows[k].get("last_time") or ""), reverse=True)[:10]
+        ]
+        error = OpsUsageError(
+            f"handle {handle!r} is ambiguous: it matches {len(matches)} work chains; "
+            "re-run with a longer correlation id prefix or an exact PR number"
+        )
+        error.candidates = candidates  # type: ignore[attr-defined]
+        raise error
+
+    key = matches[0]
+    row = rows[key]
+    chain_events = work_groups[key]
+    answer = (
+        "yes, terminal" if row["terminal_outcome"] is not None else "not yet, still in flight"
+    )
+    return {
+        "question": "el-trabajo-x-ya-esta",
+        "handle": handle,
+        "matched_via": matched_via,
+        "answer": answer,
+        "is_terminal": row["terminal_outcome"] is not None,
+        "work": row,
+        "exceptions": _exceptions_section(chain_events),
+        "timeline": [
+            {
+                "id": e.get("id"),
+                "type": e.get("type"),
+                "time": e.get("time"),
+                "actor": e.get("actor"),
+                "summary": (e.get("data") or {}).get("summary") if isinstance(e.get("data"), dict) else None,
+            }
+            for e in chain_events
+        ],
+        "projection": _projection_meta(status_obj),
+    }
+
+
+def stall_report(
+    *,
+    database: str = DEFAULT_DATABASE,
+    timeout_seconds: float = 30.0,
+    silence_threshold_seconds: float = 3600.0,
+) -> dict[str, Any]:
+    """Answer "¿Está trabada?": in-flight chains silent beyond a threshold.
+
+    Lane position is considered: a chain whose most recent evidence is an
+    in-progress dispatcher job (heartbeat evidence) is distinguished from one
+    with no evidence of any actor attention. Terminal verdicts (merged,
+    cancelled, not-buildable) are excluded by construction — only chains with
+    no terminal outcome are examined.
+    """
+
+    status_obj = _catch_up_projection(database, timeout_seconds)
+    facts = list(load_facts(database))
+    document = _board_document(facts, projection_meta=_projection_meta(status_obj))
+    now_unix = __import__("time").time()
+
+    health = document["actor_health"]
+    dispatcher = next(
+        (c for c in health.get("components", []) if "dispatcher" in str(c.get("component"))),
+        None,
+    )
+    dispatcher_active_job = dispatcher.get("active_job_id") if dispatcher else None
+
+    stalled = []
+    not_stalled = []
+    for row in document["in_flight"]:
+        silence = row.get("silence_seconds")
+        if silence is None or silence <= silence_threshold_seconds:
+            not_stalled.append(row)
+            continue
+        lane = "unknown"
+        if row.get("escalated"):
+            lane = "escalated-awaiting-operator"
+        elif dispatcher_active_job:
+            lane = "dispatcher-lane-occupied-by-other-job"
+        elif dispatcher is not None:
+            lane = "dispatcher-lane-free-no-evidence-of-attention"
+        entry = dict(row)
+        entry["lane_evidence"] = lane
+        entry["silence_threshold_seconds"] = silence_threshold_seconds
+        stalled.append(entry)
+
+    stalled.sort(key=lambda row: -(row.get("silence_seconds") or 0))
+    return {
+        "question": "esta-trabada",
+        "answer": "yes" if stalled else "no",
+        "stalled_count": len(stalled),
+        "stalled": stalled,
+        "in_flight_not_stalled_count": len(not_stalled),
+        "exceptions": document["exceptions"],
+        "actor_health": health,
+        "silence_threshold_seconds": silence_threshold_seconds,
+        "generated_at": document["generated_at"],
+        "projection": document["projection"],
+        "visibility_note": (
+            "Stall means: no terminal outcome and no new bus fact for longer than the threshold. "
+            "A running actor emits no intermediate facts, so silence near the threshold is weak "
+            "evidence; lane evidence disambiguates what the projection can honestly see."
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Legacy-shaped read verbs (kept intact; the board verbs above build on them)
+# ---------------------------------------------------------------------------
 
 
 def chains_list(

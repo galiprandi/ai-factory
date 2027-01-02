@@ -147,8 +147,15 @@ class OperationalProjectionTest(unittest.TestCase):
             # bus fact and therefore proof that derived state diverged.
             def replay_bad(topic, **kwargs):
                 yield annotated(changed, 0)
-            with self.assertRaises(ProjectionDivergenceError):
-                update_projection(db, replay=replay_bad)
+            # Divergence is never silently trusted: the projection detects it and
+            # rebuilds honestly from the currently retained log, reporting the
+            # rebuild in the returned status rather than trusting corrupt state.
+            result = update_projection(db, replay=replay_bad)
+            self.assertTrue(result.rebuilt)
+            self.assertIsNotNone(result.rebuild_reason)
+            # After rebuild, the projection holds the retained (mutated) truth.
+            row = query_range(db)
+            self.assertEqual(row["event_count"], 1)
 
     def test_beyond_retention_facts_are_honestly_marked(self):
         docs = sample_events()
@@ -162,9 +169,13 @@ class OperationalProjectionTest(unittest.TestCase):
             update_projection(db, replay=replay_all)
 
             # Broker retention aged out the first two offsets: replay now only
-            # retains the newest fact. Accumulated history must survive but be
-            # honestly marked as beyond retention, never silently re-verified.
+            # retains the newest fact. A faithful replay honors the requested
+            # start offsets AND reports the retention window, exactly like the
+            # real substrate: the window opened at offset 2.
             def replay_window(topic, **kwargs):
+                observe = kwargs.get("observe_window")
+                if observe is not None:
+                    observe({0: {"low_watermark": 2, "effective_start": 2}})
                 yield all_messages[2]
 
             update_projection(db, replay=replay_window)
@@ -181,6 +192,65 @@ class OperationalProjectionTest(unittest.TestCase):
             self.assertIn("beyond current broker retention", aged["projection"]["history_note"])
             fresh = get_chain(db, docs[2]["correlationid"])["events"][0]
             self.assertIsNone(fresh["projection"]["history_note"])
+
+    def test_steady_state_is_delta_only(self):
+        """Two consecutive catch-ups: the second consumes only new offsets.
+
+        The replay stub asserts the checkpoint contract of the pitch: after the
+        first pass established checkpoints at the high watermark, the second
+        pass must request a start offset at or beyond that watermark, and a
+        pass with no new messages inserts nothing.
+        """
+        docs = sample_events()
+        all_messages = [annotated(doc, i) for i, doc in enumerate(docs)]
+
+        def replay_all(topic, **kwargs):
+            observe = kwargs.get("observe_window")
+            if observe is not None:
+                observe({0: {"low_watermark": 0, "effective_start": 0}})
+            yield from all_messages
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "operational.sqlite"
+            first = update_projection(db, replay=replay_all)
+            self.assertEqual(first.fact_count, 3)
+            self.assertIn((0, 3), tuple(first.checkpoints))
+
+            requested = {}
+
+            def replay_delta_probe(topic, **kwargs):
+                requested.update(kwargs.get("start_offsets") or {})
+                observe = kwargs.get("observe_window")
+                if observe is not None:
+                    observe({0: {"low_watermark": 0, "effective_start": 3}})
+                return
+                yield  # pragma: no cover
+
+            second = update_projection(db, replay=replay_delta_probe)
+            self.assertEqual(requested, {0: 3}, "steady state must request only new offsets")
+            self.assertEqual(second.mode, "incremental")
+            self.assertEqual(second.new_message_count, 0)
+            self.assertEqual(second.fact_count, 3)
+
+            # One new fact arrives at offset 3: the delta consumes exactly it.
+            extra = event(
+                9,
+                "ai_factory.pitch.approved.v1",
+                "urn:ai-factory:actor:shaper.human",
+                {"title": "new", "pitch_text": "pitch"},
+                time="2026-02-03T10:00:00Z",
+            )
+
+            def replay_delta_one(topic, **kwargs):
+                observe = kwargs.get("observe_window")
+                if observe is not None:
+                    observe({0: {"low_watermark": 0, "effective_start": 3}})
+                yield annotated(extra, 3)
+
+            third = update_projection(db, replay=replay_delta_one)
+            self.assertEqual(third.new_message_count, 1)
+            self.assertEqual(third.fact_count, 4)
+            self.assertIn((0, 4), tuple(third.checkpoints))
 
 
 

@@ -136,12 +136,35 @@ def emit(command: str, status: str, data: Any, error: dict[str, Any] | None, *, 
 
 def human_summary(command: str, status: str, data: Any, error: dict[str, Any] | None) -> str:
     if status == "error" and error:
-        return f"ERROR [{error.get('code')}]: {error.get('message')}"
+        lines = [f"ERROR [{error.get('code')}]: {error.get('message')}"]
+        for candidate in error.get("candidates") or []:
+            lines.append(
+                "  candidate: "
+                f"{str(candidate.get('correlation_id'))[:12]}… "
+                f"pr={candidate.get('pr_number')} "
+                f"phase={candidate.get('phase')} "
+                f"title={candidate.get('title')!r}"
+            )
+        return "\n".join(lines)
     lines = [f"OK: {command}"]
     if isinstance(data, dict):
         for key in ("in_flight_chain_count", "chain_count", "pending_intervention_count", "count", "returned"):
             if key in data:
                 lines.append(f"  {key}: {data[key]}")
+        if "answer" in data:
+            lines.append(f"  answer: {data['answer']}")
+        if "exceptions" in data and isinstance(data["exceptions"], list):
+            lines.append(f"  exceptions: {len(data['exceptions'])}")
+        if "in_flight" in data and isinstance(data["in_flight"], list):
+            lines.append(f"  in_flight: {len(data['in_flight'])}")
+        if "stalled" in data and isinstance(data["stalled"], list):
+            lines.append(f"  stalled: {len(data['stalled'])}")
+        if data.get("work"):
+            work = data["work"]
+            lines.append(
+                f"  work: {str(work.get('correlation_id'))[:12]}… phase={work.get('phase')} "
+                f"terminal={work.get('terminal_outcome')} title={work.get('title')!r}"
+            )
         if data.get("published"):
             delivery = data.get("delivery") or {}
             lines.append(f"  published to {delivery.get('topic')} partition {delivery.get('partition')} offset {delivery.get('offset')}")
@@ -150,7 +173,7 @@ def human_summary(command: str, status: str, data: Any, error: dict[str, Any] | 
     return "\n".join(lines)
 
 
-def usage_error(command_hint: str | None, message: str, *, human: bool) -> int:
+def usage_error(command_hint: str | None, message: str, *, human: bool, candidates: list | None = None) -> int:
     index = command_index()
     usage = None
     if command_hint and command_hint in index:
@@ -170,6 +193,8 @@ def usage_error(command_hint: str | None, message: str, *, human: bool) -> int:
         "hint": f"{DISCOVER_POINTER}; examples: "
         + (json.dumps(index[command_hint]["examples"]) if usage else "'factory discover'"),
     }
+    if candidates:
+        error["candidates"] = candidates
     emit(command_hint or "factory", "error", None, error, human=human)
     return EXIT_USAGE
 
@@ -187,6 +212,24 @@ def run_command(name: str, args: argparse.Namespace) -> dict[str, Any]:
     if name == "status":
         return sdk.factory_status(
             database=get("database"), timeout_seconds=get("timeout_seconds")
+        )
+    if name == "production":
+        return sdk.production_status(
+            database=get("database"),
+            timeout_seconds=get("timeout_seconds"),
+            recent_limit=get("recent_limit") or 10,
+        )
+    if name == "work status":
+        return sdk.resolve_work_handle(
+            get("handle"),
+            database=get("database"),
+            timeout_seconds=get("timeout_seconds"),
+        )
+    if name == "stalled":
+        return sdk.stall_report(
+            database=get("database"),
+            timeout_seconds=get("timeout_seconds"),
+            silence_threshold_seconds=get("silence_threshold_seconds") or 3600.0,
         )
     if name == "chains list":
         return sdk.chains_list(
@@ -330,7 +373,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return EXIT_ERROR
     except sdk.OpsUsageError as failure:
-        return usage_error(name, str(failure), human=human)
+        return usage_error(
+            name,
+            str(failure),
+            human=human,
+            candidates=getattr(failure, "candidates", None),
+        )
     except sdk.OpsConfigurationError as failure:
         emit(
             name,

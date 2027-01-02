@@ -26,8 +26,11 @@ from ai_factory_ops.ops import (
     events_tail,
     factory_status,
     pending_interventions,
+    production_status,
     resolve_intervention,
+    resolve_work_handle,
     show_intervention,
+    stall_report,
     submit_pitch,
 )
 
@@ -45,7 +48,10 @@ __all__ = [
     "events_tail",
     "factory_status",
     "pending_interventions",
+    "production_status",
     "resolve_intervention",
+    "resolve_work_handle",
     "show_intervention",
+    "stall_report",
     "submit_pitch",
 ]

@@ -278,6 +278,40 @@ def _replay_partition_plans(
     return plans
 
 
+def partition_watermarks(
+    topic: str = FACTORY_EVENTS_TOPIC,
+    *,
+    bootstrap_servers: Sequence[str] | None = None,
+    timeout_seconds: float = DEFAULT_REPLAY_TIMEOUT_SECONDS,
+    consumer_factory: ConsumerFactory | None = None,
+) -> dict[int, tuple[int, int]]:
+    """Metadata-only read of ``{partition: (low_watermark, high_watermark)}``.
+
+    No message payload is consumed; this is the cheap retention-window probe a
+    persistent projection uses to mark beyond-retention history honestly.
+    """
+
+    if topic not in APPROVED_REPLAY_TOPICS:
+        raise ConfigurationError(
+            f"disallowed replay topic {topic!r}: watermark inspection can read only approved "
+            f"factory topics {sorted(APPROVED_REPLAY_TOPICS)}"
+        )
+    if bootstrap_servers is None:
+        bootstrap_servers = required_bootstrap_servers()
+    else:
+        bootstrap_servers = list(bootstrap_servers)
+    factory = consumer_factory or _create_replay_consumer
+    consumer = factory(list(bootstrap_servers))
+    try:
+        plans = _replay_partition_plans(consumer, topic=topic, timeout_seconds=timeout_seconds)
+        return {plan.partition: (plan.low_watermark, plan.high_watermark) for plan in plans}
+    finally:
+        try:
+            consumer.close()
+        except Exception:
+            pass
+
+
 def replay_events(
     topic: str = FACTORY_EVENTS_TOPIC,
     *,
@@ -285,16 +319,26 @@ def replay_events(
     timeout_seconds: float = DEFAULT_REPLAY_TIMEOUT_SECONDS,
     contract: Contract | None = None,
     consumer_factory: ConsumerFactory | None = None,
+    start_offsets: dict[int, int] | None = None,
+    observe_window: Callable[[dict[int, dict[str, int]]], None] | None = None,
 ) -> Iterator[ReplayMessage]:
-    """Yield every currently present message in a topic from the beginning.
+    """Yield currently present messages in a topic, from the beginning or a checkpoint.
 
-    Manual assignment starts every partition at its low watermark and finishes
-    at the high watermark captured when replay starts. The approved factory
-    topics are single-partition in the current deployment, making yielded order
-    exact Kafka log order. If a future deployment adds partitions, Kafka still
-    has no cross-partition total order; this substrate then yields the client's
-    finite manual-assignment arrival order and callers must not interpret that
-    as a global log ordering.
+    Manual assignment starts every partition at its low watermark — or, when
+    ``start_offsets`` is given, at ``max(low_watermark, start_offsets[partition])``
+    for the partitions named there — and finishes at the high watermark captured
+    when replay starts. The approved factory topics are single-partition in the
+    current deployment, making yielded order exact Kafka log order. If a future
+    deployment adds partitions, Kafka still has no cross-partition total order;
+    this substrate then yields the client's finite manual-assignment arrival
+    order and callers must not interpret that as a global log ordering.
+
+    ``start_offsets`` expresses the *next unconsumed offset* per partition — the
+    checkpoint semantics of a persistent projection. A requested start offset
+    below the broker low watermark means checkpointed history has aged out of
+    retention; the caller receives only what the broker still retains and must
+    reconcile the gap honestly (the operational projection treats it as
+    beyond-retention history, never as silently trusted truth).
 
     The generator owns and closes its consumer. It never subscribes, commits,
     or stores offsets. Broker/client failures raise ``EventReadError``;
@@ -315,17 +359,37 @@ def replay_events(
 
     factory = consumer_factory or _create_replay_consumer
     consumer = factory(list(bootstrap_servers))
+    effective_starts: dict[int, int] = {}
+    low_watermarks: dict[int, int] = {}
     try:
         plans = _replay_partition_plans(
             consumer,
             topic=topic,
             timeout_seconds=timeout_seconds,
         )
-        assignments = [
-            TopicPartition(topic, plan.partition, plan.low_watermark)
-            for plan in plans
-            if plan.low_watermark < plan.high_watermark
-        ]
+        requested = dict(start_offsets or {})
+        assignments = []
+        for plan in plans:
+            start = plan.low_watermark
+            if plan.partition in requested:
+                start = max(plan.low_watermark, int(requested[plan.partition]))
+            if start < plan.high_watermark:
+                assignments.append(TopicPartition(topic, plan.partition, start))
+            # Even when nothing is consumed from this partition, the retention
+            # window itself is evidence: expose where consumption would have
+            # started and what the broker still retains.
+            effective_starts[plan.partition] = start
+            low_watermarks[plan.partition] = plan.low_watermark
+        if observe_window is not None:
+            observe_window(
+                {
+                    partition: {
+                        "low_watermark": low_watermarks[partition],
+                        "effective_start": effective_starts[partition],
+                    }
+                    for partition in effective_starts
+                }
+            )
         if not assignments:
             return
 
