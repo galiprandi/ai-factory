@@ -28,7 +28,9 @@ No broker, no Docker, no network:
 
 ```sh
 python3 scripts/factory discover        # complete JSON interface manifest
-python3 scripts/factory status          # live board: in-flight chains, pending escalations, recent merges
+python3 scripts/factory status          # live board: genuinely in-flight chains only, concise; pending escalations, recent merges
+python3 scripts/factory status --include-terminal   # also expose terminal history (merged/cancelled/rejected)
+python3 scripts/factory status --full               # full per-chain detail instead of concise rows
 python3 scripts/factory chains list [--state escalated]
 python3 scripts/factory chains show <correlation-id>
 python3 scripts/factory events tail [--count 25]

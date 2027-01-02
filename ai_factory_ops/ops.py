@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,11 @@ from ai_factory_events.consumption import replay_events
 from ai_factory_events.errors import ConfigurationError, ContractError, EventSdkError
 from ai_factory_events.operational import (
     DEFAULT_DATABASE,
+    TERMINAL_STATES,
+    chain_state,
+    chain_view,
     get_chain,
+    group_events,
     in_flight,
     load_facts,
     update_projection,
@@ -165,20 +170,103 @@ def _catch_up_projection(database: str, timeout_seconds: float) -> None:
 # ---------------------------------------------------------------------------
 
 
+def chain_phase(events: list[dict[str, Any]]) -> str:
+    """Phase label derived from the most advanced bus fact type present.
+
+    Ordered most-terminal first; only facts already emitted today are folded —
+    no invented semantics. Chains whose evidence matches nothing degrade to
+    ``unknown`` rather than blocking the board.
+    """
+
+    types = {str(e.get("type") or "") for e in events}
+    for prefix, phase in (
+        ("ai_factory.merge.completed.", "merge"),
+        ("ai_factory.work_cancellation.applied.", "cancelled"),
+        ("ai_factory.audit.completed.", "audit"),
+        ("ai_factory.implementation.completed.", "implementation"),
+        ("ai_factory.intake.verdict_recorded.", "intake-verdict"),
+        ("ai_factory.reactor.work_released.", "reactor-release"),
+        ("ai_factory.pitch.approved.", "pitch-approved"),
+        ("ai_factory.intake.submitted.", "submitted"),
+    ):
+        if any(t.startswith(prefix) for t in types):
+            return phase
+    return "unknown"
+
+
+def _chain_title(events: list[dict[str, Any]]) -> str | None:
+    """Human-readable chain title from intake/pitch facts, when present."""
+
+    for event in events:
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        for key in ("title", "submission_title"):
+            value = data.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return None
+
+
+def _concise_chain_row(correlation_id: str, state: str, events: list[dict[str, Any]]) -> dict[str, Any]:
+    times = sorted(str(e.get("time") or "") for e in events)
+    return {
+        "correlation_id": correlation_id,
+        "state": state,
+        "title": _chain_title(events),
+        "phase": chain_phase(events),
+        "last_time": times[-1] if times else None,
+    }
+
+
+#: Type prefixes whose correlation chains are machinery self-observation rather
+#: than work. Liveness heartbeats are perpetual liveness evidence, never live
+#: work. Provisioner chains are control-plane convergence evidence: reconcile
+#: passes close themselves (started/completed), and actor/instance declaration
+#: chains record one-time permanent-actor custody facts — no completion fact
+#: for them exists in the contract, so without this fold they would sit on the
+#: live board forever exactly like the dead-chain defect this surface fixes.
+_NOISE_TYPE_PREFIXES = (
+    "ai_factory.liveness.",
+    "ai_factory.provisioner.",
+)
+
+
+def _is_noise_chain(events: list[dict[str, Any]]) -> bool:
+    """True when every fact of a chain is machinery self-observation noise.
+
+    Work chains that merely contain a provisioner fact among work facts are
+    not noise; only chains composed entirely of liveness/provisioner types
+    are folded off the default live-work board. Nothing is hidden: noise
+    chains remain visible through ``include_terminal`` history.
+    """
+
+    return all(
+        str(e.get("type") or "").startswith(_NOISE_TYPE_PREFIXES) for e in events
+    ) if events else False
+
+
 def factory_status(
     *,
     database: str = DEFAULT_DATABASE,
     timeout_seconds: float = 30.0,
+    include_terminal: bool = False,
+    full: bool = False,
 ) -> dict[str, Any]:
-    """Live board: in-flight chains, lane occupancy signals, pending escalations, recent merges.
+    """Live board: genuinely in-flight chains, concise by default.
 
-    All semantics come from the persistent bus-derived projection; this verb
-    performs projection catch-up first, exactly like the operational CLI.
+    Default output is small enough to paste into an agent context: one compact
+    object per live chain (correlation id, state, title, phase, last event
+    time). Terminal chains (merge completed, cancellation applied, terminal
+    verdicts) are folded out of the default board; pass ``include_terminal``
+    for history and ``full`` for complete per-chain detail.
     """
 
     _catch_up_projection(database, timeout_seconds)
-    board = in_flight(database)
     facts = list(load_facts(database))
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for event in facts:
+        key = str(event.get("correlationid") or event.get("id") or "unknown")
+        groups.setdefault(key, []).append(event)
 
     escalations = pending_interventions(database=database, catch_up=False)
     merges = [
@@ -195,21 +283,50 @@ def factory_status(
     merges.sort(key=lambda row: str(row.get("time") or ""))
     recent_merges = merges[-5:]
 
-    chains = {}
-    for key, chain in board.get("chains", {}).items():
-        entry = {k: v for k, v in chain.items() if k != "events"}
-        entry["event_count"] = len(chain.get("events", []))
-        chains[key] = entry
+    live: dict[str, Any] = {}
+    terminal: dict[str, Any] = {}
+    for key, events in sorted(groups.items()):
+        events_sorted = sorted(events, key=lambda e: (str(e.get("time") or ""), str(e.get("id") or "")))
+        state = chain_state(events_sorted)
+        if full:
+            view = chain_view(key, events_sorted)
+            entry = {
+                "correlation_id": view.correlation_id,
+                "state": view.state,
+                "actors": list(view.actors),
+                "roles": list(view.roles),
+                "first_time": view.first_time,
+                "last_time": view.last_time,
+                "event_count": len(events_sorted),
+                "title": _chain_title(events_sorted),
+                "phase": chain_phase(events_sorted),
+            }
+        else:
+            entry = _concise_chain_row(key, state, events_sorted)
+        if state in TERMINAL_STATES or _is_noise_chain(events_sorted):
+            terminal[key] = entry
+        else:
+            live[key] = entry
 
-    return {
-        "generated_at": board.get("generated_at"),
-        "in_flight_chain_count": len(chains),
-        "chains": chains,
+    result: dict[str, Any] = {
+        "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "in_flight_chain_count": len(live),
+        "chains": live,
         "pending_interventions": escalations["interventions"],
         "pending_intervention_count": escalations["count"],
         "recent_merges": list(reversed(recent_merges)),
-        "visibility_note": board.get("visibility_note"),
+        "visibility_note": (
+            "Live means live according to bus facts: chains with a terminal fact "
+            "(merge completed, cancellation applied, not-buildable verdict) are folded "
+            "out of the default board, as is machinery self-observation noise "
+            "(liveness heartbeats, provisioner custody chains). Actor-internal "
+            "progress is not on the bus."
+        ),
     }
+    if include_terminal:
+        result["terminal_chain_count"] = len(terminal)
+        result["terminal_chains"] = terminal
+    return result
 
 
 def chains_list(
@@ -230,16 +347,13 @@ def chains_list(
     rows = []
     for key, events in groups.items():
         types = [str(e.get("type") or "") for e in events]
-        terminal = any(".completed." in t for t in types)
-        escalated = any("intervention" in t for t in types) and not any(
-            t.startswith("ai_factory.human_intervention.resolved.") for t in types
-        )
-        chain_state = "completed" if terminal else ("escalated" if escalated else "in-flight")
+        ordered = sorted(events, key=lambda e: (str(e.get("time") or ""), str(e.get("id") or "")))
+        state = chain_state(ordered)
         times = sorted(str(e.get("time") or "") for e in events)
         rows.append(
             {
                 "correlation_id": key,
-                "state": chain_state,
+                "state": state,
                 "event_count": len(events),
                 "first_time": times[0] if times else None,
                 "last_time": times[-1] if times else None,

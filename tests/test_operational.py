@@ -58,10 +58,9 @@ def sample_events():
     )
     implementation = event(
         2,
-        "ai_factory.implementation.completed.v2",
+        "ai_factory.merge.completed.v2",
         "urn:ai-factory:actor:builder.novel-role",
         {
-            "outcome": "completed",
             "summary": "done",
             "repository": "repo",
             "acp_session_metadata": {"session/prompt": {"stopReason": "end_turn", "usage": {"inputTokens": 1}}},

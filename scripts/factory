@@ -186,7 +186,10 @@ def run_command(name: str, args: argparse.Namespace) -> dict[str, Any]:
         return build_manifest()
     if name == "status":
         return sdk.factory_status(
-            database=get("database"), timeout_seconds=get("timeout_seconds")
+            database=get("database"),
+            timeout_seconds=get("timeout_seconds"),
+            include_terminal=get("include_terminal", False),
+            full=get("full", False),
         )
     if name == "chains list":
         return sdk.chains_list(
