@@ -217,6 +217,33 @@ def _concise_chain_row(correlation_id: str, state: str, events: list[dict[str, A
     }
 
 
+#: Type prefixes whose correlation chains are machinery self-observation rather
+#: than work. Liveness heartbeats are perpetual liveness evidence, never live
+#: work. Provisioner chains are control-plane convergence evidence: reconcile
+#: passes close themselves (started/completed), and actor/instance declaration
+#: chains record one-time permanent-actor custody facts — no completion fact
+#: for them exists in the contract, so without this fold they would sit on the
+#: live board forever exactly like the dead-chain defect this surface fixes.
+_NOISE_TYPE_PREFIXES = (
+    "ai_factory.liveness.",
+    "ai_factory.provisioner.",
+)
+
+
+def _is_noise_chain(events: list[dict[str, Any]]) -> bool:
+    """True when every fact of a chain is machinery self-observation noise.
+
+    Work chains that merely contain a provisioner fact among work facts are
+    not noise; only chains composed entirely of liveness/provisioner types
+    are folded off the default live-work board. Nothing is hidden: noise
+    chains remain visible through ``include_terminal`` history.
+    """
+
+    return all(
+        str(e.get("type") or "").startswith(_NOISE_TYPE_PREFIXES) for e in events
+    ) if events else False
+
+
 def factory_status(
     *,
     database: str = DEFAULT_DATABASE,
@@ -276,7 +303,7 @@ def factory_status(
             }
         else:
             entry = _concise_chain_row(key, state, events_sorted)
-        if state in TERMINAL_STATES:
+        if state in TERMINAL_STATES or _is_noise_chain(events_sorted):
             terminal[key] = entry
         else:
             live[key] = entry
@@ -291,7 +318,9 @@ def factory_status(
         "visibility_note": (
             "Live means live according to bus facts: chains with a terminal fact "
             "(merge completed, cancellation applied, not-buildable verdict) are folded "
-            "out of the default board. Actor-internal progress is not on the bus."
+            "out of the default board, as is machinery self-observation noise "
+            "(liveness heartbeats, provisioner custody chains). Actor-internal "
+            "progress is not on the bus."
         ),
     }
     if include_terminal:

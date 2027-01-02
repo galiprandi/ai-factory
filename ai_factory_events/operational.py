@@ -289,30 +289,23 @@ def role_for_actor(actor: str | None, event_type: str | None = None) -> str:
     return "unknown"
 
 
-def _terminal(event: dict[str, Any]) -> bool:
-    """True when the event is terminal evidence for the correlation chain it belongs to.
+def _completion(event: dict[str, Any]) -> bool:
+    """True when the event is the terminal bus-visible fact of one actor job.
 
-    Terminality is derived exclusively from facts the factory already emits —
-    no new semantics are invented here:
-
-    - ``*.completed.*`` envelope types carry ``outcome``/``verdict`` payload
-      values recorded as terminal by their contracts (implementation outcomes,
-      merge facts, audit verdicts, provisioner reconciliation completions);
-    - ``work_cancellation.applied`` is the terminal operator-cancelled state
-      for the work, per its contract description;
-    - ``intake.verdict_recorded`` with verdict ``not-buildable`` means the
-      intake chain ended without any build: nothing further can follow.
+    Job-completion facts are per-job evidence, not chain lifecycle state:
+    implementation.completed, audit.completed, merge.completed, and
+    provisioner.reconcile_completed each close exactly one actor execution.
+    Whether the surrounding correlation chain continues is decided by
+    :func:`chain_state` — several completion facts (implementation, audit)
+    are mid-chain facts whose emission triggers the next pipeline stage.
     """
 
     typ = str(event.get("type") or "")
-    data = event.get("data") if isinstance(event.get("data"), dict) else {}
-    if ".completed." in typ or typ.endswith(".completed"):
-        return True
-    if typ.startswith("ai_factory.work_cancellation.applied."):
-        return True
-    if typ.startswith("ai_factory.intake.verdict_recorded.") and data.get("verdict") == "not-buildable":
-        return True
-    return isinstance(data.get("outcome"), str) and data.get("outcome") in {"completed", "failed", "rejected", "passed"}
+    return ".completed." in typ or typ.endswith(".completed")
+
+
+def _is_merge_completed(event: dict[str, Any]) -> bool:
+    return str(event.get("type") or "").startswith("ai_factory.merge.completed.")
 
 
 def group_events(events: Iterable[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -333,10 +326,6 @@ def _is_intervention_resolved(event: dict[str, Any]) -> bool:
     return str(event.get("type") or "").startswith("ai_factory.human_intervention.resolved.")
 
 
-def _is_merge_completed(event: dict[str, Any]) -> bool:
-    return str(event.get("type") or "").startswith("ai_factory.merge.completed.")
-
-
 def _is_cancellation_applied(event: dict[str, Any]) -> bool:
     return str(event.get("type") or "").startswith("ai_factory.work_cancellation.applied.")
 
@@ -349,6 +338,10 @@ def _is_not_buildable_verdict(event: dict[str, Any]) -> bool:
     )
 
 
+def _is_reconcile_completed(event: dict[str, Any]) -> bool:
+    return str(event.get("type") or "").startswith("ai_factory.provisioner.reconcile_completed.")
+
+
 def chain_state(events: Sequence[dict[str, Any]]) -> str:
     """Fold a chain's bus facts into exactly one lifecycle state.
 
@@ -358,18 +351,31 @@ def chain_state(events: Sequence[dict[str, Any]]) -> str:
       names it the terminal operator-cancelled state for the work;
     - ``rejected``: an intake verdict_recorded fact with verdict
       ``not-buildable`` exists — the intake chain ended without any build;
-    - ``completed``: any other terminal completion fact exists (merge
-      completed, implementation/audit completion outcomes per contract);
+    - ``completed``: a merge.completed fact exists — the chain's terminal
+      merge fact per its contract;
     - ``escalated``: an intervention was requested and no resolving fact
       exists yet — live work waiting on a human;
     - ``in-flight``: bus evidence exists and none of the above.
+
+    Per-job completion facts are *not* chain-terminal: implementation.completed
+    and audit.completed close one actor execution but the chain continues
+    (the dispatcher triggers the auditor on implementation.completed and the
+    merger on audit.completed), so a chain whose latest stage is implementation
+    or audit completion remains genuinely in-flight.
     """
 
     if any(_is_cancellation_applied(e) for e in events):
         return "cancelled"
     if any(_is_not_buildable_verdict(e) for e in events):
         return "rejected"
-    if any(_terminal(e) for e in events):
+    if any(_is_merge_completed(e) for e in events):
+        return "completed"
+    if events and all(
+        str(e.get("type") or "").startswith("ai_factory.provisioner.reconcile_") for e in events
+    ) and any(_is_reconcile_completed(e) for e in events):
+        # A pure reconcile pass is the terminal fact of its own control-plane
+        # correlation chain: the reconcile machinery emits started/completed as
+        # one closed pass and nothing can follow on that chain.
         return "completed"
     resolved_ids = {str(e.get("causationid")) for e in events if _is_intervention_resolved(e)}
     escalated = any(
@@ -494,7 +500,7 @@ def jobs_for_events(events: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 
     jobs = []
     for event in events:
-        if not _terminal(event):
+        if not _completion(event):
             continue
         data = event.get("data") if isinstance(event.get("data"), dict) else {}
         jobs.append(
