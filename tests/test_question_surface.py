@@ -17,6 +17,7 @@ import io
 import json
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -45,6 +46,16 @@ CHAIN_NOT_BUILDABLE = "dddddddd-4444-4444-4444-444444444444"
 INTERVENTION_ID = "eeeeeeee-5555-5555-5555-555555555555"
 
 
+def _iso_seconds_ago(seconds: float) -> str:
+    """Fixture timestamps are always relative to the real current time.
+
+    The runtime computes silence against the wall clock; hardcoding absolute
+    timestamps makes these tests rot into false failures as time passes.
+    """
+    moment = datetime.now(timezone.utc) - timedelta(seconds=seconds)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def fixture_facts() -> list[dict]:
     return [
         # In-flight chain, recent evidence: NOT stalled.
@@ -52,7 +63,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000001",
             "correlationid": CHAIN_ACTIVE,
             "type": "ai_factory.intake.submitted.v1",
-            "time": "2027-01-02T07:55:00Z",
+            "time": _iso_seconds_ago(300),
             "actor": "urn:ai-factory:actor:operator.human",
             "data": {"title": "Active work on the frobnicator", "work_text": "x", "target_repository": "o/r", "base_branch": "main"},
         },
@@ -60,7 +71,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000002",
             "correlationid": CHAIN_ACTIVE,
             "type": "ai_factory.intake.verdict_recorded.v1",
-            "time": "2027-01-02T07:58:00Z",
+            "time": _iso_seconds_ago(120),
             "actor": "urn:ai-factory:actor:gatekeeper",
             "causationid": "f0000000-0000-0000-0000-000000000001",
             "data": {"verdict": "buildable", "summary": "fine"},
@@ -70,7 +81,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000010",
             "correlationid": CHAIN_STALLED,
             "type": "ai_factory.intake.submitted.v1",
-            "time": "2026-12-30T01:00:00Z",
+            "time": _iso_seconds_ago(3 * 86400),
             "actor": "urn:ai-factory:actor:operator.human",
             "data": {"title": "Stalled rewiring of the flux capacitor", "work_text": "x", "target_repository": "o/r", "base_branch": "main"},
         },
@@ -78,7 +89,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000011",
             "correlationid": CHAIN_STALLED,
             "type": "ai_factory.intake.verdict_recorded.v1",
-            "time": "2026-12-30T01:10:00Z",
+            "time": _iso_seconds_ago(3 * 86400 - 600),
             "actor": "urn:ai-factory:actor:gatekeeper",
             "causationid": "f0000000-0000-0000-0000-000000000010",
             "data": {"verdict": "buildable", "summary": "ok"},
@@ -88,7 +99,7 @@ def fixture_facts() -> list[dict]:
             "id": INTERVENTION_ID,
             "correlationid": CHAIN_STALLED,
             "type": "ai_factory.human_intervention.requested.v1",
-            "time": "2026-12-30T03:00:00Z",
+            "time": _iso_seconds_ago(2 * 86400),
             "actor": "urn:ai-factory:actor:dispatcher",
             "data": {"summary": "retry exhaustion", "options": ["re-dispatch", "abandon"]},
         },
@@ -97,7 +108,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000020",
             "correlationid": CHAIN_MERGED,
             "type": "ai_factory.pitch.approved.v1",
-            "time": "2026-12-29T10:00:00Z",
+            "time": _iso_seconds_ago(4 * 86400),
             "actor": "urn:ai-factory:actor:shaper.human",
             "data": {"title": "Unified operator CLI over SDK", "pitch_text": "x"},
         },
@@ -105,7 +116,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000021",
             "correlationid": CHAIN_MERGED,
             "type": "ai_factory.merge.completed.v2",
-            "time": "2026-12-29T18:00:00Z",
+            "time": _iso_seconds_ago(3.5 * 86400),
             "actor": "urn:ai-factory:actor:merger",
             "data": {"repository": "o/r", "summary": "merged PR 27", "pr_number": 27, "commit": "abc"},
         },
@@ -114,7 +125,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000030",
             "correlationid": CHAIN_NOT_BUILDABLE,
             "type": "ai_factory.intake.submitted.v1",
-            "time": "2026-12-31T10:00:00Z",
+            "time": _iso_seconds_ago(86400),
             "actor": "urn:ai-factory:actor:operator.human",
             "data": {"title": "Hollow contradictory impossible pitch", "work_text": "x", "target_repository": "o/r", "base_branch": "main"},
         },
@@ -122,7 +133,7 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000031",
             "correlationid": CHAIN_NOT_BUILDABLE,
             "type": "ai_factory.intake.verdict_recorded.v1",
-            "time": "2026-12-31T10:05:00Z",
+            "time": _iso_seconds_ago(86400 - 300),
             "actor": "urn:ai-factory:actor:gatekeeper",
             "causationid": "f0000000-0000-0000-0000-000000000030",
             "data": {"verdict": "not-buildable", "feedback": "hollow"},
@@ -132,9 +143,9 @@ def fixture_facts() -> list[dict]:
             "id": "f0000000-0000-0000-0000-000000000040",
             "correlationid": "f0000000-0000-0000-0000-000000000040",
             "type": "ai_factory.liveness.heartbeat.v1",
-            "time": "2027-01-02T08:00:00Z",
+            "time": _iso_seconds_ago(60),
             "actor": "urn:ai-factory:actor:dispatcher",
-            "data": {"component": "actor-dispatcher", "emitted_at_unix": 9999999999.0, "active_job_id": None, "jobs_completed": 42},
+            "data": {"component": "actor-dispatcher", "emitted_at_unix": datetime.now(timezone.utc).timestamp(), "active_job_id": None, "jobs_completed": 42},
         },
     ]
 
